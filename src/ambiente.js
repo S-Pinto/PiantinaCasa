@@ -173,6 +173,10 @@ function buildComposer(){
   composer.addPass(new RenderPass(scene, camera));
   aoPass = new GTAOPass(scene, camera, w, h, undefined, { radius:0.45, distanceExponent:1.6, thickness:1.2, scale:1.1, samples:16 }, { lumaPhi:10, depthPhi:2, normalPhi:3, radius:4, rings:2, samples:16 });
   aoPass.blendIntensity = 0.9;
+  /* Sugli schermi ad alta densità (Retina, telefoni) l’occlusione ambientale si calcola a metà risoluzione:
+     è un’ombra morbida e non si vede la differenza, ma costa un quarto (prima era il passaggio più pesante). */
+  const aoSetSize = aoPass.setSize.bind(aoPass);
+  aoPass.setSize = (sw, sh) => { const k = renderer.getPixelRatio() > 1.25 ? 0.5 : 1; aoSetSize(Math.max(1, Math.round(sw * k)), Math.max(1, Math.round(sh * k))); };
   composer.addPass(aoPass);
   bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.25, 0.55, 0.9);
   composer.addPass(bloomPass);
@@ -210,6 +214,21 @@ function scheduleWarm(){
     catch(_){}
     finally { renderer.setRenderTarget(prevRT); roomLights.visible = was; nightDome.visible = dome; }
   }, 2500);
+}
+/* All’apertura: preparo tutti i materiali della scena prima del primo disegno. Con compileAsync la scheda video
+   li compila in parallelo, senza bloccare la pagina; prima il primo fotogramma li compilava tutti di fila
+   (una sessantina) e la piantina restava ferma per qualche secondo appena aperta. */
+function prewarm(){
+  if (!renderer.compileAsync) return Promise.resolve();
+  const post = composer && QUALITY[amb.quality].post, prevRT = renderer.getRenderTarget();
+  let p;
+  try {
+    if (post) renderer.setRenderTarget(composer.readBuffer);
+    p = renderer.compileAsync(scene, camera);
+  } catch(_){ p = Promise.resolve(); }
+  finally { renderer.setRenderTarget(prevRT); }
+  /* in ogni caso non aspetto più di qualche secondo */
+  return Promise.race([ p.catch(() => {}), new Promise(r => setTimeout(r, 4000)) ]);
 }
 function sizeComposer(){
   if (!composer) return;
@@ -294,7 +313,9 @@ function applyAmbLook(){
   glassMat.emissive.copy(WARM); glassMat.emissiveIntensity = 0.35 * k;
   /* lampade degli arredi accese con le luci di casa; schermi e strisce LED sempre accesi, più vivi di sera */
   GLOW.forEach(m => { const gl = m.userData.glow; m.emissiveIntensity = gl.base * (gl.night ? k : .55 + .45 * k); });
-  if (bloomPass){ bloomPass.strength = 0.1 + 0.25 * (1 - day); bloomPass.threshold = day > 0.5 ? 1.0 : 0.85; }
+  /* il bagliore serve alle luci accese la sera; di giorno (soglia alta, forza 0,1) quasi non si vede
+     ma costava un quarto del tempo di ogni fotogramma: lo accendo solo quando fa buio o le luci sono accese */
+  if (bloomPass){ bloomPass.strength = 0.1 + 0.25 * (1 - day); bloomPass.threshold = day > 0.5 ? 1.0 : 0.85; bloomPass.enabled = day < 0.9 || k > 0.05; }
   st.shadowDirty = true;
   refreshEnv(hourT >= 1);
   return el;
@@ -312,7 +333,7 @@ function ambFrame(dt){
     listeners.forEach(f => f());
   }
   const look = amb.hour.toFixed(3) + amb.season + amb.north + amb.lights + amb.quality;
-  if (look !== lastLook){ lastLook = look; applyAmbLook(); if (hourT >= 1) refreshEnv(true); }
+  if (look !== lastLook){ lastLook = look; applyAmbLook(); }      /* applyAmbLook aggiorna già i riflessi del cielo */
   nightMat.uniforms.uTime.value += dt;
   if (skyU.time) skyU.time.value += dt;
   /* ombre: ricalcolo solo se qualcosa si muove */
@@ -370,4 +391,4 @@ function initAmbiente(){
   syncAmbUi();
 }
 
-export { SEASONS, amb, ambFrame, ambState, initAmbiente, renderView, sunAt, sunVec, sunsetHour };
+export { SEASONS, amb, ambFrame, ambState, initAmbiente, prewarm, renderView, sunAt, sunVec, sunsetHour };

@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WELL, X, Z, st } from './core.js';
 import { labelsG, scene } from './scene.js';
 import { holedPlane, holedSlab, labelTexture, plate, road } from './build.js';
-import { mergeStatic } from './prestazioni.js';
+import { bakeUvTransforms, mergeDeep } from './prestazioni.js';
 import { ambState } from './ambiente.js';
 import { plantTrees, seedRng } from './verde.js';
 
@@ -641,7 +641,14 @@ function buildContext(){
 
 let ctxBuilt = false, ctxRev = -1, ctxOn = null;
 function contextFrame(on){
-  if (on && !ctxBuilt){ buildContext(); mergeStatic(ctxG); ctxBuilt = true; }
+  if (on && !ctxBuilt){
+    buildContext();
+    /* facciate con la stessa texture e la stessa tinta: un solo materiale, poi unite in un’unica forma */
+    const swap = bakeUvTransforms(ctxG);
+    [facadeMats, shopMats].forEach(list => { const s = new Set(list.map(m => swap.get(m) || m)); list.length = 0; s.forEach(m => list.push(m)); });
+    /* anche i pezzi dentro i gruppi (cancelli, sbarre…) vengono uniti per materiale */
+    mergeDeep(ctxG); ctxBuilt = true;
+  }
   if (on !== ctxOn){
     ctxOn = on; ctxG.visible = on; plate.visible = road.visible = !on;
     ctxRev = -1; st.shadowDirty = true;
