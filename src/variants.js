@@ -7,6 +7,7 @@ import { controls, preset, setHint } from './views.js';
 import { flash, mutate, setEditing } from './editor.js';
 import { refreshProps } from './props.js';
 import { toggleSysMenu } from './impianti.js';
+import { eur, openSpesa, spesaSum } from './spesa.js';
 
 /* ---------- menu opzioni ---------- */
 const menuEl = $('menu'), btnMenu = $('btnMenu');
@@ -99,11 +100,15 @@ function renderVarPanel(focusName){
     const b = el('button','vrow'); b.type = 'button';
     b.setAttribute('aria-pressed', String(v.id === st.plan.active));
     const n = v.id === st.plan.active ? st.plan.furniture.length : (v.furniture || []).length;
+    const sp = spesaSum(v);
     b.append(el('span','vn', v.name), el('span','vc', n === 1 ? '1 arredo' : n + ' arredi'));
+    if (sp.tot > 0) b.append(el('span','vp', eur(sp.tot)));
     b.addEventListener('click', () => switchVariant(v.id));
     list.appendChild(b);
   });
   add(list);
+  const lb = btn('Lista della spesa', () => openSpesa(st.plan.active), 'primary'); lb.style.width = '100%'; lb.style.marginTop = '8px';
+  add(lb);
   if (!ro){
     const nm = txtIn(activeVar(st.plan).name, v => { if (v) mutate(() => { activeVar(st.plan).name = v; }); });
     add(fld('Nome', nm));

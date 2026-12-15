@@ -28,7 +28,7 @@ Dopo la prima apertura con internet funziona anche offline: `sw.js` (service wor
 
 ## Prova automatica
 
-`npm run prova` apre la piantina in un browser senza finestra, su computer e su telefono, e prova le cose principali: le tre viste, la pagina Casa, la scheda di una stanza, la mappa del sole, le misure, la modifica con il catalogo degli arredi e il file HTML scaricabile. Se qualcosa dà errore lo scrive e termina con un codice d’errore; le foto di ogni passo vanno in `prova-risultati/`.
+`npm run prova` apre la piantina in un browser senza finestra, su computer e su telefono, e prova le cose principali: le tre viste, la pagina Casa, la scheda di una stanza, la mappa del sole, le misure, la modifica con il catalogo degli arredi, la lista della spesa e il file HTML scaricabile. Se qualcosa dà errore lo scrive e termina con un codice d’errore; le foto di ogni passo vanno in `prova-risultati/`.
 
 ```sh
 npm install
@@ -85,6 +85,7 @@ tools/              strumenti per chi sviluppa
 | `overlay.js` | evidenziazioni 3D dell’editor |
 | `props.js` | scheda delle proprietà dell’elemento selezionato |
 | `variants.js` | menu opzioni e pannello delle versioni di arredo |
+| `spesa.js` | lista della spesa: prezzo, negozio e link di ogni arredo, totali per stanza, negozio e versione, CSV |
 | `impianti.js` | impianti elettrico, idraulico e domotica: catalogo, livelli, aggancio ai muri, elenco quantità |
 | `storage.js` | salvataggi, import/export, file HTML da inviare |
 | `ambiente.js` | ora del giorno (sole, cielo, stelle, luci di casa), qualità grafica, post-produzione |
@@ -102,9 +103,21 @@ Il pulsante **Luce** (a destra) sceglie giorno, tramonto o notte, oppure un’or
 
 Colori e luci sono fisicamente corretti (gestione del colore attiva, tone mapping *Khronos PBR Neutral*, che non altera i colori di pavimenti e finiture). La **qualità grafica** ha tre livelli: *Alta* aggiunge occlusione ambientale (GTAO), bagliore delle luci e ombre delle lampade; *Media* (predefinita sul telefono) tiene le ombre del sole; *Leggera* abbassa la risoluzione. Le ombre si ricalcolano solo quando la scena cambia, quindi da ferma la piantina non consuma batteria per le ombre.
 
+### Stessa piantina su computer e telefono
+
+Ogni dispositivo legge da solo la piantina più recente direttamente da GitHub: all'apertura, quando torni sulla pagina e ogni due minuti. Per leggere non serve nulla, perché il progetto è pubblico.
+
+Per **salvare** da un dispositivo serve collegarlo, una volta sola: **⋯ → Collega questo dispositivo**, poi una chiave di GitHub (il link apre la pagina già compilata: basta scegliere il progetto *PiantinaCasa* e premere *Generate token*). Da lì in poi ogni modifica si salva da sola per tutti, qualche secondo dopo che hai smesso di modificare; se nel frattempo è cambiata altrove, le due versioni si uniscono. Gli altri dispositivi si collegano con **Collega un altro dispositivo**, che mostra un codice QR da inquadrare col telefono: niente chiave da ricopiare. Il codice contiene la chiave, quindi non va mostrato ad altri.
+
+Ogni salvataggio è un commit di `data/plan.json` su `main` (la prova automatica non riparte per questi). In locale la sincronizzazione automatica si accende con `localStorage.setItem('piantina-sync', '1')`.
+
+### Lista della spesa
+
+Ogni arredo ha, nella sua scheda in **Modifica** (sezione *Acquisto*), prezzo, negozio, link al prodotto e «già ce l’ho». **Versioni → Lista della spesa** mostra quanto costa ogni versione, stanza per stanza e negozio per negozio, quanti arredi non hanno ancora un prezzo, e si copia o si scarica in CSV per Excel. Il totale compare anche accanto a ogni versione nel pannello.
+
 ### Il modello della casa
 
-`data/plan.json` è quello che vede chi apre il sito. Le modifiche fatte nell’editor restano salvate nel browser; per renderle definitive usa **Opzioni → Esporta file** (in modalità Modifica) e sostituisci `data/plan.json` con il file esportato. Il formato è lo stesso, con un elemento per riga, così le differenze in git sono leggibili.
+`data/plan.json` è quello che vede chi apre il sito. Le modifiche fatte nell’editor restano salvate nel browser e, sui dispositivi collegati, finiscono da sole in `data/plan.json` (vedi sopra). In alternativa **Opzioni → Esporta file** (in modalità Modifica) crea il file da mettere al posto di `data/plan.json`. Il formato è lo stesso, con un elemento per riga, così le differenze in git sono leggibili.
 
 Coordinate in pixel della piantina originale: x verso destra (est), y verso il basso (sud), 1 px = 4 cm.
 
