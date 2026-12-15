@@ -52,7 +52,8 @@ export async function apri(env, schermo, { qualita = 'bassa', errori } = {}){
     const m = r.request().url().match(/three@[^/]+\/(.*)$/), f = path.join(THREE_DIR, m[1]);
     if (fs.existsSync(f)) r.fulfill({ path:f, contentType:'text/javascript' }); else r.abort();
   });
-  await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  /* il font vero (Figtree) da Google Fonts: con il font di riserva del sistema le misure dei testi cambiano
+     da una macchina all'altra e il controllo dei testi tagliati non sarebbe affidabile */
   await ctx.addInitScript(q => { try { localStorage.setItem('piantina-ambiente', JSON.stringify({ quality:q, v:2 })); } catch(e){} }, qualita);
   const page = await ctx.newPage();
   page.setDefaultTimeout(90000);

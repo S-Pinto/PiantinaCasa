@@ -61,22 +61,26 @@ export async function controlloPrestazioni(env, soglie){
       confronta(`${nome}: texture in memoria`, m0.tex, s.texture);
       if (m0.heap) confronta(`${nome}: memoria JavaScript`, m0.heap, s.heapMB, ' MB');
 
-      /* perdite: un giro di viste, modifica, misure e ricostruzione della scena per riempire le cache,
-         poi altri tre giri uguali: la memoria deve restare dov'era dopo il primo */
+      /* perdite: giri di viste, modifica, misure e ricostruzione della scena. Ogni vista viene disegnata davvero
+         (su una macchina lenta un fotogramma può non arrivare prima del cambio vista, e le texture si caricano
+         sulla scheda video solo al primo disegno). Il primo giro riempie le cache; poi due coppie di giri:
+         è una perdita solo se la memoria cresce in tutte e due. */
+      const disegna = () => page.evaluate(async () => { const m = await import('./src/core.js'); if (m.st.tween) m.st.tween.t = 1;
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); (await import('./src/ambiente.js')).renderView(); });
       const giro = async () => {
-        for (const sel of ['plan', 'walk', 'orbit']){ await clic(page, `[data-mode=${sel}]`); await ferma(page, 300); }
-        await clic(page, '#btnEdit'); await ferma(page, 400); await clic(page, '#btnEdit'); await ferma(page, 400);
+        for (const sel of ['plan', 'walk', 'orbit']){ await clic(page, `[data-mode=${sel}]`); await ferma(page, 300); await disegna(); }
+        await clic(page, '#btnEdit'); await ferma(page, 400); await disegna(); await clic(page, '#btnEdit'); await ferma(page, 400);
         await clic(page, '#btnMis'); await page.waitForTimeout(300); await clic(page, '#btnMis');
         await page.evaluate(() => import('./src/core.js').then(m => { m.st.needRebuild = true; }));
-        await ferma(page, 600);
+        await ferma(page, 600); await disegna();
       };
       await giro(); const mA = await page.evaluate(memoria);
-      for (let k = 0; k < 3; k++) await giro();
-      const m1 = await page.evaluate(memoria);
-      const cresc = (a, b) => b - a;
-      confronta(`${nome}: geometrie in più dopo 3 giri`, cresc(mA.geo, m1.geo), S.perdite.geometrie);
-      confronta(`${nome}: texture in più dopo 3 giri`, cresc(mA.tex, m1.tex), S.perdite.texture);
-      if (m0.heap) confronta(`${nome}: memoria JavaScript in più dopo 3 giri`, cresc(mA.heap, m1.heap), S.perdite.heapMB, ' MB');
+      await giro(); await giro(); const mB = await page.evaluate(memoria);
+      await giro(); await giro(); const m1 = await page.evaluate(memoria);
+      const cresc = (k) => Math.min(mB[k] - mA[k], m1[k] - mB[k]);
+      confronta(`${nome}: geometrie che crescono a ogni giro`, cresc('geo'), S.perdite.geometrie);
+      confronta(`${nome}: texture che crescono a ogni giro`, cresc('tex'), S.perdite.texture);
+      if (m0.heap) confronta(`${nome}: memoria JavaScript che cresce a ogni due giri`, cresc('heap'), S.perdite.heapMB, ' MB');
     } catch(e){ r.problemi.push(nome + ': controllo interrotto: ' + e.message.split('\n')[0]); }
     errori.forEach(e => r.problemi.push(nome + ': ' + e));
     await ctx.close();

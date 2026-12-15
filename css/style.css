@@ -401,3 +401,6 @@ body[data-pano="1"] .bussola{ display:none; }
 .urlrow{ display:flex; gap:6px; }
 .urlrow input{ flex:1; min-width:0; }
 .urlrow .btn{ flex:none; text-decoration:none; display:inline-flex; align-items:center; }
+/* in modifica la barra in alto ha anche annulla/ripeti: sui portatili piccoli le viste restano solo icone,
+   così «Passeggiata» e il nome della versione non vengono tagliati */
+@media (max-width:1180px){ body[data-editing="1"] .topbar .seg .lbl{ display:none; } }
