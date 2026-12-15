@@ -10,6 +10,7 @@ import { narrowUI, refreshProps } from './props.js';
 import { setCompare } from './variants.js';
 import { flushSave, scheduleSave } from './storage.js';
 import { RUNK, SYS, fmtM, layerOn, placeSys, runKind, runLen, setLayer, sysHit, sysType, wallSnap } from './impianti.js';
+import { pickFaces } from './gruppi.js';
 
 /* =========================================================================
    EDITOR
@@ -24,7 +25,7 @@ const DRAG_PX = 6;                                 // sotto questi pixel un clic
 const NAMES = { wall:'un muro', op:'una porta o finestra', column:'una colonna', rail:'un parapetto o una vetrata',
   floor:'un pavimento', label:'il nome di una stanza', furn:'un arredo', sys:'un punto degli impianti', run:'un tracciato degli impianti' };
 const LEVELS = {
-  pareti:    { n:'Pareti',    types:['wall','op','column','rail'], tools:['select','cut','|','wallE','wallI','|','door','win','pf','open','|','column','rail','glazed','fence'] },
+  pareti:    { n:'Pareti',    types:['wall','op','column','rail'], tools:['select','groups','|','wallE','wallI','|','door','win','pf','open','|','column','cut','|','rail','glazed','fence'] },
   pavimenti: { n:'Pavimenti', types:['floor','label'],             tools:['select','floor','label'] },
   arredi:    { n:'Arredi',    types:['furn'],                      tools:['select','furn'] },
   impianti:  { n:'Impianti',  types:['sys','run'],                 tools:['select','sys','run'] }
@@ -49,6 +50,7 @@ const TIPS = {
   rail:'Trascina per disegnare un parapetto.',
   glazed:'Trascina per disegnare una vetrata.',
   fence:'Trascina per disegnare una ringhiera.',
+  groups:'Tocca le pareti da cambiare insieme, o dentro una stanza per prenderle tutte.',
   cut:'Tocca un parapetto, una vetrata o una ringhiera per dividerlo in due pezzi.',
   furn:'Scegli un arredo dall’elenco e tocca la pianta: vicino a un muro si appoggia da solo.',
   label:'Clicca per aggiungere il nome di una stanza.',
@@ -331,6 +333,9 @@ function hitTest(px, py, allowed){
   return null;
 }
 
+/* muro sotto il puntatore (per lo strumento Gruppi) */
+function hitTestWall(px, py){ return hitTest(px, py, ['wall']); }
+
 function getHandles(){
   const it = selItem(); if (!it) return [];
   if (it.type === 'wall'){ const w = it.obj; return [{ k:'a', x:w.x1, y:w.y1 }, { k:'b', x:w.x2, y:w.y2 }]; }
@@ -480,6 +485,7 @@ function opGaps(w, o){
 /* ---------- livelli e strumenti ---------- */
 function setTool(t){
   st.tool = t; if (t !== 'select') st.sel = null;
+  st.wset = t === 'groups' ? { m:[], gid:null } : null;
   if (t === 'sys') setLayer(SYS[sysType].l, true);
   if (t === 'run') setLayer(RUNK[runKind].l, true);
   st.drag = null; st.draft = null; snapLines.length = 0; readout('');
@@ -513,6 +519,7 @@ const ICONS = {
   rail:'<svg class="i" viewBox="0 0 24 24"><path d="M3 16h18M6 16v-6M12 16v-6M18 16v-6"/></svg>',
   glazed:'<svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M3 19h18M3 6v13M21 6v13M9 6v13M15 6v13"/></svg>',
   fence:'<svg class="i" viewBox="0 0 24 24"><path d="M3 8h18M3 17h18M5 8v11M9.7 8v9M14.3 8v9M19 8v11"/></svg>',
+  groups:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="16" rx="1"/><rect x="14" y="4" width="7" height="16" rx="1"/><path d="M10 12h4"/></svg>',
   cut:'<svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><path d="M8 8.2L20 18M8 15.8L20 6"/></svg>',
   furn:'<svg class="i" viewBox="0 0 24 24"><path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3"/><path d="M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v4H3z"/><path d="M6 17v2M18 17v2"/></svg>',
   label:'<svg class="i" viewBox="0 0 24 24"><path d="M4 18l4.5-11L13 18M5.7 14h5.6M16 9.5h4M18 9.5V18"/></svg>',
@@ -529,7 +536,7 @@ const ICONS = {
   impianti:'<svg class="i" viewBox="0 0 24 24"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></svg>'
 };
 const TOOLN = { select:'Seleziona', wallE:'Muro esterno', wallI:'Muro interno', door:'Porta', win:'Finestra', pf:'Porta-finestra', open:'Varco',
-  column:'Colonna', floor:'Pavimento', rail:'Parapetto', glazed:'Vetrata', fence:'Ringhiera', cut:'Dividi', furn:'Aggiungi', label:'Nome stanza', sys:'Punti', run:'Tracciati' };
+  column:'Colonna', floor:'Pavimento', rail:'Parapetto', glazed:'Vetrata', fence:'Ringhiera', cut:'Dividi', furn:'Aggiungi', label:'Nome stanza', groups:'Gruppi', sys:'Punti', run:'Tracciati' };
 function toolBtn(t, name){
   const b = el('button','tl'); b.type = 'button'; b.dataset.tool = t;
   b.setAttribute('aria-pressed', String(t === st.tool)); b.title = name;
@@ -563,7 +570,7 @@ function buildTools(){
     d.appendChild(fb);
   }
   /* sul telefono la barra scorre: i due pulsanti di vista li metto subito dopo Seleziona, così si vedono */
-  const first = d.firstChild, vb = [hb, $('btnWallFurn')].filter(Boolean);
+  const gb = d.querySelector('[data-tool="groups"]'), first = gb || d.firstChild, vb = [hb, $('btnWallFurn')].filter(Boolean);
   if (first && first.nextSibling){ const ref = first.nextSibling; vb.forEach(b => d.insertBefore(b, ref)); d.insertBefore(el('div','sep'), ref); }
 }
 function setSnap(on){
@@ -654,13 +661,14 @@ function editorDown(e){
     st.drag = { kind:'draw', before:before, g:g };
     st.overlayDirty = true; return;
   }
-  st.drag = { kind:'place', p:p, cx:e.clientX, cy:e.clientY, moved:false, before:before };
+  /* Gruppi: un tocco sceglie o toglie pareti, un trascinamento sposta la vista */
+  st.drag = { kind:st.tool === 'groups' ? 'pick' : 'place', p:p, cx:e.clientX, cy:e.clientY, moved:false, before:before };
 }
 
 function editorMove(e){
   if (!st.editing || !st.drag) return;
   lastPtr = [e.clientX, e.clientY]; freeMove = e.altKey;
-  if (st.drag.kind === 'place'){ if (Math.hypot(e.clientX - st.drag.cx, e.clientY - st.drag.cy) > 8) st.drag.moved = true; return; }
+  if (st.drag.kind === 'place' || st.drag.kind === 'pick'){ if (Math.hypot(e.clientX - st.drag.cx, e.clientY - st.drag.cy) > 8) st.drag.moved = true; return; }
   /* un piccolo tremolio del clic non sposta niente: serve un vero trascinamento */
   if (st.drag.armed === false){
     if (Math.hypot(e.clientX - st.drag.cx, e.clientY - st.drag.cy) < DRAG_PX) return;
@@ -783,6 +791,7 @@ function editorUp(e, cancelled){
   if (d.kind === 'move' && d.wasSel && !d.armed && st.stack){ pickInStack(1); return; }
   if (d.kind === 'draw') return finishDraw(d);
   if (d.kind === 'place'){ if (!d.moved) doPlace(d); return; }
+  if (d.kind === 'pick'){ if (!d.moved) pickFaces(d.p); return; }
   if (JSON.stringify(st.plan) !== d.before){
     const it0 = selItem();
     if (it0 && it0.type === 'wall') joinWalls([it0.obj.id].concat((d.attached || []).map(a => a.id)));
@@ -978,4 +987,4 @@ function setEditing(on){
 }
 $('btnEdit').addEventListener('click', () => setEditing(!st.editing));
 
-export { GRID, LEVEL_TIPS, TIPS, buildDock, clearTxt, clearances, deleteSel, duplicateSel, editorDown, editorMove, editorUp, flash, fmtLen, furnHalf, getHandles, ground, histBtns, mutate, obstacleFaces, opt, pushUndo, revealSel, rightAngle, selItem, selectStacked, setEditing, setSel, snapLines, splitRail, tolPx, validateSel, wallGaps };
+export { GRID, LEVEL_TIPS, TIPS, buildDock, clearTxt, clearances, deleteSel, duplicateSel, editorDown, editorMove, editorUp, flash, fmtLen, furnHalf, getHandles, ground, histBtns, hitTestWall, mutate, obstacleFaces, opt, pushUndo, revealSel, rightAngle, selItem, selectStacked, setEditing, setSel, setTool, snapLines, splitRail, tolPx, validateSel, wallGaps };

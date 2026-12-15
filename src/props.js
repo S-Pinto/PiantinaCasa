@@ -8,6 +8,7 @@ import { labelWpx } from './build.js';
 import { setHint } from './views.js';
 import { clearTxt, clearances, deleteSel, duplicateSel, fmtLen, furnHalf, mutate, obstacleFaces, revealSel, rightAngle, selItem, selectStacked, setSel, splitRail, wallGaps } from './editor.js';
 import { RUNK, SYS, buildRunCatalog, buildSysCatalog, runKind, setCatLayer, sysProps, sysType } from './impianti.js';
+import { buildGroupPanel, wallGroupLinks } from './gruppi.js';
 
 /* ---------- scheda delle proprietà ---------- */
 const propsEl = $('props'), sheetEl = $('sheet'), actsEl = $('sacts'), stackEl = $('sstack');
@@ -69,7 +70,7 @@ function colorRow(cur, onPick, allowNone){
   const cu = el('label','swb custom'); cu.title = 'Scegli un altro colore';
   const inp = document.createElement('input'); inp.type = 'color'; inp.value = lc || '#cccccc'; inp.setAttribute('aria-label','Scegli un altro colore');
   inp.addEventListener('change', () => onPick(inp.value)); cu.appendChild(inp);
-  if (lc && PALETTE.indexOf(lc) < 0) cu.setAttribute('aria-pressed','true');
+  if (lc && PALETTE.indexOf(lc) < 0 && lc !== '#mixed') cu.setAttribute('aria-pressed','true');   /* #mixed: pareti con colori diversi */
   row.appendChild(cu);
   return row;
 }
@@ -185,12 +186,13 @@ function buildCatalog(){
 function refreshProps(){
   propsEl.textContent = ''; actsEl.textContent = ''; stackEl.textContent = ''; stackEl.hidden = true;
   const it = (st.editing && st.tool === 'select') ? selItem() : null;
-  const cat = st.editing && st.tool === 'furn', scat = st.editing && st.tool === 'sys', rcat = st.editing && st.tool === 'run';
-  sheetEl.hidden = !(it || cat || scat || rcat);
-  const key = it ? it.type + ':' + st.sel.id + ':' + (st.sel.i || 0) : cat ? 'cat' : scat ? 'scat' : rcat ? 'rcat' : '';
+  const cat = st.editing && st.tool === 'furn', gcat = st.editing && st.tool === 'groups' && !!st.wset, scat = st.editing && st.tool === 'sys', rcat = st.editing && st.tool === 'run';
+  sheetEl.hidden = !(it || cat || gcat || scat || rcat);
+  const key = it ? it.type + ':' + st.sel.id + ':' + (st.sel.i || 0) : cat ? 'cat' : gcat ? 'gcat' : scat ? 'scat' : rcat ? 'rcat' : '';
   if (key !== sheetKey){ sheetKey = key; if (key && narrowUI()) setSheetCollapsed(!!it); }
   setHint();
   if (cat){ $('stitle').textContent = FURN[st.furnType] ? 'Aggiungi: ' + FURN[st.furnType].n : 'Arredi'; buildCatalog(); return; }
+  if (gcat){ buildGroupPanel(); return; }
   if (scat){ setCatLayer(SYS[sysType].l); $('stitle').textContent = 'Impianti: ' + SYS[sysType].n; buildSysCatalog(); return; }
   if (rcat){ $('stitle').textContent = 'Tracciati: ' + RUNK[runKind].n; buildRunCatalog(); return; }
   if (!it) return;
@@ -205,6 +207,7 @@ function refreshProps(){
     add(fld('Lunghezza (m)', numIn(len, .05, .2, v => mutate(() => { const L = Math.max(4, v/S); if (h) w.x2 = w.x1 + L; else w.y2 = w.y1 + L; }))));
     const gp = clearTxt(wallGaps(w), h ? ['n','s'] : ['w','e']);
     if (gp) add(note('Spazio libero fino ai muri paralleli: ' + gp + '. Trascina il muro per spostarlo: i muri collegati si allungano con lui.'));
+    wallGroupLinks(w, add);
     wallFinishSides(w, isH(w));
     acts.append(btn('Duplica', duplicateSel), btn('Elimina', deleteSel, 'danger'));
   } else if (it.type === 'op'){
@@ -324,4 +327,4 @@ function toggleSheet(){ setSheetCollapsed(sheetEl.dataset.collapsed !== '1'); re
 $('scollapse').addEventListener('click', toggleSheet);
 $('stitle').addEventListener('click', () => { if (narrowUI()) toggleSheet(); });
 
-export { narrowUI, propsEl, refreshProps, setSheetCollapsed };
+export { colorRow, narrowUI, propsEl, refreshProps, setSheetCollapsed, tileRow };
