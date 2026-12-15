@@ -376,7 +376,14 @@ body[data-pano="1"] .bussola{ display:none; }
   .joy .knob{ width:38px; height:38px; margin:-19px 0 0 -19px; }
   .mm{ right:8px; bottom:20px; width:132px; height:64px; opacity:.9; }
   .where{ top:auto; right:8px; bottom:88px; padding:3px 10px; font-size:12px; }
-  .hint{ top:52px; }
+  .hint{ top:52px; bottom:auto; }   /* senza bottom:auto il suggerimento si allungava fino in fondo (grande riquadro bianco in orizzontale) */
+}
+/* telefono in orizzontale: largo abbastanza per le scritte ma basso; la barra in alto non ci sta tutta.
+   Le viste restano solo icone (hanno il nome nel suggerimento) e in modifica spariscono, come in verticale. */
+@media (max-height:500px) and (min-width:520px){
+  .seg .lbl{ display:none; }
+  body[data-editing="1"] .topbar .seg{ display:none; }
+  body[data-editing="1"] .hint{ top:auto; bottom:12px; }   /* in alto c'è la barra dei gruppi dell'editor */
 }
 
 /* lista della spesa */
