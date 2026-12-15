@@ -38,6 +38,25 @@ npm run prova                     # tutto; oppure: npm run prova -- computer | t
 
 Su GitHub la stessa prova parte da sola a ogni pull request e su `main` (Actions › *Prova della piantina*).
 
+## Collaudo prima di ogni rilascio
+
+`npm run collaudo` fa quattro controlli più severi; `npm run rilascio` fa prova e collaudo insieme. Si può lanciarne uno solo: `npm run collaudo -- dati | grafica | interfaccia | prestazioni` (per l’interfaccia anche uno schermo: `npm run collaudo -- interfaccia telefono`).
+
+| Controllo | Cosa guarda | Blocca il rilascio se |
+| --- | --- | --- |
+| **dati** | `data/plan.json`: codici unici, porte e finestre dentro il loro muro e non sovrapposte, stanze con forma e nome, arredi di un tipo che esiste e con misure sensate, versioni complete | un dato è incoerente |
+| **grafica** | il *farfallio*: cerca in tutta la scena le facce di colore diverso nello stesso piano (meno di 0,5 mm), visibili, e dice in che stanza e vicino a quale arredo; poi disegna la vista d’insieme, la pianta e ogni stanza due volte spostando la camera di 0,1 mm e conta i pixel che cambiano di colpo | compare un punto nuovo con facce sovrapposte, o troppi pixel instabili |
+| **interfaccia** | su computer, portatile piccolo, telefono, telefono piccolo e telefono in orizzontale, in 17 stati (viste, menu, Casa, scheda stanza, luce, mappa del sole, misure, versioni, impianti, quantità, modifica, catalogo, scheda arredo, panorama): testi tagliati o con «…», scritte che escono dal loro riquadro, pulsanti coperti da altri pulsanti, cose fuori dallo schermo | c’è un testo tagliato, un pulsante coperto o fuori schermo (pulsanti piccoli e pannelli sopra altri pulsanti sono solo avvisi) |
+| **prestazioni** | con la qualità che ognuno trova alla prima apertura (computer *alta*, telefono *media*): chiamate di disegno e triangoli per vista, geometrie e texture in memoria, memoria JavaScript, dati scaricati, e se la memoria cresce aprendo e chiudendo viste e modifica | si supera una soglia (i tempi di avvio e di fotogramma sono solo avvisi: senza scheda video cambiano troppo da una macchina all’altra) |
+
+Il resoconto, con le foto dei problemi segnati in rosso, è in `prova-risultati/collaudo/index.html`; su GitHub si scarica da Actions › *Prova della piantina* › *collaudo-resoconto*.
+
+- **Soglie**: `tools/collaudo/soglie.json`. Se una modifica fa salire di proposito le chiamate di disegno o i triangoli, si alza lì la soglia, nello stesso commit.
+- **Farfallio già noto**: `tools/collaudo/farfallio-noti.json` elenca i punti che c’erano quando il collaudo è nato; non bloccano, ma sono nel resoconto da sistemare. Un punto nuovo blocca. Dopo averne sistemati o accettati: `npm run collaudo -- grafica --aggiorna-noti`.
+- **Browser già installato**: `CHROMIUM=/percorso/di/chrome npm run collaudo` invece di `npx playwright install chromium`.
+
+Perché il collaudo fermi davvero un rilascio: in GitHub › Settings › Branches aggiungi una regola per `main` con *Require status checks to pass* e scegli **collaudo** e **prova**; così una pull request non si unisce finché non sono verdi.
+
 ## Com’è fatta
 
 ```

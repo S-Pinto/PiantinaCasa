@@ -5,7 +5,9 @@
   "scripts": {
     "start": "python3 -m http.server 8000",
     "imports": "node tools/sync-imports.js src",
-    "prova": "node tools/prova.mjs"
+    "prova": "node tools/prova.mjs",
+    "collaudo": "node tools/collaudo.mjs",
+    "rilascio": "node tools/prova.mjs && node tools/collaudo.mjs"
   },
   "devDependencies": {
     "acorn": "^8.19.0",
