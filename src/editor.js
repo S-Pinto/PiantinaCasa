@@ -25,7 +25,7 @@ const DRAG_PX = 6;                                 // sotto questi pixel un clic
 const NAMES = { wall:'un muro', op:'una porta o finestra', column:'una colonna', rail:'un parapetto o una vetrata',
   floor:'un pavimento', label:'il nome di una stanza', furn:'un arredo', sys:'un punto degli impianti', run:'un tracciato degli impianti' };
 const LEVELS = {
-  pareti:    { n:'Pareti',    types:['wall','op','column','rail'], tools:['select','groups','|','wallE','wallI','|','door','win','pf','open','|','column','cut','|','rail','glazed','fence'] },
+  pareti:    { n:'Pareti',    types:['wall','op','column','rail'], tools:['select','groups','#Muri','wallE','wallI','#Porte e finestre','door','win','pf','open','#Balconi e altro','rail','glazed','fence','column','cut'] },
   pavimenti: { n:'Pavimenti', types:['floor','label'],             tools:['select','floor','label'] },
   arredi:    { n:'Arredi',    types:['furn'],                      tools:['select','furn'] },
   impianti:  { n:'Impianti',  types:['sys','run'],                 tools:['select','sys','run'] }
@@ -544,34 +544,39 @@ function toolBtn(t, name){
   b.addEventListener('click', () => setTool(t));
   return b;
 }
+/* Barra degli strumenti: in alto gli strumenti del livello, divisi in gruppi con un titolo; in fondo, staccati,
+   gli interruttori di vista (aggancio, muri alti o bassi, arredi visibili), che non sono strumenti.
+   Sul telefono la barra è una riga che scorre: con l'ordine CSS gli interruttori vanno subito dopo Seleziona. */
 function buildTools(){
   const d = $('dock'); d.textContent = '';
-  LEVELS[st.level].tools.forEach(t => { d.appendChild(t === '|' ? el('div','sep') : toolBtn(t, TOOLN[t])); });
-  d.appendChild(el('div','sep grow'));
-  const sb = el('button','tl snap'); sb.type = 'button'; sb.id = 'btnSnap'; sb.title = 'Aggancio automatico a muri, arredi e griglia (tieni premuto Alt per staccarlo)';
+  const tools = el('div','dtools'), view = el('div','dview');
+  LEVELS[st.level].tools.forEach(t => {
+    if (t[0] === '#') tools.appendChild(el('p','dgl', t.slice(1)));
+    else { const b = toolBtn(t, TOOLN[t]); if (t === 'select' || t === 'groups') b.classList.add('first'); tools.appendChild(b); }
+  });
+  d.append(tools, view);
+  view.appendChild(el('p','dgl', 'Vista'));
+  const sb = el('button','tl tg snap'); sb.type = 'button'; sb.id = 'btnSnap'; sb.title = 'Aggancio automatico a muri, arredi e griglia (tieni premuto Alt per staccarlo)';
   sb.innerHTML = ICONS.snap; sb.appendChild(el('span', null, 'Aggancio'));
   sb.setAttribute('aria-pressed', String(opt.snap));
   sb.addEventListener('click', () => setSnap(!opt.snap));
-  d.appendChild(sb);
   /* muri alti o bassi mentre modifichi */
-  const hb = el('button','tl'); hb.type = 'button'; hb.id = 'btnWallH';
+  const hb = el('button','tl tg'); hb.type = 'button'; hb.id = 'btnWallH';
   const syncH = () => { hb.innerHTML = st.editLow ? ICONS.wallLow : ICONS.wallHigh; hb.appendChild(el('span', null, st.editLow ? 'Muri bassi' : 'Muri alti'));
     hb.title = st.editLow ? 'Muri bassi: tocca per vederli alti' : 'Muri alti: tocca per abbassarli'; };
   syncH();
   hb.addEventListener('click', () => { setEditLow(!st.editLow); syncH(); flash(st.editLow ? 'Muri bassi: vedi meglio la pianta.' : 'Muri alti, come nella realtà.'); });
-  d.appendChild(hb);
+  view.append(sb, hb);
   if (st.level === 'pareti'){
     /* gli arredi qui sono nascosti: si possono riaccendere */
-    const fb = el('button','tl'); fb.type = 'button'; fb.id = 'btnWallFurn';
+    const fb = el('button','tl tg'); fb.type = 'button'; fb.id = 'btnWallFurn';
     const syncF = () => { fb.innerHTML = st.wallFurn ? ICONS.eye : ICONS.eyeOff; fb.appendChild(el('span', null, 'Arredi'));
       fb.title = st.wallFurn ? 'Arredi visibili: tocca per nasconderli' : 'Arredi nascosti mentre modifichi i muri: tocca per vederli'; };
     syncF();
     fb.addEventListener('click', () => { st.wallFurn = !st.wallFurn; syncF(); updateLow(); });
-    d.appendChild(fb);
+    view.appendChild(fb);
   }
-  /* sul telefono la barra scorre: i due pulsanti di vista li metto subito dopo Seleziona, così si vedono */
-  const gb = d.querySelector('[data-tool="groups"]'), first = gb || d.firstChild, vb = [hb, $('btnWallFurn')].filter(Boolean);
-  if (first && first.nextSibling){ const ref = first.nextSibling; vb.forEach(b => d.insertBefore(b, ref)); d.insertBefore(el('div','sep'), ref); }
+  d.dataset.cols = LEVELS[st.level].tools.length > 6 ? '2' : '1';
 }
 function setSnap(on){
   opt.snap = on; $('optSnap').checked = on;

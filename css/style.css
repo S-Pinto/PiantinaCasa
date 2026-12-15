@@ -81,9 +81,17 @@ svg.i{ width:22px; height:22px; flex:none; fill:none; stroke:currentColor; strok
 .levels button:not([aria-pressed="true"]):hover{ background:var(--line); }
 body[data-editing="1"] .dock{ top:116px; max-height:calc(100% - 184px); }
 .dock .sep.grow{ flex:1 0 1px; min-height:1px; }
+/* gruppi di strumenti con un titolo, e in fondo gli interruttori di vista */
+.dtools, .dview{ display:grid; grid-template-columns:repeat(var(--dc,1), 66px); gap:4px; align-content:start; }
+.dock[data-cols="2"]{ --dc:2; }
+.dgl{ grid-column:1 / -1; margin:6px 4px 0; font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.dtools .dgl:first-child{ display:none; }
+.dview{ margin-top:6px; padding-top:2px; border-top:1px solid var(--line); }
+.tl:not([aria-pressed="true"]):hover{ background:var(--line); }
+.tl.tg{ height:46px; font-size:10px; color:var(--muted); }
 @media (min-width:720px){
-  body[data-level="pareti"] .dock{ display:grid; grid-template-columns:66px 66px; align-content:start; }
-  body[data-level="pareti"] .dock .sep{ grid-column:1 / -1; }
+  .tl{ height:50px; }
+  .tl.tg{ height:44px; }
 }
 .tl.snap[aria-pressed="true"]{ background:transparent; color:#d61f73; box-shadow:inset 0 0 0 2px #d61f73; }
 :root[data-theme="dark"] .tl.snap[aria-pressed="true"]{ color:#ff6fae; box-shadow:inset 0 0 0 2px #ff6fae; }
@@ -94,6 +102,16 @@ body[data-editing="1"] .dock{ top:116px; max-height:calc(100% - 184px); }
   .levels{ right:8px; justify-content:space-between; }
   .levels button{ flex:1; flex-direction:column; justify-content:center; gap:2px; height:50px; padding:0 2px; font-size:11px; }
   body[data-editing="1"] .dock{ top:auto; max-height:none; }
+  /* telefono: una sola riga che scorre; Seleziona (e Gruppi), poi le viste, poi gli altri strumenti */
+  .dtools, .dview{ display:contents; }
+  .dock > * > *{ order:3; }
+  .dock .first{ order:0; }
+  .dview > *{ order:1; }
+  .dock .dgl{ flex:none; width:1px; height:34px; margin:0 3px; padding:0; font-size:0; background:var(--line); }
+  .dock::after{ content:''; order:2; flex:none; width:1px; height:34px; margin:0 3px; background:var(--line); }
+  .dview .dgl{ display:none; }
+  .dtools .first + .dgl{ display:none; }          /* qui la riga ha già il separatore dopo le viste */
+  .tl.tg{ height:58px; width:60px; }
   body[data-editing="1"] .hint{ top:128px; }
   /* in modifica la vista è sempre la pianta: sul telefono nascondo i pulsanti delle viste, così annulla/ripeti e Fine non li coprono */
   body[data-editing="1"] .topbar .seg{ display:none; }
@@ -132,7 +150,10 @@ body[data-dragging="1"] .sheet{ opacity:.08; pointer-events:none; }
 .fld{ display:grid; grid-template-columns:1fr 132px; align-items:center; gap:10px; margin:8px 0; font-size:14px; }
 .fld input,.fld select{ width:100%; min-height:40px; padding:6px 10px; border:1px solid var(--line); border-radius:10px; background:transparent; }
 .fld select option{ color:#1c2630; background:#fff; }
-.sl{ margin:14px 0 6px; font-size:12px; font-weight:700; color:var(--muted); }
+.sl{ margin:16px 0 7px; font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.dims{ display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+.dim span{ display:block; margin:0 0 4px 2px; font-size:12px; color:var(--muted); }
+.dim input{ width:100%; min-height:40px; padding:6px 10px; border:1px solid var(--line); border-radius:10px; background:transparent; font-variant-numeric:tabular-nums; }
 .sws{ display:flex; flex-wrap:wrap; gap:9px; }
 .swb{ position:relative; width:32px; height:32px; padding:0; border-radius:50%; border:2px solid var(--line); cursor:pointer; overflow:hidden; }
 .swb[aria-pressed="true"]{ outline:3px solid var(--accent); outline-offset:2px; }

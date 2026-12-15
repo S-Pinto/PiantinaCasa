@@ -125,17 +125,22 @@ function preset(m){
 function applyLook(){ camera.rotation.set(st.pitch, st.yaw, 0, 'YXZ'); }
 function setHint(){
   let t = hints[st.mode === 'plan' && planTall() ? 'planTall' : st.mode];
-  if (st.editing) t = st.tool !== 'select' ? TIPS[st.tool] : (st.sel ? '' : (LEVEL_TIPS[st.level] || hints.edit));
+  if (st.editing) t = st.tool !== 'select' ? TIPS[st.tool] : (st.sel || levelSeen[st.level] ? '' : (LEVEL_TIPS[st.level] || hints.edit));
   if (st.cmpId) t = '';
   hintEl.textContent = t || ''; hintEl.hidden = !t;
   /* i suggerimenti di navigazione servono solo all’inizio: spariscono dopo qualche secondo o al primo gesto */
   clearTimeout(hintTimer);
+  /* in modifica il suggerimento del livello si legge una volta e poi lascia libera la pianta;
+     quello di uno strumento resta finché lo usi */
+  if (t && st.editing && st.tool === 'select'){ const lv = st.level;
+    hintTimer = setTimeout(() => { levelSeen[lv] = true; if (st.editing && st.tool === 'select') hintEl.hidden = true; }, 6000); }
   if (t && !st.editing){
     if (hintSeen[st.mode]) hintEl.hidden = true;
     else hintTimer = setTimeout(() => { hintSeen[st.mode] = true; if (!st.editing) hintEl.hidden = true; }, st.mode === 'walk' ? 12000 : 8000);
   }
 }
 let hintTimer = 0;
+const levelSeen = {};                   /* suggerimenti dei livelli di modifica già letti */
 const hintSeen = {};
 canvas.addEventListener('pointerdown', () => {
   if (st.editing || hintEl.hidden || hintSeen[st.mode]) return;

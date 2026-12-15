@@ -288,10 +288,19 @@ function refreshProps(){
   } else if (it.type === 'furn'){
     const f = it.obj; title.textContent = FURN[f.type].n;
     stackPicker(f);
-    add(fld('Larghezza (m)', numIn(f.w, .05, .1, v => mutate(() => { f.w = clamp(v, .1, 8); }))));
-    add(fld('Profondità (m)', numIn(f.d, .05, .1, v => mutate(() => { f.d = clamp(v, .1, 8); }))));
-    add(fld('Altezza (m)', numIn(f.h, .05, .01, v => mutate(() => { f.h = clamp(v, .01, 4); }))));
-    add(fld('Rotazione (°)', numIn(f.rot, 5, 0, v => mutate(() => { f.rot = ((v % 360) + 360) % 360; }))));
+    add(section('Misure (m)'));
+    add(dims([['Larghezza', f.w, .1, v => mutate(() => { f.w = clamp(v, .1, 8); })],
+              ['Profondità', f.d, .1, v => mutate(() => { f.d = clamp(v, .1, 8); })],
+              ['Altezza', f.h, .01, v => mutate(() => { f.h = clamp(v, .01, 4); })]]));
+    /* rotazione: i quattro versi con un tocco; gli angoli storti (dal cerchio) si correggono a mano */
+    add(section('Rotazione'));
+    const rs = el('div','segs');
+    [0, 90, 180, 270].forEach(a => {
+      const b = el('button', null, a + '°'); b.type = 'button'; b.setAttribute('aria-pressed', String(f.rot === a));
+      b.addEventListener('click', () => mutate(() => { f.rot = a; })); rs.appendChild(b);
+    });
+    add(rs);
+    if (!rightAngle(f.rot)) add(fld('Angolo (°)', numIn(f.rot, 5, 0, v => mutate(() => { f.rot = ((v % 360) + 360) % 360; }))));
     if (rightAngle(f.rot)){
       const hh = furnHalf(f, f.rot), cl = clearTxt(clearances(f.x - hh[0], f.x + hh[0], f.y - hh[1], f.y + hh[1], obstacleFaces()));
       if (cl) add(note('Distanza dai muri: ' + cl + '. Avvicinalo a un muro e si appoggia da solo; tieni premuto Alt per muoverlo libero.'));
@@ -308,6 +317,12 @@ function refreshProps(){
     acts.append(btn('Duplica', duplicateSel), btn('Elimina', deleteSel, 'danger'));
   }
   actsEl.appendChild(acts);
+}
+/* più misure affiancate in una riga (larghezza, profondità, altezza) */
+function dims(list){
+  const row = el('div','dims');
+  list.forEach(q => { const lb = el('label','dim'); lb.append(el('span', null, q[0]), numIn(q[1], .05, q[2], q[3])); row.appendChild(lb); });
+  return row;
 }
 /* arredi uno sopra l'altro nel punto toccato (es. tavolo e sedie sotto la pergola): si sceglie dall'elenco */
 function stackPicker(f){
