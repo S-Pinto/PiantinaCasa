@@ -323,6 +323,14 @@ body[data-pano="1"] .bussola{ display:none; }
 .ghacts{ display:flex; gap:8px; margin-top:8px; }
 .ghacts .btn{ flex:1; }
 .linkbtn{ display:block; border:0; background:none; padding:0; margin-top:8px; text-decoration:underline; cursor:pointer; text-align:left; }
+.syncst{ display:flex; align-items:center; gap:8px; margin:0 0 10px; font-size:13.5px; font-weight:600; }
+.syncdot{ width:9px; height:9px; border-radius:50%; background:var(--muted); flex:none; }
+.syncdot[data-s="ok"]{ background:#2fa36b; }
+.syncdot[data-s="wait"]{ background:#e8a317; }
+.syncdot[data-s="err"]{ background:#d64a2f; }
+.synclinks{ display:flex; gap:16px; }
+.qrimg{ display:flex; justify-content:center; margin:10px 0 4px; }
+.qrimg img{ width:200px; height:200px; image-rendering:pixelated; background:#fff; padding:8px; border-radius:10px; }
 
 /* ---------- telefono: meno cose sopra la vista 3D ----------
    La colonna degli strumenti si chiude in un solo pulsante (⋮), barra in alto, joystick e mappa più piccoli. */

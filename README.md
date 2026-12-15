@@ -83,9 +83,17 @@ Il pulsante **Luce** (a destra) sceglie giorno, tramonto o notte, oppure un’or
 
 Colori e luci sono fisicamente corretti (gestione del colore attiva, tone mapping *Khronos PBR Neutral*, che non altera i colori di pavimenti e finiture). La **qualità grafica** ha tre livelli: *Alta* aggiunge occlusione ambientale (GTAO), bagliore delle luci e ombre delle lampade; *Media* (predefinita sul telefono) tiene le ombre del sole; *Leggera* abbassa la risoluzione. Le ombre si ricalcolano solo quando la scena cambia, quindi da ferma la piantina non consuma batteria per le ombre.
 
+### Stessa piantina su computer e telefono
+
+Ogni dispositivo legge da solo la piantina più recente direttamente da GitHub: all'apertura, quando torni sulla pagina e ogni due minuti. Per leggere non serve nulla, perché il progetto è pubblico.
+
+Per **salvare** da un dispositivo serve collegarlo, una volta sola: **⋯ → Collega questo dispositivo**, poi una chiave di GitHub (il link apre la pagina già compilata: basta scegliere il progetto *PiantinaCasa* e premere *Generate token*). Da lì in poi ogni modifica si salva da sola per tutti, qualche secondo dopo che hai smesso di modificare; se nel frattempo è cambiata altrove, le due versioni si uniscono. Gli altri dispositivi si collegano con **Collega un altro dispositivo**, che mostra un codice QR da inquadrare col telefono: niente chiave da ricopiare. Il codice contiene la chiave, quindi non va mostrato ad altri.
+
+Ogni salvataggio è un commit di `data/plan.json` su `main` (la prova automatica non riparte per questi). In locale la sincronizzazione automatica si accende con `localStorage.setItem('piantina-sync', '1')`.
+
 ### Il modello della casa
 
-`data/plan.json` è quello che vede chi apre il sito. Le modifiche fatte nell’editor restano salvate nel browser; per renderle definitive usa **Opzioni → Esporta file** (in modalità Modifica) e sostituisci `data/plan.json` con il file esportato. Il formato è lo stesso, con un elemento per riga, così le differenze in git sono leggibili.
+`data/plan.json` è quello che vede chi apre il sito. Le modifiche fatte nell’editor restano salvate nel browser e, sui dispositivi collegati, finiscono da sole in `data/plan.json` (vedi sopra). In alternativa **Opzioni → Esporta file** (in modalità Modifica) crea il file da mettere al posto di `data/plan.json`. Il formato è lo stesso, con un elemento per riga, così le differenze in git sono leggibili.
 
 Coordinate in pixel della piantina originale: x verso destra (est), y verso il basso (sud), 1 px = 4 cm.
 

@@ -60,6 +60,32 @@
     <label class="mrow"><span>Nomi delle stanze</span><input type="checkbox" id="optLabels" checked=""></label>
     <label class="mrow"><span>Pareti basse</span><input type="checkbox" id="optLow"></label>
     <label class="mrow"><span>Mostra gli arredi</span><input type="checkbox" id="optFurn" checked=""></label>
+    <div id="syncbox" style="padding:12px 0 6px;border-bottom:1px solid var(--line)">
+      <p class="syncst" id="syncState"><span class="syncdot" id="syncDot"></span><span id="syncText">Sincronizzazione</span></p>
+      <button type="button" class="btn primary" id="saveFile" style="width:100%">Collega questo dispositivo</button>
+      <p class="note" id="fileNote" style="margin-top:8px"></p>
+      <div id="ghbox" class="ghbox" hidden="">
+        <p class="note">Una volta sola: crea una chiave di GitHub che permette alla piantina di salvarsi nel tuo progetto.</p>
+        <ol class="note">
+          <li>apri <a id="ghNew" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub › Nuova chiave</a> (nome e permessi sono già compilati);</li>
+          <li>in <b>Repository access</b> scegli <b>Only select repositories</b> › <b>PiantinaCasa</b>;</li>
+          <li>premi <b>Generate token</b>, copia la chiave e incollala qui.</li>
+        </ol>
+        <input type="password" id="ghToken" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
+        <div class="ghacts"><button type="button" class="btn primary" id="ghLink">Collega</button><button type="button" class="btn" id="ghCancel">Annulla</button></div>
+        <p class="note">La chiave resta solo su questo dispositivo e serve solo a scrivere la piantina nel tuo progetto. Gli altri dispositivi li colleghi poi con un codice QR, senza rifare questi passi.</p>
+      </div>
+      <div id="qrbox" class="ghbox" hidden="">
+        <p class="note">Inquadra il codice con la fotocamera del telefono (o del tablet) e apri il link: quel dispositivo resta collegato e salva le modifiche per tutti.</p>
+        <div class="qrimg" id="qrImg"></div>
+        <div class="ghacts"><button type="button" class="btn" id="qrCopy">Copia il link</button><button type="button" class="btn" id="qrClose">Chiudi</button></div>
+        <p class="note">Il codice contiene la tua chiave: non mostrarlo e non inviarlo ad altri. Se hai installato la piantina come app su iPhone, apri il link in Safari prima di installarla, oppure incolla la chiave dall’app con «Collega questo dispositivo».</p>
+      </div>
+      <div class="synclinks">
+        <button type="button" class="linkbtn note" id="syncNow" hidden="">Sincronizza ora</button>
+        <button type="button" class="linkbtn note" id="ghForget" hidden="">Scollega questo dispositivo</button>
+      </div>
+    </div>
     <div id="pwabox" hidden="" style="padding:12px 0 6px;border-bottom:1px solid var(--line)">
       <button type="button" class="btn primary" id="pwaInstall" style="width:100%" hidden="">Installa come app</button>
       <p class="note" id="pwaNote" style="margin-top:8px"></p>
@@ -71,23 +97,6 @@
     </div>
     <label class="mrow edit-only" hidden=""><span>Aggancio automatico</span><input type="checkbox" id="optSnap" checked=""></label>
     <label class="mrow edit-only" hidden=""><span>Allunga i muri collegati</span><input type="checkbox" id="optLink" checked=""></label>
-    <div class="edit-only" hidden="" style="margin-top:12px">
-      <button type="button" class="btn primary" id="saveFile" style="width:100%">Salva per tutti i dispositivi</button>
-      <p class="note" id="fileNote" style="margin-top:8px"></p>
-      <div id="ghbox" class="ghbox" hidden="">
-        <p class="note">Per salvare sul sito serve una chiave di GitHub, da creare una volta sola per ogni dispositivo:</p>
-        <ol class="note">
-          <li>apri <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub › Nuova chiave</a>;</li>
-          <li>in <b>Repository access</b> scegli <b>Only select repositories</b> › <b>PiantinaCasa</b>;</li>
-          <li>in <b>Permissions</b> › <b>Contents</b> scegli <b>Read and write</b>, poi <b>Generate token</b>;</li>
-          <li>copia la chiave e incollala qui.</li>
-        </ol>
-        <input type="password" id="ghToken" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
-        <div class="ghacts"><button type="button" class="btn primary" id="ghLink">Collega e salva</button><button type="button" class="btn" id="ghCancel">Annulla</button></div>
-        <p class="note">La chiave resta solo su questo dispositivo e serve solo a scrivere la piantina nel tuo progetto.</p>
-      </div>
-      <button type="button" class="linkbtn note" id="ghForget" hidden="">Scollega GitHub da questo dispositivo</button>
-    </div>
     <div class="mgrid edit-only" hidden="">
       <button type="button" class="btn" id="save">Salva ora</button>
       <button type="button" class="btn" id="export">Esporta file</button>
