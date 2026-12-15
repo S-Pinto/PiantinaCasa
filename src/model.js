@@ -65,7 +65,7 @@ const okTex = t => (typeof t === 'string' && TEXDEF[t]) ? t : undefined;
 const normSide = o => (o && typeof o === 'object') ? { col:okCol(o.col), tx:okTex(o.tx), h:(typeof o.h === 'number' && isFinite(o.h) && o.h > 0) ? clamp(o.h, .1, 4) : undefined, tcol:okCol(o.tcol) } : undefined;
 function normalize(p){
   const num = v => (typeof v === 'number' && isFinite(v));
-  const out = { v:1, walls:[], columns:[], floors:[], rails:[], labels:[], furniture:[], sys:[], runs:[], variants:[], active:'' };
+  const out = { v:1, walls:[], columns:[], floors:[], rails:[], labels:[], furniture:[], sys:[], runs:[], groups:[], variants:[], active:'' };
   (p.walls || []).forEach(w => {
     if (![w.x1,w.y1,w.x2,w.y2].every(num)) return;
     let x1 = w.x1, y1 = w.y1, x2 = w.x2, y2 = w.y2;
@@ -104,6 +104,13 @@ function normalize(p){
   (p.runs || []).forEach(r => {
     if (!r || !RUNK[r.k] || !Array.isArray(r.pts) || r.pts.length < 2 || !r.pts.every(q => Array.isArray(q) && num(q[0]) && num(q[1]))) return;
     out.runs.push({ id:r.id || uid(), k:r.k, h:clamp(num(r.h) ? r.h : RUNK[r.k].h, 0, 4), circ:note(r.circ), pts:r.pts.map(q => [q[0],q[1]]) });
+  });
+  /* gruppi di pareti (lati di muri) da cambiare insieme: comuni a tutte le versioni */
+  const wids = new Set(out.walls.map(w => w.id));
+  (Array.isArray(p.groups) ? p.groups : []).forEach(g => {
+    if (!g || !Array.isArray(g.m)) return;
+    const m = g.m.filter(x => Array.isArray(x) && wids.has(x[0]) && (x[1] === 'a' || x[1] === 'b')).map(x => [x[0], x[1]]);
+    out.groups.push({ id:(typeof g.id === 'string' && g.id) ? g.id : uid(), name:String(g.name || '').trim().slice(0,40) || 'Gruppo', m:m });
   });
   (Array.isArray(p.variants) ? p.variants : []).forEach(v => {
     if (!v || typeof v !== 'object') return;
@@ -245,7 +252,7 @@ function mergePlans(baseP, mineP, pubP){
   const m = expandPlan(mineP), u = expandPlan(pubP), b = baseP ? expandPlan(baseP) : null;
   const out = m;
   ['walls','columns','floors','rails'].forEach(k => { out[k] = b ? mergeList(b[k], m[k], u[k]) : u[k]; });
-  ['labels','sys','runs'].forEach(k => { out[k] = mergeList(b && b[k], m[k], u[k]); });
+  ['labels','sys','runs','groups'].forEach(k => { out[k] = mergeList(b && b[k], m[k] || [], u[k] || []); });
   out.variants = mergeList(b && b.variants, m.variants, u.variants).map(v => {
     const bv = b && b.variants.find(x => x.id === v.id), mv = m.variants.find(x => x.id === v.id), uv = u.variants.find(x => x.id === v.id);
     if (!mv || !uv) return v;

@@ -72,6 +72,14 @@ function drawOverlay(){
     }
     getHandles().forEach(h => ovHandle(h.x, h.y, col));
   }
+  /* pareti scelte con lo strumento Gruppi: il muro in azzurro e il lato in arancione */
+  if (st.tool === 'groups' && st.wset) st.wset.m.forEach(x => {
+    const w = st.plan.walls.find(q => q.id === x[0]); if (!w) return;
+    const t = wallT(w), th = 3;
+    ovBox(w.x1 - t/2, w.x2 + t/2, w.y1 - t/2, w.y2 + t/2, 0, .3, ACC, .35);
+    if (isH(w)){ const y0 = x[1] === 'a' ? w.y1 - t/2 - th : w.y1 + t/2; ovBox(w.x1 - t/2, w.x2 + t/2, y0, y0 + th, 0, .42, ORG, .9); }
+    else       { const x0 = x[1] === 'a' ? w.x1 - t/2 - th : w.x1 + t/2; ovBox(x0, x0 + th, w.y1 - t/2, w.y2 + t/2, 0, .42, ORG, .9); }
+  });
   sysOverlay(it);
   /* linee guida dell’aggancio: mostrano a cosa si è allineato l’elemento */
   snapLines.forEach(l => {
