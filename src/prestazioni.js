@@ -55,6 +55,52 @@ function mergeStatic(group){
   return done.length - n;
 }
 
+/* Quartiere: ogni facciata, strada o tetto ha la sua copia della texture solo per cambiare quante volte
+   si ripete (repeat/offset). Così ogni pezzo aveva un materiale diverso e non si poteva unire.
+   Qui sposto la ripetizione dentro le coordinate della forma (uv; uv1 per la texture delle finestre accese)
+   e uso un solo materiale per ogni combinazione uguale: l'immagine non cambia, i pezzi si possono unire. */
+const TEX_KEYS = ['map', 'emissiveMap'];
+function texKey(t){ return t ? [t.source.uuid, t.wrapS, t.wrapT, t.magFilter, t.minFilter, t.anisotropy, t.colorSpace, t.flipY].join(',') : '-'; }
+function matKey(m){
+  const c = x => x ? x.getHexString() : '';
+  return [m.type, c(m.emissive), m.emissiveIntensity, m.roughness, m.metalness, m.side, m.transparent, m.opacity, m.alphaTest,
+    m.depthWrite, m.depthTest, m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits, m.flatShading, m.fog, m.vertexColors,
+    m.toneMapped, m.envMapIntensity, m.normalMap ? 'n' : '', m.roughnessMap ? 'r' : '', m.aoMap ? 'a' : '', m.alphaMap ? 'al' : '',
+    texKey(m.map), texKey(m.emissiveMap)].join('|');
+}
+function bakeUvTransforms(group){
+  const shared = new Map(), swap = new Map();
+  group.children.forEach(o => {
+    const m = o.material;
+    if (!o.isMesh || o.isInstancedMesh || o.children.length || o.userData.keep || Array.isArray(m) || !m || !m.isMeshStandardMaterial) return;
+    if (!m.map && !m.emissiveMap) return;
+    if (m.normalMap || m.roughnessMap || m.aoMap || m.alphaMap || m.lightMap || m.metalnessMap || m.bumpMap) return;
+    const g = o.geometry; if (!g || !g.attributes.uv) return;
+    if (m.vertexColors || g.attributes.color || TEX_KEYS.some(k => m[k] && (m[k].channel !== 0 || m[k].isRenderTargetTexture || !m[k].source))) return;
+    const key = matKey(m);
+    let sm = shared.get(key);
+    if (!sm){
+      sm = m.clone(); sm.color.setRGB(1, 1, 1); sm.vertexColors = true;     /* la tinta passa sui vertici: edifici di colori diversi, un solo materiale */
+      TEX_KEYS.forEach((k, i) => { if (!m[k]) return; const t = m[k].clone(); t.offset.set(0, 0); t.repeat.set(1, 1); t.rotation = 0; t.center.set(0, 0); t.channel = i; sm[k] = t; });
+      shared.set(key, sm);
+    }
+    const ng = g.clone();
+    TEX_KEYS.forEach((k, i) => {
+      const t = m[k]; if (!t) return;
+      t.updateMatrix();
+      const e = t.matrix.elements, src = g.attributes.uv, n = src.count, a = new Float32Array(n * 2);
+      for (let j = 0; j < n; j++){ const u = src.getX(j), v = src.getY(j); a[2*j] = e[0]*u + e[3]*v + e[6]; a[2*j+1] = e[1]*u + e[4]*v + e[7]; }
+      ng.setAttribute(i ? 'uv1' : 'uv', new THREE.BufferAttribute(a, 2));
+    });
+    const n = g.attributes.position.count, ca = new Float32Array(n * 3), col = m.color;
+    for (let j = 0; j < n; j++){ ca[3*j] = col.r; ca[3*j+1] = col.g; ca[3*j+2] = col.b; }
+    ng.setAttribute('color', new THREE.BufferAttribute(ca, 3));
+    o.geometry = ng; g.dispose();
+    swap.set(m, sm); o.material = sm;
+  });
+  return swap;     /* vecchio materiale -> materiale condiviso */
+}
+
 /* Arredi: ogni mobile è un gruppo di tanti pezzetti (gambe, ante, maniglie, cuscini…), quasi 500 in tutta la casa.
    I materiali sono condivisi fra i mobili (stessa tinta = stesso materiale), quindi a scena ferma
    unisco tutti i pezzi di tutti i mobili per materiale: da ~480 chiamate di disegno a qualche decina,
@@ -110,4 +156,4 @@ function mergeDeep(group){
   return saved;
 }
 
-export { mergeDeep, mergeStatic };
+export { bakeUvTransforms, mergeDeep, mergeStatic };
