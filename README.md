@@ -28,7 +28,7 @@ Dopo la prima apertura con internet funziona anche offline: `sw.js` (service wor
 
 ## Prova automatica
 
-`npm run prova` apre la piantina in un browser senza finestra, su computer e su telefono, e prova le cose principali: le tre viste, la pagina Casa, la scheda di una stanza, la mappa del sole, le misure, la modifica con il catalogo degli arredi e il file HTML scaricabile. Se qualcosa dà errore lo scrive e termina con un codice d’errore; le foto di ogni passo vanno in `prova-risultati/`.
+`npm run prova` apre la piantina in un browser senza finestra, su computer e su telefono, e prova le cose principali: le tre viste, la pagina Casa, la scheda di una stanza, la mappa del sole, le misure, la modifica con il catalogo degli arredi, la lista della spesa e il file HTML scaricabile. Se qualcosa dà errore lo scrive e termina con un codice d’errore; le foto di ogni passo vanno in `prova-risultati/`.
 
 ```sh
 npm install
@@ -66,6 +66,7 @@ tools/              strumenti per chi sviluppa
 | `overlay.js` | evidenziazioni 3D dell’editor |
 | `props.js` | scheda delle proprietà dell’elemento selezionato |
 | `variants.js` | menu opzioni e pannello delle versioni di arredo |
+| `spesa.js` | lista della spesa: prezzo, negozio e link di ogni arredo, totali per stanza, negozio e versione, CSV |
 | `impianti.js` | impianti elettrico, idraulico e domotica: catalogo, livelli, aggancio ai muri, elenco quantità |
 | `storage.js` | salvataggi, import/export, file HTML da inviare |
 | `ambiente.js` | ora del giorno (sole, cielo, stelle, luci di casa), qualità grafica, post-produzione |
@@ -90,6 +91,10 @@ Ogni dispositivo legge da solo la piantina più recente direttamente da GitHub: 
 Per **salvare** da un dispositivo serve collegarlo, una volta sola: **⋯ → Collega questo dispositivo**, poi una chiave di GitHub (il link apre la pagina già compilata: basta scegliere il progetto *PiantinaCasa* e premere *Generate token*). Da lì in poi ogni modifica si salva da sola per tutti, qualche secondo dopo che hai smesso di modificare; se nel frattempo è cambiata altrove, le due versioni si uniscono. Gli altri dispositivi si collegano con **Collega un altro dispositivo**, che mostra un codice QR da inquadrare col telefono: niente chiave da ricopiare. Il codice contiene la chiave, quindi non va mostrato ad altri.
 
 Ogni salvataggio è un commit di `data/plan.json` su `main` (la prova automatica non riparte per questi). In locale la sincronizzazione automatica si accende con `localStorage.setItem('piantina-sync', '1')`.
+
+### Lista della spesa
+
+Ogni arredo ha, nella sua scheda in **Modifica** (sezione *Acquisto*), prezzo, negozio, link al prodotto e «già ce l’ho». **Versioni → Lista della spesa** mostra quanto costa ogni versione, stanza per stanza e negozio per negozio, quanti arredi non hanno ancora un prezzo, e si copia o si scarica in CSV per Excel. Il totale compare anche accanto a ogni versione nel pannello.
 
 ### Il modello della casa
 

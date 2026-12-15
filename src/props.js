@@ -3,11 +3,12 @@ import { btn, el, fld, note, numIn, section, selIn, txtIn } from './dom.js';
 import { TEXDEF, cherryBase, gresBase, makeHerringbone, makeMosaicParquet, makeTerracotta, texCanvas } from './textures.js';
 import { FLOORS } from './materials.js';
 import { CATS, FURN } from './furniture.js';
-import { isH } from './model.js';
+import { activeVar, isH } from './model.js';
 import { labelWpx } from './build.js';
 import { setHint } from './views.js';
 import { clearTxt, clearances, deleteSel, duplicateSel, fmtLen, furnHalf, mutate, obstacleFaces, revealSel, rightAngle, selItem, selectStacked, setSel, splitRail, wallGaps } from './editor.js';
 import { RUNK, SYS, buildRunCatalog, buildSysCatalog, runKind, setCatLayer, sysProps, sysType } from './impianti.js';
+import { eur, spesaSum } from './spesa.js';
 
 /* ---------- scheda delle proprietà ---------- */
 const propsEl = $('props'), sheetEl = $('sheet'), actsEl = $('sacts'), stackEl = $('sstack');
@@ -295,6 +296,7 @@ function refreshProps(){
     }
     add(section('Colore'));
     add(colorRow(f.col, v => mutate(() => { f.col = v || undefined; }), true));
+    buyFields(f, add);
     acts.append(btn('Ruota 90°', () => mutate(() => { f.rot = (f.rot + 90) % 360; })), btn('Duplica', duplicateSel), btn('Elimina', deleteSel, 'danger'));
   } else if (it.type === 'sys' || it.type === 'run'){
     sysProps(it, add, acts, title);
@@ -305,6 +307,33 @@ function refreshProps(){
     acts.append(btn('Duplica', duplicateSel), btn('Elimina', deleteSel, 'danger'));
   }
   actsEl.appendChild(acts);
+}
+/* Acquisto: prezzo, negozio e link del prodotto, per la lista della spesa di ogni versione */
+function buyFields(f, add){
+  add(section('Acquisto'));
+  const pr = document.createElement('input'); pr.type = 'number'; pr.step = '1'; pr.min = '0'; pr.inputMode = 'decimal';
+  pr.placeholder = 'da trovare'; pr.value = f.pr > 0 ? String(f.pr) : '';
+  pr.addEventListener('change', () => { const v = parseFloat(String(pr.value).replace(',', '.')); mutate(() => { f.pr = isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : undefined; }); });
+  add(fld('Prezzo (€)', pr));
+  const sh = txtIn(f.shop || '', v => mutate(() => { f.shop = v || undefined; }));
+  sh.placeholder = 'es. IKEA, Maisons du Monde…';
+  add(fld('Negozio', sh));
+  const u = document.createElement('input'); u.type = 'url'; u.inputMode = 'url'; u.placeholder = 'https://…'; u.value = f.url || '';
+  u.addEventListener('change', () => {
+    let v = u.value.trim();
+    if (v && !/^https?:\/\//i.test(v)) v = 'https://' + v;
+    if (v && !/^https?:\/\/\S+$/.test(v)){ u.value = f.url || ''; return; }
+    mutate(() => { f.url = v ? v.slice(0, 600) : undefined; });
+  });
+  const row = el('div', 'urlrow'); row.appendChild(u);
+  if (f.url){ const a = el('a', 'btn', 'Apri'); a.href = f.url; a.target = '_blank'; a.rel = 'noopener'; row.appendChild(a); }
+  add(fld('Link al prodotto', row));
+  const own = el('label', 'fchk'), cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!f.own;
+  cb.addEventListener('change', () => mutate(() => { f.own = cb.checked ? 1 : undefined; }));
+  own.append(cb, el('span', null, 'Già ce l’ho (non conta nella spesa)'));
+  add(own);
+  const s = spesaSum(activeVar(st.plan));
+  add(note('Versione «' + activeVar(st.plan).name + '»: ' + eur(s.tot) + ' da comprare. Tutta la lista da Versioni › Lista della spesa.'));
 }
 /* arredi uno sopra l'altro nel punto toccato (es. tavolo e sedie sotto la pergola): si sceglie dall'elenco */
 function stackPicker(f){

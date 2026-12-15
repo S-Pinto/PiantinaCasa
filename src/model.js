@@ -124,7 +124,12 @@ function normFurn(list){
     if (!f || !FURN[f.type] || !num(f.x) || !num(f.y)) return;
     const d = FURN[f.type];
     out.push({ id:f.id || uid(), type:f.type, x:f.x, y:f.y, rot:num(f.rot) ? ((f.rot % 360) + 360) % 360 : 0,
-      w:clamp(num(f.w) ? f.w : d.w, .1, 8), d:clamp(num(f.d) ? f.d : d.d, .1, 8), h:clamp(num(f.h) ? f.h : d.h, .01, 4), col:okCol(f.col) });
+      w:clamp(num(f.w) ? f.w : d.w, .1, 8), d:clamp(num(f.d) ? f.d : d.d, .1, 8), h:clamp(num(f.h) ? f.h : d.h, .01, 4), col:okCol(f.col),
+      /* acquisto (lista della spesa): prezzo in euro, negozio, link al prodotto, già presente */
+      pr:num(f.pr) && f.pr > 0 ? Math.round(Math.min(f.pr, 1e6) * 100) / 100 : undefined,
+      shop:(typeof f.shop === 'string' && f.shop.trim()) ? f.shop.trim().slice(0, 40) : undefined,
+      url:(typeof f.url === 'string' && /^https?:\/\/\S+$/.test(f.url.trim())) ? f.url.trim().slice(0, 600) : undefined,
+      own:f.own ? 1 : undefined });
   });
   return out;
 }
