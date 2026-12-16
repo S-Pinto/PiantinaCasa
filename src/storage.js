@@ -22,25 +22,52 @@ function statusMsg(t){
   if ($('status').hidden && t) flash(t, 3500);
 }
 function updateFileNote(){
+  const gh = !st.artifactApi && ghAvailable(), sync = gh && syncOn(), tok = gh && !!ghToken();
   const same = JSON.stringify(st.plan) === st.publishedJson;
-  const gh = !st.artifactApi && ghAvailable();
-  $('fileNote').textContent = st.artifactApi === false && !gh
+  let note, btn = 'Salva per tutti i dispositivi';
+  if (sync){
+    btn = tok ? 'Collega un altro dispositivo' : 'Collega questo dispositivo';
+    note = tok ? 'Le modifiche fatte qui si salvano da sole su tutti i dispositivi, e quelle fatte altrove arrivano qui da sole.'
+               : 'Le modifiche fatte sui dispositivi collegati arrivano qui da sole. Quelle fatte qui restano su questo dispositivo: collegalo per salvarle per tutti.';
+  } else note = st.artifactApi === false && !gh
     ? 'Le modifiche si salvano da sole su questo dispositivo. Da qui non si può aggiornare la piantina del sito: usa Esporta per portarle altrove.'
     : same ? 'La piantina del sito è aggiornata: telefono, computer e chi apre il link vedono questa versione.'
            : gh ? 'Le modifiche sono salvate solo su questo dispositivo. Premi il pulsante per metterle sul sito e ritrovarle anche sugli altri.'
                 : 'Ci sono modifiche non ancora nel file condiviso. Premi il pulsante per farle vedere a chi apre il link.';
+  $('fileNote').textContent = note;
+  $('saveFile').textContent = btn;
   $('saveFile').disabled = st.artifactApi === false && !gh;
-  $('ghForget').hidden = !(gh && ghToken());
+  $('ghForget').hidden = !tok;
+  $('syncNow').hidden = !sync;
+  syncState();
+}
+/* pallino e riga in cima al riquadro: a che punto è la sincronizzazione */
+function syncState(){
+  const gh = !st.artifactApi && ghAvailable(), sync = gh && syncOn(), tok = gh && !!ghToken();
+  $('syncState').hidden = !sync;
+  if (!sync) return;
+  const t = ts => new Date(ts).toLocaleTimeString('it-IT', { hour:'2-digit', minute:'2-digit' });
+  let s = 'ok', txt;
+  if (syncErr){ s = 'err'; txt = syncErr; }
+  else if (ghBusy || pushWanted && tok){ s = 'wait'; txt = 'Salvataggio per tutti i dispositivi…'; }
+  else if (!tok && JSON.stringify(st.plan) !== st.publishedJson){ s = 'wait'; txt = 'Modifiche solo su questo dispositivo'; }
+  else txt = lastOk ? 'Uguale su tutti i dispositivi (controllato alle ' + t(lastOk) + ')' : 'Controllo le novità…';
+  $('syncDot').dataset.s = s; $('syncText').textContent = txt;
 }
 function scheduleSave(){
   updateFileNote();
   userEdited = true; dirty = true; statusMsg('Modifiche non ancora salvate…');
   clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400);
+  schedulePush();
 }
-/* prev: la piantina che il sito mostrava prima di un salvataggio su GitHub. Finché il sito non si aggiorna
-   (un minuto circa) continua a mostrare quella: non va presa per una novità da unire, o annullerebbe le modifiche. */
-let prevPublished = null;
-function saveRecord(ts){ return { ts:ts, json:JSON.stringify(st.plan), base:st.publishedJson, key:st.planKey, prev:prevPublished || undefined }; }
+/* prev: la piantina che il sito (GitHub Pages) mostrava all'apertura, quando quella vera su GitHub è già più nuova.
+   Il sito si aggiorna qualche minuto dopo un salvataggio: finché mostra ancora quella, non va presa per una novità
+   da unire, o annullerebbe le modifiche. */
+let pagesJson = null;
+function saveRecord(ts){
+  const prev = pagesJson && pagesJson !== st.publishedJson ? pagesJson : undefined;
+  return { ts:ts, json:JSON.stringify(st.plan), base:st.publishedJson, key:st.planKey, prev:prev };
+}
 function saveLocal(rec){
   try { localStorage.setItem(storageKey(), JSON.stringify(rec)); return true; }
   catch(e){
@@ -62,8 +89,15 @@ async function saveNow(){
                    : 'Non sono riuscito a salvare. Usa Esporta per conservare la piantina.');
 }
 /* salvataggio immediato quando la pagina va in secondo piano o si chiude (sul telefono il timer non partirebbe più) */
-function flushSave(){ if (dirty){ clearTimeout(saveTimer); saveLocal(saveRecord(Date.now())); dirty = false; if (dbDoc) dbDoc.set(saveRecord(Date.now())).catch(() => {}); } }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
+function flushSave(){
+  if (dirty){ clearTimeout(saveTimer); saveLocal(saveRecord(Date.now())); dirty = false; if (dbDoc) dbDoc.set(saveRecord(Date.now())).catch(() => {}); }
+  /* sul telefono la pagina può fermarsi appena va in secondo piano: salvo subito per tutti i dispositivi */
+  if (pushWanted && !busyEditing()){ clearTimeout(pushTimer); saveToGitHub(true); }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') flushSave();
+  else if (Date.now() - lastPull > 5000) pullRemote();
+});
 window.addEventListener('pagehide', flushSave);
 /* salvataggi della versione precedente, uno per ogni piantina pubblicata */
 function oldKeys(){
@@ -81,7 +115,7 @@ function applySaved(o){
     let n = mine, merged = false;
     if (o.prev && o.prev === st.publishedJson && o.base){
       /* salvato sul sito, ma il sito mostra ancora la versione di prima: tengo la mia e ricordo da dove viene */
-      st.publishedJson = o.base; prevPublished = o.prev;
+      st.publishedJson = o.base;
     } else if (o.base !== st.publishedJson){
       const base = o.base ? normalize(JSON.parse(o.base)) : null;
       n = mergePlans(base, mine, pub); merged = true;
@@ -105,7 +139,16 @@ function readLocal(){
   return best;
 }
 async function initStorage(){
+  pagesJson = st.publishedJson;
+  linkFromUrl();
   let localTs = 0;
+  if (syncOn()){
+    /* subito dopo l'apertura chiedo a GitHub la piantina più recente (il sito può essere indietro di qualche minuto) */
+    setTimeout(pullRemote, 300);
+    setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - lastPull > PULL_EVERY) pullRemote(); }, 20000);
+    window.addEventListener('online', () => { pullRemote(); if (pushWanted) schedulePush(500); });
+  }
+  updateFileNote();
   const lo = readLocal();
   if (lo && (lo.ts || 0) > st.publishedTs && applySaved(lo)){
     localTs = lo.ts || 0;
@@ -194,13 +237,17 @@ async function saveToFile(){
       : 'Salvataggio non riuscito. Riprova fra poco.');
   }
 }
-$('saveFile').addEventListener('click', saveToFile);
+$('saveFile').addEventListener('click', syncButton);
 
-/* ---------- salvataggio sul sito (GitHub) ----------
-   Il sito pubblicato su GitHub Pages legge data/plan.json dal progetto su GitHub. Con una chiave personale
-   (creata da chi possiede il progetto, solo per questo progetto, permesso Contents: Read and write) la pagina
-   scrive lì la piantina: dopo un minuto circa il sito si aggiorna e telefono e computer vedono le stesse modifiche.
-   Se nel frattempo la piantina sul sito è cambiata, unisco le due versioni (mergePlans) prima di scrivere. */
+/* ---------- sincronizzazione fra dispositivi (GitHub) ----------
+   Il sito pubblicato su GitHub Pages legge data/plan.json dal progetto su GitHub. Ogni dispositivo:
+   - legge da solo la piantina più recente direttamente da GitHub (all'apertura, quando torni sulla pagina
+     e ogni paio di minuti): non serve nessuna chiave, perché il progetto è pubblico;
+   - se è collegato con una chiave personale (creata da chi possiede il progetto, solo per questo progetto,
+     permesso Contents: Read and write) scrive lì le modifiche da solo, qualche secondo dopo che hai smesso di
+     modificare. Se nel frattempo la piantina è cambiata altrove, unisco le due versioni (mergePlans).
+   Un dispositivo già collegato collega gli altri con un codice QR che porta la chiave nel link (#collega=…):
+   la parte dopo # non arriva a nessun server e la tolgo subito dalla barra degli indirizzi. */
 const GH_KEY = 'piantina-github';
 const GH_REPO = (() => {
   const h = location.hostname, seg = location.pathname.split('/').filter(Boolean)[0];
@@ -208,12 +255,31 @@ const GH_REPO = (() => {
   return { owner:'S-Pinto', repo:'PiantinaCasa' };
 })();
 const GH_PATH = 'data/plan.json', GH_BRANCH = 'main';
+const PUSH_DELAY = 8000, PULL_EVERY = 120000;
+const TOKEN_RE = /^(github_pat_|ghp_|gho_)[A-Za-z0-9_]{20,}$/;
 /* nel file HTML scaricato la piantina è dentro il file: lì GitHub non c'entra */
 function ghAvailable(){ return !document.getElementById('plan-data') && /^https?:$/.test(location.protocol); }
+/* sincronizzazione automatica solo sul sito pubblicato (in locale e nelle prove si attiva con la chiave piantina-sync) */
+function syncOn(){
+  if (!ghAvailable()) return false;
+  if (/\.github\.io$/.test(location.hostname)) return true;
+  try { return !!localStorage.getItem('piantina-sync'); } catch(e){ return false; }
+}
 function ghToken(){ try { return localStorage.getItem(GH_KEY) || ''; } catch(e){ return ''; } }
+function busyEditing(){ return !!st.drag || document.body.dataset.dragging === '1'; }
 function showGhBox(on){
   $('ghbox').hidden = !on;
-  if (on){ $('ghToken').value = ''; $('ghToken').focus(); statusMsg('Serve la chiave di GitHub, una volta sola su questo dispositivo.'); }
+  if (on){
+    $('qrbox').hidden = true;
+    $('ghNew').href = 'https://github.com/settings/personal-access-tokens/new?name=PiantinaCasa+' + encodeURIComponent(deviceName())
+      + '&description=' + encodeURIComponent('Salva la piantina 3D su tutti i dispositivi') + '&target_name=' + encodeURIComponent(GH_REPO.owner)
+      + '&expires_in=none&contents=write';
+    $('ghToken').value = ''; $('ghToken').focus();
+  }
+}
+function deviceName(){
+  const u = navigator.userAgent;
+  return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'PC' : 'dispositivo';
 }
 function b64encode(text){
   const bytes = new TextEncoder().encode(text); let bin = '';
@@ -225,64 +291,185 @@ function b64decode(b64){
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return new TextDecoder().decode(bytes);
 }
-async function ghFetch(method, body){
-  const url = 'https://api.github.com/repos/' + GH_REPO.owner + '/' + GH_REPO.repo + '/contents/' + GH_PATH + (method === 'GET' ? '?ref=' + GH_BRANCH + '&t=' + Date.now() : '');
-  const r = await fetch(url, { method, cache:'no-store', headers:{ 'Accept':'application/vnd.github+json', 'Authorization':'Bearer ' + ghToken(), 'X-GitHub-Api-Version':'2022-11-28' },
-    body:body ? JSON.stringify(body) : undefined });
+/* etag: per i controlli periodici GitHub risponde 304 se nulla è cambiato (e non lo conta nei limiti) */
+let ghEtag = '';
+async function ghFetch(method, body, conditional){
+  const url = 'https://api.github.com/repos/' + GH_REPO.owner + '/' + GH_REPO.repo + '/contents/' + GH_PATH + (method === 'GET' ? '?ref=' + GH_BRANCH : '');
+  const headers = { 'Accept':'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28' };
+  if (ghToken()) headers.Authorization = 'Bearer ' + ghToken();
+  if (conditional && ghEtag) headers['If-None-Match'] = ghEtag;
+  const r = await fetch(url, { method, cache:'no-store', headers, body:body ? JSON.stringify(body) : undefined });
+  if (r.status === 304) return null;
   const data = await r.json().catch(() => ({}));
   if (!r.ok){ const e = new Error(data.message || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+  if (method === 'GET') ghEtag = r.headers.get('ETag') || '';
   return data;
 }
-let ghBusy = false;
-async function saveToGitHub(){
-  if (ghBusy) return;
-  ghBusy = true; const b = $('saveFile'); b.disabled = true;
-  statusMsg('Salvataggio sul sito…');
+function readRemote(cur){
+  const remote = normalize(JSON.parse(b64decode(cur.content || '')));
+  if (!remote.walls.length) throw new Error('piantina vuota su GitHub');
+  return remote;
+}
+/* Porta nella pagina una piantina arrivata da GitHub, unendola alle modifiche fatte qui e non ancora salvate per tutti */
+function adoptRemote(remote, remoteJson){
+  const mine = JSON.stringify(st.plan);
+  let n = remote, merged = false;
+  if (mine !== st.publishedJson && mine !== remoteJson){ n = mergePlans(normalize(JSON.parse(st.publishedJson)), st.plan, remote); merged = true; }
+  st.publishedJson = remoteJson;
+  const changed = JSON.stringify(n) !== mine;
+  if (changed){ st.plan = n; rebuild(); validateSel(); st.overlayDirty = true; refreshProps(); }
+  return { merged, changed };
+}
+
+let ghBusy = false, pulling = false, lastPull = 0, lastOk = 0, syncErr = '';
+let pushTimer = null, pushWanted = false;
+async function pullRemote(){
+  if (!syncOn() || pulling || ghBusy) return;
+  if (busyEditing()){ setTimeout(pullRemote, 3000); return; }
+  pulling = true; lastPull = Date.now();
   try {
-    for (let attempt = 0; attempt < 2; attempt++){
+    const cur = await ghFetch('GET', null, true);
+    syncErr = ''; lastOk = Date.now();
+    if (!cur) return;                                   /* 304: niente di nuovo */
+    const remote = readRemote(cur), remoteJson = JSON.stringify(remote);
+    if (remoteJson === st.publishedJson) return;
+    if (busyEditing()){ ghEtag = ''; setTimeout(pullRemote, 3000); return; }
+    const r = adoptRemote(remote, remoteJson);
+    saveLocal(saveRecord(Date.now()));
+    if (r.changed) flash(r.merged ? 'Sono arrivate modifiche da un altro dispositivo: le ho unite alle tue.'
+                                  : 'Piantina aggiornata con le modifiche fatte su un altro dispositivo.', 4500);
+    if (r.merged) schedulePush(1500);
+    return r.changed;
+  } catch(e){
+    /* senza rete o con troppe richieste riprovo al prossimo giro, senza disturbare */
+    syncErr = navigator.onLine === false ? 'Senza connessione: riprovo appena torna' : '';
+    if (e && e.status !== 403 && navigator.onLine !== false) console.warn('Sincronizzazione: lettura non riuscita', e);
+  } finally { pulling = false; updateFileNote(); }
+}
+function schedulePush(ms){
+  if (!syncOn() || !ghToken()) return;
+  pushWanted = true; clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => { if (busyEditing() || ghBusy || pulling) schedulePush(3000); else saveToGitHub(true); }, ms == null ? PUSH_DELAY : ms);
+  syncState();
+}
+async function saveToGitHub(auto){
+  if (ghBusy) return;
+  ghBusy = true; clearTimeout(pushTimer); syncState();
+  const b = $('saveFile');
+  if (!auto){ b.disabled = true; statusMsg('Salvataggio sul sito…'); }
+  try {
+    for (let attempt = 0; attempt < 3; attempt++){
       const cur = await ghFetch('GET');
-      const remoteText = b64decode(cur.content || '');
-      const remote = normalize(JSON.parse(remoteText));
-      const remoteJson = JSON.stringify(remote);
+      const remote = readRemote(cur), remoteJson = JSON.stringify(remote);
       let mine = st.plan, merged = false;
       /* qualcuno (un altro dispositivo, o un aggiornamento del sito) ha cambiato la piantina da quando l'hai aperta */
       if (remoteJson !== st.publishedJson && remoteJson !== JSON.stringify(st.plan)){
         mine = mergePlans(normalize(JSON.parse(st.publishedJson)), st.plan, remote); merged = true;
       }
       const text = planToJson(mine);
-      if (JSON.stringify(normalize(JSON.parse(text))) === remoteJson){ finishGh(mine, remoteJson, merged, false); return; }
+      if (JSON.stringify(normalize(JSON.parse(text))) === remoteJson){ finishGh(mine, remoteJson, merged, false, auto); return; }
       try {
-        await ghFetch('PUT', { message:'Piantina: modifiche salvate dall\u2019app', content:b64encode(text), sha:cur.sha, branch:GH_BRANCH });
-      } catch(e){ if (e.status === 409 && attempt === 0) continue; throw e; }   /* scritta da un altro proprio ora: riprovo */
-      finishGh(mine, JSON.stringify(normalize(JSON.parse(text))), merged, true);
+        await ghFetch('PUT', { message:'Piantina: modifiche salvate dall’app (' + deviceName() + ')', content:b64encode(text), sha:cur.sha, branch:GH_BRANCH });
+      } catch(e){ if ((e.status === 409 || e.status === 422) && attempt < 2) continue; throw e; }   /* scritta da un altro proprio ora: riprovo */
+      ghEtag = '';
+      finishGh(mine, JSON.stringify(normalize(JSON.parse(text))), merged, true, auto);
       return;
     }
   } catch(e){
     const s = e && e.status;
-    if (s === 401){ try { localStorage.removeItem(GH_KEY); } catch(_){} showGhBox(true);
-      statusMsg('GitHub non accetta la chiave (scaduta o sbagliata). Creane una nuova e incollala qui.'); }
-    else if (s === 403 || s === 404) statusMsg('La chiave non ha il permesso di scrivere in ' + GH_REPO.repo + ': in GitHub dalle «Contents: Read and write» su questo progetto.');
-    else statusMsg('Salvataggio sul sito non riuscito (' + (navigator.onLine === false ? 'manca la connessione' : (e && e.message) || 'errore') + '). Le modifiche restano su questo dispositivo: riprova fra poco.');
-  } finally { ghBusy = false; updateFileNote(); }
+    if (s === 401){
+      try { localStorage.removeItem(GH_KEY); } catch(_){}
+      pushWanted = false;
+      syncErr = 'La chiave di GitHub non funziona più: ricollega il dispositivo';
+      if (auto) flash('La chiave di GitHub è scaduta o sbagliata: apri Opzioni › Collega questo dispositivo.', 6000);
+      else { showGhBox(true); statusMsg('GitHub non accetta la chiave (scaduta o sbagliata). Creane una nuova e incollala qui.'); }
+    }
+    else if (s === 403 || s === 404){
+      pushWanted = false;
+      syncErr = 'La chiave non può scrivere in ' + GH_REPO.repo;
+      statusMsg('La chiave non ha il permesso di scrivere in ' + GH_REPO.repo + ': in GitHub dalle «Contents: Read and write» su questo progetto.');
+    }
+    else {
+      syncErr = navigator.onLine === false ? 'Senza connessione: salvo appena torna' : 'Salvataggio non riuscito: riprovo fra poco';
+      if (!auto) statusMsg('Salvataggio sul sito non riuscito (' + (navigator.onLine === false ? 'manca la connessione' : (e && e.message) || 'errore') + '). Le modifiche restano su questo dispositivo: riprova fra poco.');
+      if (pushWanted && navigator.onLine !== false){ ghBusy = false; schedulePush(30000); }
+    }
+  } finally { ghBusy = false; b.disabled = false; updateFileNote(); }
 }
-function finishGh(plan, newPublished, merged, wrote){
+function finishGh(plan, newPublished, merged, wrote, auto){
   if (plan !== st.plan){ st.plan = plan; rebuild(); validateSel(); st.overlayDirty = true; refreshProps(); }
-  if (st.publishedJson !== newPublished) prevPublished = st.publishedJson;
   st.publishedJson = newPublished;
+  pushWanted = JSON.stringify(st.plan) !== newPublished;   /* modificata ancora mentre salvavo: salvo di nuovo */
+  if (pushWanted) schedulePush(2000);
   saveLocal(saveRecord(Date.now())); dirty = false;
+  syncErr = ''; lastOk = Date.now();
   const t = new Date().toLocaleTimeString('it-IT', { hour:'2-digit', minute:'2-digit' });
-  statusMsg(!wrote ? 'Il sito aveva già questa piantina.'
-    : (merged ? 'Unite le modifiche arrivate da un altro dispositivo e salvato' : 'Salvato') + ' sul sito alle ' + t + '. Fra un minuto circa la trovi uguale su telefono e computer.');
+  if (merged) flash('Sono arrivate modifiche da un altro dispositivo: le ho unite alle tue.', 4500);
+  const msg = !wrote ? 'Il sito aveva già questa piantina.' : 'Salvato per tutti i dispositivi alle ' + t + '.';
+  if (auto) $('status').textContent = msg; else statusMsg(msg);
   updateFileNote();
 }
+/* il pulsante principale del riquadro: collega questo dispositivo, oppure mostra il QR per collegarne un altro */
+function syncButton(){
+  if (st.artifactApi) return saveToFile();
+  if (!ghAvailable()){ statusMsg('Da qui non si può aggiornare la piantina del sito: usa Esporta per conservarla.'); return; }
+  if (!ghToken()){ showGhBox($('ghbox').hidden); return; }
+  if (syncOn()) return showQr();
+  return saveToGitHub(false);
+}
+function linkDevice(v){
+  try { localStorage.setItem(GH_KEY, v); } catch(e){ statusMsg('Non riesco a ricordare la chiave su questo dispositivo.'); return false; }
+  syncErr = '';
+  /* le modifiche fatte qui prima di collegarlo vanno salvate per tutti */
+  if (JSON.stringify(st.plan) !== st.publishedJson) schedulePush(500);
+  updateFileNote(); return true;
+}
+/* aperto dal codice QR: #collega=<chiave> */
+function linkFromUrl(){
+  const m = location.hash.match(/[#&]collega=([^&]+)/);
+  if (!m) return false;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
+  const v = decodeURIComponent(m[1]);
+  if (!TOKEN_RE.test(v)){ setTimeout(() => flash('Il codice per collegare il dispositivo non è valido: rifallo dal computer.', 5000), 1500); return; }
+  if (linkDevice(v)) setTimeout(() => flash('Dispositivo collegato: le modifiche fatte qui si salvano da sole per tutti.', 5000), 1500);
+  return true;
+}
+window.addEventListener('hashchange', () => { if (st.plan) linkFromUrl(); });
+function linkUrl(){ return location.origin + location.pathname + '#collega=' + encodeURIComponent(ghToken()); }
+async function showQr(){
+  $('ghbox').hidden = true;
+  const box = $('qrbox'); if (!box.hidden){ box.hidden = true; return; }
+  box.hidden = false; $('qrImg').textContent = 'Preparo il codice…';
+  try {
+    const mod = await import('https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.mjs');
+    const qr = mod.default(0, 'M'); qr.addData(linkUrl()); qr.make();
+    const img = new Image(); img.alt = 'Codice QR per collegare un altro dispositivo'; img.src = qr.createDataURL(6, 2);
+    $('qrImg').textContent = ''; $('qrImg').appendChild(img);
+  } catch(e){ $('qrImg').textContent = 'Non riesco a creare il codice QR (serve internet). Usa «Copia il link» e aprilo sull’altro dispositivo.'; }
+}
+$('qrCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(linkUrl()); flash('Link copiato: aprilo sull’altro dispositivo, senza inviarlo ad altri.', 4000); }
+  catch(e){ flash('Non riesco a copiare il link da qui.', 3000); }
+});
+$('qrClose').addEventListener('click', () => { $('qrbox').hidden = true; });
 $('ghLink').addEventListener('click', () => {
   const v = $('ghToken').value.trim();
-  if (!/^(github_pat_|ghp_|gho_)[A-Za-z0-9_]{20,}$/.test(v)){ statusMsg('Questa non sembra una chiave di GitHub: inizia con github_pat_.'); return; }
-  try { localStorage.setItem(GH_KEY, v); } catch(e){ statusMsg('Non riesco a ricordare la chiave su questo dispositivo.'); return; }
-  showGhBox(false); saveToGitHub();
+  if (!TOKEN_RE.test(v)){ statusMsg('Questa non sembra una chiave di GitHub: inizia con github_pat_.'); return; }
+  if (!linkDevice(v)) return;
+  showGhBox(false);
+  if (syncOn()){ flash('Dispositivo collegato: le modifiche si salvano da sole per tutti.', 4000); saveToGitHub(true); }
+  else saveToGitHub(false);
 });
 $('ghCancel').addEventListener('click', () => showGhBox(false));
-$('ghForget').addEventListener('click', () => { try { localStorage.removeItem(GH_KEY); } catch(e){} statusMsg('GitHub scollegato da questo dispositivo.'); updateFileNote(); });
+$('syncNow').addEventListener('click', async () => {
+  if (ghToken() && pushWanted) await saveToGitHub(false);
+  else { ghEtag = ''; if (!await pullRemote()) flash(syncErr || 'Fatto: hai già la piantina più recente.', 2500); }
+});
+$('ghForget').addEventListener('click', () => {
+  try { localStorage.removeItem(GH_KEY); } catch(e){}
+  pushWanted = false; clearTimeout(pushTimer); $('qrbox').hidden = true;
+  flash('Dispositivo scollegato: le modifiche fatte qui restano solo qui.', 3500); updateFileNote();
+});
 
 /* ---------- scarica un file HTML da inviare ---------- */
 async function downloadHtml(){

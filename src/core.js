@@ -43,7 +43,7 @@ const st = {
   plan: null,            // la piantina in uso (vedi model.js)
   mode: 'orbit',         // 'orbit' | 'plan' | 'walk'
   editing: false,
-  tool: 'select', sel: null, stack: null, drag: null, draft: null, finishSide: 'both',
+  tool: 'select', sel: null, wset: null, stack: null, drag: null, draft: null, finishSide: 'both',
   needRebuild: false, overlayDirty: false,
   cmpId: null,           // versione mostrata nel confronto affiancato
   tween: null,           // animazione della camera
@@ -54,7 +54,7 @@ const st = {
   artifactApi: null,     // null = non ancora noto, false = non disponibile
   rev: 0,                // cresce a ogni ricostruzione della scena
   shadowDirty: true,     // le ombre vanno ricalcolate al prossimo fotogramma
-  redraw: 180,           // fotogrammi ancora da disegnare: se la scena è ferma non ridisegno
+  redraw: 12,            // fotogrammi ancora da disegnare: se la scena è ferma non ridisegno (all’avvio ne bastano pochi)
   fastMotion: false,     // su schede video lente, mentre la camera si muove salto l’occlusione ambientale
   pano: false            // Panorama 3D attivo
 };

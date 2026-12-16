@@ -1,0 +1,73 @@
+{
+  "grafica": {
+    "facce": {
+      "distanzaMm": 0.5,
+      "areaMinimaCm2": 0.5
+    },
+    "immagine": {
+      "passoMm": 0.1,
+      "salto": 60,
+      "quotaMassima": 0.0005
+    },
+    "_nota": "facce: distanza sotto cui due facce parallele farfallano, area minima; immagine: spostamento della camera, salto di luminosità (0-255) che conta come farfallio, quota massima di pixel instabili"
+  },
+  "interfaccia": {
+    "ditoPx": 32,
+    "fontMinimoPx": 10,
+    "copertiAmmessi": [],
+    "ammessi": [],
+    "_nota": "ditoPx: pulsante più piccolo comodo sul telefono (avviso); copertiAmmessi: selettori che possono coprire altri pulsanti; ammessi: [{el, tipo}] problemi accettati"
+  },
+  "prestazioni": {
+    "_nota": "Valori di main al 15/12/2026 più circa il 15%. Chiamate, triangoli, memoria e dati bloccano; avvio e fotogramma sono solo avvisi.",
+    "computer": {
+      "avvioS": 20,
+      "scaricatiMB": 3.2,
+      "chiamate": {
+        "prospettiva": 580,
+        "pianta": 470,
+        "passeggiata": 330
+      },
+      "triangoliK": {
+        "prospettiva": 270,
+        "pianta": 270,
+        "passeggiata": 260
+      },
+      "fotogrammaMs": {
+        "prospettiva": 2000,
+        "pianta": 2000,
+        "passeggiata": 2000
+      },
+      "geometrie": 270,
+      "texture": 80,
+      "heapMB": 35
+    },
+    "telefono": {
+      "avvioS": 12,
+      "scaricatiMB": 3.2,
+      "chiamate": {
+        "prospettiva": 210,
+        "pianta": 200,
+        "passeggiata": 150
+      },
+      "triangoliK": {
+        "prospettiva": 135,
+        "pianta": 135,
+        "passeggiata": 130
+      },
+      "fotogrammaMs": {
+        "prospettiva": 500,
+        "pianta": 500,
+        "passeggiata": 400
+      },
+      "geometrie": 235,
+      "texture": 55,
+      "heapMB": 30
+    },
+    "perdite": {
+      "geometrie": 0,
+      "texture": 0,
+      "heapMB": 8
+    }
+  }
+}

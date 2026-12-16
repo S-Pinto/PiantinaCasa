@@ -8,7 +8,7 @@ import { walk, walkPointerDown, walkPointerMove, walkPointerUp } from './walk.js
 import { buildDock, editorDown, editorMove, editorUp, histBtns } from './editor.js';
 import { drawOverlay } from './overlay.js';
 import { initArtifact, initFileUi, initStorage } from './storage.js';
-import { amb, ambFrame, initAmbiente, renderView } from './ambiente.js';
+import { amb, ambFrame, initAmbiente, prewarm, renderView } from './ambiente.js';
 import { contextFrame } from './contesto.js';
 import { initRoof, roofFrame } from './tetto.js';
 import { measFrame } from './misure.js';
@@ -169,7 +169,10 @@ function start(){
   initAmbiente();
   initPano();
   initRoof();
-  frame();
+  /* tutto quello che il primo fotogramma costruirebbe (luci di casa, quartiere, tetto) lo preparo subito,
+     poi compilo i materiali in sottofondo e solo allora parto a disegnare */
+  ambFrame(0); contextFrame(amb.context); roofFrame();
+  prewarm().then(() => frame());
   initStorage();
   initArtifact();
   initPwa();

@@ -1,11 +1,13 @@
 # Prova automatica: apre la piantina in un browser senza finestra (computer e telefono),
 # prova viste, pagina Casa, scheda stanza, mappa del sole, misure, modifica e il file HTML scaricabile.
-# Gira su ogni pull request e su main; a mano da Actions › Prova della piantina › Run workflow.
+# Gira su ogni pull request e su main (non per i salvataggi dall'app, che cambiano solo data/plan.json); a mano da Actions › Prova della piantina › Run workflow.
 name: Prova della piantina
 on:
   pull_request:
   push:
     branches: [main]
+    # i salvataggi fatti dall'app toccano solo la piantina: non serve rifare la prova ogni volta
+    paths-ignore: ['data/plan.json']
   workflow_dispatch:
 jobs:
   prova:
@@ -25,3 +27,23 @@ jobs:
           name: prova-risultati
           path: prova-risultati/
           retention-days: 7
+
+  # Collaudo prima del rilascio: dati della piantina, farfallio, testi troncati e pulsanti coperti su 5 schermi,
+  # prestazioni (chiamate di disegno, memoria, perdite). Soglie in tools/collaudo/soglie.json.
+  collaudo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run collaudo
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: collaudo-resoconto
+          path: prova-risultati/collaudo/
+          retention-days: 14

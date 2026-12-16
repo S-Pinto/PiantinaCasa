@@ -3,11 +3,13 @@ import { btn, el, fld, note, numIn, section, selIn, txtIn } from './dom.js';
 import { TEXDEF, cherryBase, gresBase, makeHerringbone, makeMosaicParquet, makeTerracotta, texCanvas } from './textures.js';
 import { FLOORS } from './materials.js';
 import { CATS, FURN } from './furniture.js';
-import { isH } from './model.js';
+import { activeVar, isH } from './model.js';
 import { labelWpx } from './build.js';
 import { setHint } from './views.js';
 import { clearTxt, clearances, deleteSel, duplicateSel, fmtLen, furnHalf, mutate, obstacleFaces, revealSel, rightAngle, selItem, selectStacked, setSel, splitRail, wallGaps } from './editor.js';
 import { RUNK, SYS, buildRunCatalog, buildSysCatalog, runKind, setCatLayer, sysProps, sysType } from './impianti.js';
+import { buildGroupPanel, wallGroupLinks } from './gruppi.js';
+import { eur, spesaSum } from './spesa.js';
 
 /* ---------- scheda delle proprietà ---------- */
 const propsEl = $('props'), sheetEl = $('sheet'), actsEl = $('sacts'), stackEl = $('sstack');
@@ -69,7 +71,7 @@ function colorRow(cur, onPick, allowNone){
   const cu = el('label','swb custom'); cu.title = 'Scegli un altro colore';
   const inp = document.createElement('input'); inp.type = 'color'; inp.value = lc || '#cccccc'; inp.setAttribute('aria-label','Scegli un altro colore');
   inp.addEventListener('change', () => onPick(inp.value)); cu.appendChild(inp);
-  if (lc && PALETTE.indexOf(lc) < 0) cu.setAttribute('aria-pressed','true');
+  if (lc && PALETTE.indexOf(lc) < 0 && lc !== '#mixed') cu.setAttribute('aria-pressed','true');   /* #mixed: pareti con colori diversi */
   row.appendChild(cu);
   return row;
 }
@@ -185,12 +187,13 @@ function buildCatalog(){
 function refreshProps(){
   propsEl.textContent = ''; actsEl.textContent = ''; stackEl.textContent = ''; stackEl.hidden = true;
   const it = (st.editing && st.tool === 'select') ? selItem() : null;
-  const cat = st.editing && st.tool === 'furn', scat = st.editing && st.tool === 'sys', rcat = st.editing && st.tool === 'run';
-  sheetEl.hidden = !(it || cat || scat || rcat);
-  const key = it ? it.type + ':' + st.sel.id + ':' + (st.sel.i || 0) : cat ? 'cat' : scat ? 'scat' : rcat ? 'rcat' : '';
+  const cat = st.editing && st.tool === 'furn', gcat = st.editing && st.tool === 'groups' && !!st.wset, scat = st.editing && st.tool === 'sys', rcat = st.editing && st.tool === 'run';
+  sheetEl.hidden = !(it || cat || gcat || scat || rcat);
+  const key = it ? it.type + ':' + st.sel.id + ':' + (st.sel.i || 0) : cat ? 'cat' : gcat ? 'gcat' : scat ? 'scat' : rcat ? 'rcat' : '';
   if (key !== sheetKey){ sheetKey = key; if (key && narrowUI()) setSheetCollapsed(!!it); }
   setHint();
   if (cat){ $('stitle').textContent = FURN[st.furnType] ? 'Aggiungi: ' + FURN[st.furnType].n : 'Arredi'; buildCatalog(); return; }
+  if (gcat){ buildGroupPanel(); return; }
   if (scat){ setCatLayer(SYS[sysType].l); $('stitle').textContent = 'Impianti: ' + SYS[sysType].n; buildSysCatalog(); return; }
   if (rcat){ $('stitle').textContent = 'Tracciati: ' + RUNK[runKind].n; buildRunCatalog(); return; }
   if (!it) return;
@@ -205,6 +208,7 @@ function refreshProps(){
     add(fld('Lunghezza (m)', numIn(len, .05, .2, v => mutate(() => { const L = Math.max(4, v/S); if (h) w.x2 = w.x1 + L; else w.y2 = w.y1 + L; }))));
     const gp = clearTxt(wallGaps(w), h ? ['n','s'] : ['w','e']);
     if (gp) add(note('Spazio libero fino ai muri paralleli: ' + gp + '. Trascina il muro per spostarlo: i muri collegati si allungano con lui.'));
+    wallGroupLinks(w, add);
     wallFinishSides(w, isH(w));
     acts.append(btn('Duplica', duplicateSel), btn('Elimina', deleteSel, 'danger'));
   } else if (it.type === 'op'){
@@ -285,16 +289,26 @@ function refreshProps(){
   } else if (it.type === 'furn'){
     const f = it.obj; title.textContent = FURN[f.type].n;
     stackPicker(f);
-    add(fld('Larghezza (m)', numIn(f.w, .05, .1, v => mutate(() => { f.w = clamp(v, .1, 8); }))));
-    add(fld('Profondità (m)', numIn(f.d, .05, .1, v => mutate(() => { f.d = clamp(v, .1, 8); }))));
-    add(fld('Altezza (m)', numIn(f.h, .05, .01, v => mutate(() => { f.h = clamp(v, .01, 4); }))));
-    add(fld('Rotazione (°)', numIn(f.rot, 5, 0, v => mutate(() => { f.rot = ((v % 360) + 360) % 360; }))));
+    add(section('Misure (m)'));
+    add(dims([['Larghezza', f.w, .1, v => mutate(() => { f.w = clamp(v, .1, 8); })],
+              ['Profondità', f.d, .1, v => mutate(() => { f.d = clamp(v, .1, 8); })],
+              ['Altezza', f.h, .01, v => mutate(() => { f.h = clamp(v, .01, 4); })]]));
+    /* rotazione: i quattro versi con un tocco; gli angoli storti (dal cerchio) si correggono a mano */
+    add(section('Rotazione'));
+    const rs = el('div','segs');
+    [0, 90, 180, 270].forEach(a => {
+      const b = el('button', null, a + '°'); b.type = 'button'; b.setAttribute('aria-pressed', String(f.rot === a));
+      b.addEventListener('click', () => mutate(() => { f.rot = a; })); rs.appendChild(b);
+    });
+    add(rs);
+    if (!rightAngle(f.rot)) add(fld('Angolo (°)', numIn(f.rot, 5, 0, v => mutate(() => { f.rot = ((v % 360) + 360) % 360; }))));
     if (rightAngle(f.rot)){
       const hh = furnHalf(f, f.rot), cl = clearTxt(clearances(f.x - hh[0], f.x + hh[0], f.y - hh[1], f.y + hh[1], obstacleFaces()));
       if (cl) add(note('Distanza dai muri: ' + cl + '. Avvicinalo a un muro e si appoggia da solo; tieni premuto Alt per muoverlo libero.'));
     }
     add(section('Colore'));
     add(colorRow(f.col, v => mutate(() => { f.col = v || undefined; }), true));
+    buyFields(f, add);
     acts.append(btn('Ruota 90°', () => mutate(() => { f.rot = (f.rot + 90) % 360; })), btn('Duplica', duplicateSel), btn('Elimina', deleteSel, 'danger'));
   } else if (it.type === 'sys' || it.type === 'run'){
     sysProps(it, add, acts, title);
@@ -305,6 +319,39 @@ function refreshProps(){
     acts.append(btn('Duplica', duplicateSel), btn('Elimina', deleteSel, 'danger'));
   }
   actsEl.appendChild(acts);
+}
+/* Acquisto: prezzo, negozio e link del prodotto, per la lista della spesa di ogni versione */
+function buyFields(f, add){
+  add(section('Acquisto'));
+  const pr = document.createElement('input'); pr.type = 'number'; pr.step = '1'; pr.min = '0'; pr.inputMode = 'decimal';
+  pr.placeholder = 'da trovare'; pr.value = f.pr > 0 ? String(f.pr) : '';
+  pr.addEventListener('change', () => { const v = parseFloat(String(pr.value).replace(',', '.')); mutate(() => { f.pr = isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : undefined; }); });
+  add(fld('Prezzo (€)', pr));
+  const sh = txtIn(f.shop || '', v => mutate(() => { f.shop = v || undefined; }));
+  sh.placeholder = 'es. IKEA, Maisons du Monde…';
+  add(fld('Negozio', sh));
+  const u = document.createElement('input'); u.type = 'url'; u.inputMode = 'url'; u.placeholder = 'https://…'; u.value = f.url || '';
+  u.addEventListener('change', () => {
+    let v = u.value.trim();
+    if (v && !/^https?:\/\//i.test(v)) v = 'https://' + v;
+    if (v && !/^https?:\/\/\S+$/.test(v)){ u.value = f.url || ''; return; }
+    mutate(() => { f.url = v ? v.slice(0, 600) : undefined; });
+  });
+  const row = el('div', 'urlrow'); row.appendChild(u);
+  if (f.url){ const a = el('a', 'btn', 'Apri'); a.href = f.url; a.target = '_blank'; a.rel = 'noopener'; row.appendChild(a); }
+  add(fld('Link al prodotto', row));
+  const own = el('label', 'fchk'), cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!f.own;
+  cb.addEventListener('change', () => mutate(() => { f.own = cb.checked ? 1 : undefined; }));
+  own.append(cb, el('span', null, 'Già ce l’ho (non conta nella spesa)'));
+  add(own);
+  const s = spesaSum(activeVar(st.plan));
+  add(note('Versione «' + activeVar(st.plan).name + '»: ' + eur(s.tot) + ' da comprare. Tutta la lista da Versioni › Lista della spesa.'));
+}
+/* più misure affiancate in una riga (larghezza, profondità, altezza) */
+function dims(list){
+  const row = el('div','dims');
+  list.forEach(q => { const lb = el('label','dim'); lb.append(el('span', null, q[0]), numIn(q[1], .05, q[2], q[3])); row.appendChild(lb); });
+  return row;
 }
 /* arredi uno sopra l'altro nel punto toccato (es. tavolo e sedie sotto la pergola): si sceglie dall'elenco */
 function stackPicker(f){
@@ -324,4 +371,4 @@ function toggleSheet(){ setSheetCollapsed(sheetEl.dataset.collapsed !== '1'); re
 $('scollapse').addEventListener('click', toggleSheet);
 $('stitle').addEventListener('click', () => { if (narrowUI()) toggleSheet(); });
 
-export { narrowUI, propsEl, refreshProps, setSheetCollapsed };
+export { colorRow, narrowUI, propsEl, refreshProps, setSheetCollapsed, tileRow };

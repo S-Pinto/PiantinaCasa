@@ -81,9 +81,17 @@ svg.i{ width:22px; height:22px; flex:none; fill:none; stroke:currentColor; strok
 .levels button:not([aria-pressed="true"]):hover{ background:var(--line); }
 body[data-editing="1"] .dock{ top:116px; max-height:calc(100% - 184px); }
 .dock .sep.grow{ flex:1 0 1px; min-height:1px; }
+/* gruppi di strumenti con un titolo, e in fondo gli interruttori di vista */
+.dtools, .dview{ display:grid; grid-template-columns:repeat(var(--dc,1), 66px); gap:4px; align-content:start; }
+.dock[data-cols="2"]{ --dc:2; }
+.dgl{ grid-column:1 / -1; margin:6px 4px 0; font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.dtools .dgl:first-child{ display:none; }
+.dview{ margin-top:6px; padding-top:2px; border-top:1px solid var(--line); }
+.tl:not([aria-pressed="true"]):hover{ background:var(--line); }
+.tl.tg{ height:46px; font-size:10px; color:var(--muted); }
 @media (min-width:720px){
-  body[data-level="pareti"] .dock{ display:grid; grid-template-columns:66px 66px; align-content:start; }
-  body[data-level="pareti"] .dock .sep{ grid-column:1 / -1; }
+  .tl{ height:50px; }
+  .tl.tg{ height:44px; }
 }
 .tl.snap[aria-pressed="true"]{ background:transparent; color:#d61f73; box-shadow:inset 0 0 0 2px #d61f73; }
 :root[data-theme="dark"] .tl.snap[aria-pressed="true"]{ color:#ff6fae; box-shadow:inset 0 0 0 2px #ff6fae; }
@@ -94,6 +102,16 @@ body[data-editing="1"] .dock{ top:116px; max-height:calc(100% - 184px); }
   .levels{ right:8px; justify-content:space-between; }
   .levels button{ flex:1; flex-direction:column; justify-content:center; gap:2px; height:50px; padding:0 2px; font-size:11px; }
   body[data-editing="1"] .dock{ top:auto; max-height:none; }
+  /* telefono: una sola riga che scorre; Seleziona (e Gruppi), poi le viste, poi gli altri strumenti */
+  .dtools, .dview{ display:contents; }
+  .dock > * > *{ order:3; }
+  .dock .first{ order:0; }
+  .dview > *{ order:1; }
+  .dock .dgl{ flex:none; width:1px; height:34px; margin:0 3px; padding:0; font-size:0; background:var(--line); }
+  .dock::after{ content:''; order:2; flex:none; width:1px; height:34px; margin:0 3px; background:var(--line); }
+  .dview .dgl{ display:none; }
+  .dtools .first + .dgl{ display:none; }          /* qui la riga ha già il separatore dopo le viste */
+  .tl.tg{ height:58px; width:60px; }
   body[data-editing="1"] .hint{ top:128px; }
   /* in modifica la vista è sempre la pianta: sul telefono nascondo i pulsanti delle viste, così annulla/ripeti e Fine non li coprono */
   body[data-editing="1"] .topbar .seg{ display:none; }
@@ -110,6 +128,9 @@ body[data-editing="1"] .dock{ top:116px; max-height:calc(100% - 184px); }
 .sstack .sl0{ white-space:nowrap; font-size:12px; font-weight:700; color:var(--muted); margin-right:2px; }
 .chip{ min-height:34px; padding:4px 11px; border:1px solid var(--line); border-radius:999px; background:transparent; cursor:pointer; font-size:12.5px; font-weight:600; }
 .chip[aria-pressed="true"]{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+.gchips{ display:flex; flex-wrap:wrap; gap:6px; }
+.gchips .chip small{ font-weight:500; opacity:.65; }
+.acts.gacts{ flex-wrap:wrap; }
 /* mentre trascini un elemento la scheda si fa da parte */
 .sheet, .hint{ transition:opacity .15s; }
 body[data-dragging="1"] .sheet{ opacity:.08; pointer-events:none; }
@@ -129,7 +150,10 @@ body[data-dragging="1"] .sheet{ opacity:.08; pointer-events:none; }
 .fld{ display:grid; grid-template-columns:1fr 132px; align-items:center; gap:10px; margin:8px 0; font-size:14px; }
 .fld input,.fld select{ width:100%; min-height:40px; padding:6px 10px; border:1px solid var(--line); border-radius:10px; background:transparent; }
 .fld select option{ color:#1c2630; background:#fff; }
-.sl{ margin:14px 0 6px; font-size:12px; font-weight:700; color:var(--muted); }
+.sl{ margin:16px 0 7px; font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.dims{ display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+.dim span{ display:block; margin:0 0 4px 2px; font-size:12px; color:var(--muted); }
+.dim input{ width:100%; min-height:40px; padding:6px 10px; border:1px solid var(--line); border-radius:10px; background:transparent; font-variant-numeric:tabular-nums; }
 .sws{ display:flex; flex-wrap:wrap; gap:9px; }
 .swb{ position:relative; width:32px; height:32px; padding:0; border-radius:50%; border:2px solid var(--line); cursor:pointer; overflow:hidden; }
 .swb[aria-pressed="true"]{ outline:3px solid var(--accent); outline-offset:2px; }
@@ -262,23 +286,23 @@ body[data-pano="1"] #stage::after{ content:""; position:absolute; inset:0; point
 .tip{ position:absolute; z-index:6; max-width:260px; padding:7px 11px; border-radius:10px; font-size:12.5px; line-height:1.35; pointer-events:none; background:var(--panel); border:1px solid var(--line); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); box-shadow:0 4px 14px rgba(0,0,0,.12); }
 .tip b{ display:block; font-size:13px; }
 .tip span{ color:var(--muted); }
-#qty .vc{ display:flex; align-items:center; }
+:is(#qty,#spesa) .vc{ display:flex; align-items:center; }
 .gl{ display:inline-flex; align-items:center; justify-content:center; min-width:30px; height:30px; padding:0 5px; border-radius:15px; border:2px solid #fff; color:#fff; font-size:10.5px; font-weight:700; box-shadow:0 0 0 1px var(--line); }
 .rk{ display:flex; align-items:center; gap:10px; width:100%; min-height:42px; margin:0 0 6px; padding:6px 10px; border:2px solid var(--line); border-radius:11px; background:transparent; cursor:pointer; font-size:13.5px; font-weight:600; text-align:left; }
 .rk[aria-pressed="true"]{ border-color:var(--accent); outline:2px solid var(--accent); }
 .rk i{ flex:none; width:28px; height:6px; border-radius:3px; }
-#qty{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.35); padding:16px; z-index:8; }
-#qty .box{ width:min(640px,100%); max-height:calc(100% - 24px); display:flex; flex-direction:column; border-radius:16px; padding:14px; }
-#qty h2{ margin:0 0 6px; font-size:15px; }
-#qty .qbody{ overflow:auto; min-height:0; }
-#qty h3{ display:flex; align-items:center; margin:16px 0 6px; font-size:13.5px; }
-#qty table{ width:100%; border-collapse:collapse; font-size:13px; table-layout:fixed; }
-#qty th:nth-child(1){ width:42%; } #qty th:nth-child(2){ width:20%; text-align:right; }
-#qty th{ text-align:left; font-size:11.5px; font-weight:700; color:var(--muted); padding:4px 6px; border-bottom:1px solid var(--line); }
-#qty td{ padding:6px; border-bottom:1px solid var(--line); vertical-align:top; }
-#qty td.n{ text-align:right; white-space:nowrap; font-weight:700; font-variant-numeric:tabular-nums; }
-#qty td.w{ color:var(--muted); font-size:12px; }
-#qty .acts .btn{ flex:1; }
+:is(#qty,#spesa){ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.35); padding:16px; z-index:8; }
+:is(#qty,#spesa) .box{ width:min(640px,100%); max-height:calc(100% - 24px); display:flex; flex-direction:column; border-radius:16px; padding:14px; }
+:is(#qty,#spesa) h2{ margin:0 0 6px; font-size:15px; }
+:is(#qty,#spesa) .qbody{ overflow:auto; min-height:0; }
+:is(#qty,#spesa) h3{ display:flex; align-items:center; margin:16px 0 6px; font-size:13.5px; }
+:is(#qty,#spesa) table{ width:100%; border-collapse:collapse; font-size:13px; table-layout:fixed; }
+:is(#qty,#spesa) th:nth-child(1){ width:42%; } :is(#qty,#spesa) th:nth-child(2){ width:20%; text-align:right; }
+:is(#qty,#spesa) th{ text-align:left; font-size:11.5px; font-weight:700; color:var(--muted); padding:4px 6px; border-bottom:1px solid var(--line); }
+:is(#qty,#spesa) td{ padding:6px; border-bottom:1px solid var(--line); vertical-align:top; }
+:is(#qty,#spesa) td.n{ text-align:right; white-space:nowrap; font-weight:700; font-variant-numeric:tabular-nums; }
+:is(#qty,#spesa) td.w{ color:var(--muted); font-size:12px; }
+:is(#qty,#spesa) .acts .btn{ flex:1; }
 
 /* ---------- bussola, scheda della stanza, pagina Casa, mappa del sole ---------- */
 .bussola{ position:absolute; z-index:3; right:12px; bottom:14px; width:52px; height:52px; padding:4px; border-radius:50%; cursor:pointer; color:var(--ink); }
@@ -323,6 +347,14 @@ body[data-pano="1"] .bussola{ display:none; }
 .ghacts{ display:flex; gap:8px; margin-top:8px; }
 .ghacts .btn{ flex:1; }
 .linkbtn{ display:block; border:0; background:none; padding:0; margin-top:8px; text-decoration:underline; cursor:pointer; text-align:left; }
+.syncst{ display:flex; align-items:center; gap:8px; margin:0 0 10px; font-size:13.5px; font-weight:600; }
+.syncdot{ width:9px; height:9px; border-radius:50%; background:var(--muted); flex:none; }
+.syncdot[data-s="ok"]{ background:#2fa36b; }
+.syncdot[data-s="wait"]{ background:#e8a317; }
+.syncdot[data-s="err"]{ background:#d64a2f; }
+.synclinks{ display:flex; gap:16px; }
+.qrimg{ display:flex; justify-content:center; margin:10px 0 4px; }
+.qrimg img{ width:200px; height:200px; image-rendering:pixelated; background:#fff; padding:8px; border-radius:10px; }
 
 /* ---------- telefono: meno cose sopra la vista 3D ----------
    La colonna degli strumenti si chiude in un solo pulsante (⋮), barra in alto, joystick e mappa più piccoli. */
@@ -344,5 +376,31 @@ body[data-pano="1"] .bussola{ display:none; }
   .joy .knob{ width:38px; height:38px; margin:-19px 0 0 -19px; }
   .mm{ right:8px; bottom:20px; width:132px; height:64px; opacity:.9; }
   .where{ top:auto; right:8px; bottom:88px; padding:3px 10px; font-size:12px; }
-  .hint{ top:52px; }
+  .hint{ top:52px; bottom:auto; }   /* senza bottom:auto il suggerimento si allungava fino in fondo (grande riquadro bianco in orizzontale) */
 }
+/* telefono in orizzontale: largo abbastanza per le scritte ma basso; la barra in alto non ci sta tutta.
+   Le viste restano solo icone (hanno il nome nel suggerimento) e in modifica spariscono, come in verticale. */
+@media (max-height:500px) and (min-width:520px){
+  .seg .lbl{ display:none; }
+  body[data-editing="1"] .topbar .seg{ display:none; }
+  body[data-editing="1"] .hint{ top:auto; bottom:12px; }   /* in alto c'è la barra dei gruppi dell'editor */
+}
+
+/* lista della spesa */
+#spesa table{ margin-bottom:4px; }
+#spesa th:nth-child(2){ width:24%; }
+#spesa th:nth-child(1){ color:var(--ink, inherit); font-size:12.5px; }
+#spesa tr.own td{ color:var(--muted); }
+#spesa td a{ color:var(--accent); }
+#spesa .spcmp tr.on td{ font-weight:700; }
+#spesa .spcmp .linkbtn{ margin:0; font:inherit; color:inherit; }
+.vrow .vp{ font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; }
+.vrow[aria-pressed="true"] .vp{ color:inherit; }
+.fchk{ display:flex; align-items:center; gap:10px; margin-top:8px; font-size:13.5px; cursor:pointer; }
+.fchk input{ width:20px; height:20px; margin:0; accent-color:var(--accent); }
+.urlrow{ display:flex; gap:6px; }
+.urlrow input{ flex:1; min-width:0; }
+.urlrow .btn{ flex:none; text-decoration:none; display:inline-flex; align-items:center; }
+/* in modifica la barra in alto ha anche annulla/ripeti: sui portatili piccoli le viste restano solo icone,
+   così «Passeggiata» e il nome della versione non vengono tagliati */
+@media (max-width:1180px){ body[data-editing="1"] .topbar .seg .lbl{ display:none; } }

@@ -1,6 +1,6 @@
 // Prova automatica della piantina (uso: npm install && npx playwright install chromium && npm run prova).
 // Apre il sito in un browser senza finestra, su computer e su telefono, e prova le cose principali:
-// le tre viste, la pagina Casa, la scheda di una stanza, la mappa del sole, le misure, la modifica con il catalogo,
+// le tre viste, la pagina Casa, la scheda di una stanza, la mappa del sole, le misure, la modifica con il catalogo, la lista della spesa,
 // e infine scarica il file HTML tutto-in-uno e controlla che si apra. Se qualcosa dà errore esce con codice 1.
 // Le foto di ogni passo finiscono in prova-risultati/.
 import http from 'node:http';
@@ -29,7 +29,7 @@ await new Promise(r => server.listen(0, '127.0.0.1', r));
 const BASE = 'http://127.0.0.1:' + server.address().port + '/';
 
 const problems = [];
-const browser = await chromium.launch({ args:['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ executablePath:process.env.CHROMIUM || undefined, args:['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
 async function newPage(opts, label){
   const ctx = await browser.newContext({ ...opts, acceptDownloads:true, serviceWorkers:'block' });
@@ -72,6 +72,9 @@ async function walkthrough(label, opts){
   await step('8-modifica', async () => { await click(page, '#btnEdit'); await settle(page);
     await page.evaluate(() => [...document.querySelectorAll('#dock button')].find(b => /Aggiungi/.test(b.textContent)).click()); await page.waitForTimeout(800);
     if ((await page.locator('#props button').count()) < 20) throw new Error('il catalogo degli arredi è vuoto'); await click(page, '#btnEdit'); });
+  await step('9-lista-spesa', async () => { await click(page, '#btnVar'); await page.waitForTimeout(300);
+    await page.evaluate(() => [...document.querySelectorAll('#vpanel button')].find(b => b.textContent === 'Lista della spesa').click()); await page.waitForTimeout(500);
+    if (!(await page.locator('#spesabody table').count())) throw new Error('la lista della spesa è vuota'); await click(page, '#spesaclose'); });
   await ctx.close();
 }
 

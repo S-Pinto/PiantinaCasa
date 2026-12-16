@@ -13,7 +13,7 @@ const ADDONS = { OrbitControls:'controls/OrbitControls.js', Sky:'objects/Sky.js'
   RenderPass:'postprocessing/RenderPass.js', GTAOPass:'postprocessing/GTAOPass.js', UnrealBloomPass:'postprocessing/UnrealBloomPass.js',
   OutputPass:'postprocessing/OutputPass.js', mergeGeometries:'utils/BufferGeometryUtils.js', mergeVertices:'utils/BufferGeometryUtils.js' };
 const mods = {};
-const BROWSER = new Set(Object.getOwnPropertyNames(globalThis).concat(['document','window','navigator','localStorage','requestAnimationFrame','getComputedStyle','matchMedia','ResizeObserver','MutationObserver','FileReader','Blob','URL','fetch','console','setTimeout','clearTimeout','Promise','location','devicePixelRatio','HTMLElement','performance']));
+const BROWSER = new Set(Object.getOwnPropertyNames(globalThis).concat(['document','window','navigator','localStorage','requestAnimationFrame','getComputedStyle','matchMedia','ResizeObserver','MutationObserver','FileReader','Blob','URL','fetch','console','setTimeout','clearTimeout','Promise','location','devicePixelRatio','HTMLElement','performance','history','Image']));
 for (const f of files){
   const code = strip(fs.readFileSync(path.join(dir, f), 'utf8'));
   const ast = acorn.parse(code, { ecmaVersion:'latest', sourceType:'module', ranges:true });

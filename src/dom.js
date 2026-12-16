@@ -7,7 +7,7 @@ function note(t){ return el('p','note',t); }
 function section(t){ return el('p','sl',t); }
 function fld(label, node){ const d = el('label','fld'); d.append(el('span', null, label), node); return d; }
 function numIn(val, step, min, fn){
-  const i = document.createElement('input'); i.type = 'number'; i.step = step; i.min = min; i.inputMode = 'decimal'; i.value = (+val).toFixed(2);
+  const i = document.createElement('input'); i.type = 'number'; i.step = step; i.min = min; i.inputMode = 'decimal'; i.value = (+val).toFixed(step >= 1 ? 0 : 2);
   i.addEventListener('change', () => { const v = parseFloat(i.value); if (isFinite(v)) fn(v); });
   return i;
 }
