@@ -19,7 +19,8 @@ function fbox(g, w, h, d, x, y, z, c, o){
    */
 function sbox(g, w, h, d, x, y, z, c, o){
   const r = Math.min(.045, Math.min(w, h, d) * .35);
-  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, r), fm(c, o || { roughness:.95 }));
+  /* pezzi piccoli o sottili: basta un solo giro di smusso (meno triangoli, a vista non cambia) */
+  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, Math.min(w, h, d) > .15 ? 2 : 1, r), fm(c, o || { roughness:.95 }));
   m.position.set(x, y + h/2, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
 }
 function fcyl(g, r, h, x, y, z, c, o){
@@ -74,14 +75,34 @@ const FURN = {
     fbox(g,W,.4,D,0,.08,0,C); fbox(g,W*.9,.012,.012,0,.3,D/2+.002,shade(C,.8));
     fbox(g,W*.72,.5,.05,0,.5,0,'#0c0c0e'); fbox(g,.3,.02,.18,0,.48,0,'#222'); } },
   libreria: { n:'Libreria', cat:'Armadi e contenitori', w:.9, d:.35, h:2, c:'#4a3b33', draw:(g,W,D,H,C) => {
-    fbox(g,W,H,D,0,0,0,C); fbox(g,W-.08,H-.08,.02,0,.04,D/2-.005,shade(C,.55));
-    for (let k=1;k<5;k++) fbox(g,W-.06,.025,D-.02,0,k*H/5,0.005,shade(C,1.25)); } },
+    /* fianchi, schienale, ripiani e qualche fila di libri e oggetti */
+    const t = .025;
+    fbox(g,t,H,D,-W/2+t/2,0,0,C); fbox(g,t,H,D,W/2-t/2,0,0,C); fbox(g,W-2*t,.06,D,0,0,0,C); fbox(g,W-2*t,t,D,0,H-t,0,C);
+    fbox(g,W-2*t,H-.06-t,.012,0,.06,-D/2+.006,shade(C,.7));
+    const BK = ['#7a2e2a','#2f4f6b','#c9b48a','#3f5b3f','#e7e1d6','#8a5a2b','#2b2b2e','#b3473a'];
+    for (let k=1;k<5;k++){
+      const y = .06 + k*(H-.1)/5; fbox(g,W-2*t,t,D-.02,0,y-t,.005,shade(C,1.15));
+      let x = -W/2 + t + .02, i = k*7; const end = W/2 - t - (k%2 ? .25 : .05);
+      while (x < end){ const bw = .025 + ((i*37)%10)*.004, bh = .2 + ((i*53)%10)*.012; if (x + bw > end) break;
+        fbox(g,bw-.004,Math.min(bh,(H-.1)/5-.05),D*.7,x+bw/2,y,-D*.1,BK[i%BK.length],{ roughness:.85 }); x += bw; i++; }
+      if (k%2) fsph(g,.05,W/2-t-.12,y+.05,0,'#d8d2c6'); } } },
   vetrina:  { n:'Vetrina bianca', cat:'Armadi e contenitori', w:.9, d:.4, h:1.9, c:'#f1efea', draw:(g,W,D,H,C) => {
-    fbox(g,W,H*.5,D,0,0,0,C); fbox(g,W,H*.5,D,0,H*.5,0,C);
-    fbox(g,W-.1,H*.4,.01,0,H*.55,D/2+.003,'#a9cbd9',GLS); fbox(g,.012,H*.5,.012,0,0,D/2+.003,shade(C,.7)); } },
+    /* sotto due ante chiuse, sopra anta di vetro con ripiani e qualche oggetto dentro */
+    const t = .02, hb = H*.45;
+    fbox(g,W,hb,D,0,0,0,C); fbox(g,.006,hb-.06,.008,0,.03,D/2+.002,shade(C,.8));
+    fbox(g,t,H-hb,D,-W/2+t/2,hb,0,C); fbox(g,t,H-hb,D,W/2-t/2,hb,0,C); fbox(g,W-2*t,t,D,0,H-t,0,C); fbox(g,W-2*t,H-hb-t,.012,0,hb,-D/2+.006,shade(C,.94));
+    [.33,.66].forEach((f,k) => { const y = hb + f*(H-hb); fbox(g,W-2*t,.012,D-.04,0,y,0,'#cfe2ea',GLS);
+      fcyl(g,.05,.14,-W*.22,y+.012,0,k ? '#7d9aa6' : '#e7dfcf',{ roughness:.3 }); fsph(g,.045,W*.2,y+.057,0,'#c9b48a'); });
+    fcyl(g,.06,.18,W*.05,hb,-.02,'#d6cfc2',{ roughness:.3 });
+    fbox(g,W-.04,H-hb-.03,.01,0,hb,D/2-.005,'#a9cbd9',GLS); fbox(g,.012,.18,.012,W/2-.06,hb+.08,D/2+.01,'#c9ccd0',INOX); } },
   tappeto:  { n:'Tappeto', cat:'Decorazioni e tessili', w:2.4, d:1.7, h:.02, c:'#7b5d4b', draw:(g,W,D,H,C) => { fbox(g,W,H,D,0,0,0,C); fbox(g,W-.2,H+.003,D-.2,0,0,0,shade(C,1.25)); } },
   pianta:   { n:'Pianta', cat:'Piante', w:.45, d:.45, h:1.1, c:'#4f7a45', draw:(g,W,D,H,C) => {
-    fcyl(g,W*.38,H*.28,0,0,0,'#a4512f'); fsph(g,W*.62,0,H*.28+W*.5,0,C); fsph(g,W*.45,W*.25,H*.28+W*.9,0,shade(C,1.1)); } },
+    /* ficus: tronchetto e foglie ovali lucide disposte a spirale, più piccole in cima */
+    const ph = Math.min(.3, H*.28), k = W/.45; pot(g,W*.36,W*.27,ph,'#b0603c');
+    rod(g,.012,[0,ph-.02,0],[.01,H*.92,-.01],'#5b4632');
+    const n = Math.round(14 + H*12);
+    for (let i=0;i<n;i++){ const t = i/n, a = i*2.4, y = ph + .06 + t*(H - ph - .14);
+      blade(g,[Math.cos(a)*.015,y,Math.sin(a)*.015],a,.35 + t*.55,(.2 - t*.07)*k*1.1,.09*k*1.1,'pala',.35,i%4 ? shade(C,.85 + .3*((i*37)%10)/10) : shade(C,1.25)); } } },
   tavolo:   { n:'Tavolo da pranzo', cat:'Tavoli e scrivanie', w:1.6, d:.9, h:.75, c:'#8fcfc0', draw:(g,W,D,H,C) => {
     fbox(g,W,.04,D,0,H-.04,0,C,{ transparent:true, opacity:.82, roughness:.15 });
     fbox(g,W-.12,.04,D-.12,0,H-.08,0,'#9aa0a5',{ metalness:.4 });
@@ -124,12 +145,25 @@ const FURN = {
   scrivania:{ n:'Scrivania', cat:'Tavoli e scrivanie', w:1.4, d:.7, h:.75, c:'#2f2a28', draw:(g,W,D,H,C) => {
     fbox(g,W,.04,D,0,H-.04,0,C); fbox(g,.04,H-.04,D-.05,-W/2+.04,0,0,C); fbox(g,.04,H-.04,D-.05,W/2-.04,0,0,C); } },
   lavabo:   { n:'Lavabo con mobile', cat:'Bagno', w:.8, d:.45, h:.85, c:'#7b5a46', draw:(g,W,D,H,C) => {
-    fbox(g,W,.45,D,0,.3,0,C); fbox(g,W,.05,D,0,.75,0,'#f4f4f2'); fbox(g,W*.8,.015,D*.7,0,.8,.02,'#dfe5e8');
-    fcyl(g,.015,.12,0,.8,-D/2+.06,'#c9ccd0'); } },
+    /* mobile con due cassetti, piano in ceramica con la vasca incassata, miscelatore cromato */
+    fbox(g,W,.45,D,0,.3,0,C); fbox(g,W-.02,.008,.01,0,.52,D/2+.002,shade(C,.6));
+    [.41,.63].forEach(y => fbox(g,.16,.014,.02,0,y,D/2+.008,'#c9ccd0',INOX));
+    sbox(g,W,.08,D,0,.75,0,'#f4f4f2',{ roughness:.18 });
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(.5,.46,1,28), fm('#e3e8ea',{ roughness:.15 })); b.scale.set(W*.62,.01,D*.6); b.position.set(0,.832,.03); g.add(b);
+    rod(g,.014,[0,.83,-D/2+.07],[0,.96,-D/2+.07],'#c9ccd0',INOX); rod(g,.011,[0,.96,-D/2+.07],[0,.95,-D/2+.17],'#c9ccd0',INOX); } },
   wc:       { n:'WC', cat:'Bagno', w:.38, d:.65, h:.4, c:'#f4f4f2', draw:(g,W,D,H,C) => {
-    fbox(g,W,H,D*.72,0,0,D*.14,C); fbox(g,W,.4,.18,0,H,-D/2+.09,C); fbox(g,W-.06,.02,D*.6,0,H,D*.16,shade(C,.92)); } },
+    /* base, tazza ovale con sedile, cassetta arrotondata con il pulsante */
+    const ce = { roughness:.18 }, bz = D*.14;
+    sbox(g,W*.6,H-.12,D*.5,0,0,bz-.02,C,ce);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.5,.42,1,28), fm(C,ce)); bowl.scale.set(W,.14,D*.72); bowl.position.set(0,H-.07,bz); bowl.castShadow = bowl.receiveShadow = true; g.add(bowl);
+    const seat = new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,1,28), fm(shade(C,.97),{ roughness:.3 })); seat.scale.set(W*.98,.025,D*.7); seat.position.set(0,H+.0125,bz+.01); seat.castShadow = true; g.add(seat);
+    sbox(g,W,.36,.17,0,H-.05,-D/2+.09,C,ce); fcyl(g,.025,.012,0,H+.31,-D/2+.09,'#c9ccd0',INOX); } },
   bidet:    { n:'Bidet', cat:'Bagno', w:.38, d:.55, h:.4, c:'#f4f4f2', draw:(g,W,D,H,C) => {
-    fbox(g,W,H,D,0,0,0,C); fbox(g,W-.08,.012,D-.1,0,H,0,shade(C,.9)); } },
+    const ce = { roughness:.18 };
+    sbox(g,W*.6,H-.14,D*.55,0,0,0,C,ce);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.5,.42,1,28), fm(C,ce)); bowl.scale.set(W,.16,D); bowl.position.set(0,H-.08,0); bowl.castShadow = bowl.receiveShadow = true; g.add(bowl);
+    const inn = new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,1,28), fm(shade(C,.86),ce)); inn.scale.set(W*.8,.01,D*.72); inn.position.set(0,H+.002,.03); g.add(inn);
+    rod(g,.012,[0,H,-D/2+.06],[0,H+.08,-D/2+.06],'#c9ccd0',INOX); rod(g,.01,[0,H+.08,-D/2+.06],[0,H+.07,-D/2+.15],'#c9ccd0',INOX); } },
   doccia:   { n:'Doccia', cat:'Bagno', w:.9, d:1.2, h:2, c:'#f4f4f2', draw:(g,W,D,H,C) => {
     fbox(g,W,.06,D,0,0,0,C); fbox(g,W,H-.1,.015,0,.06,D/2,'#bfe0ee',GLS); fbox(g,.015,H-.1,D,W/2,.06,0,'#bfe0ee',GLS);
     fbox(g,.03,H-.1,.03,W/2,.06,D/2,'#aeb4b9',{ metalness:.5 });
@@ -264,14 +298,13 @@ const FURN = {
       const c = new THREE.Mesh(new THREE.CylinderGeometry(dw/n*.75, dw/n*.75, H-.08, 8), fm(C,{ roughness:.95 }));
       c.position.set(s*(W/2 - dw/2) + (k-(n-1)/2)*dw/n, .02+(H-.08)/2, -.015 + (k%2)*.012); c.castShadow = true; g.add(c); } }); } },
   monstera: { n:'Pianta grande', cat:'Piante', w:.8, d:.8, h:1.25, c:'#2f6b34', draw:(g,W,D,H,C) => {
-    fcyl(g,W*.2,H*.26,0,0,0,'#2c2c2e'); fcyl(g,W*.19,.01,0,H*.26,0,'#3b2a20');
-    for (let i=0;i<11;i++){
-      const a = i*2.4, rr = W*(.12 + .3*((i*37)%10)/10), y = H*(.42 + .55*((i*53)%10)/10);
-      const lx = Math.cos(a)*rr, lz = Math.sin(a)*rr;
-      rod(g,.008,[0,H*.26,0],[lx,y,lz],'#3d6b2f');
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry(1,12,6), fm(i%3 ? C : shade(C,1.25),{ roughness:.55, side:THREE.DoubleSide }));
-      leaf.scale.set(W*.2, .012, W*.15); leaf.position.set(lx*1.1, y, lz*1.1); leaf.rotation.set(0, -a, .35); leaf.castShadow = true; g.add(leaf);
-    } } },
+    /* monstera: lunghi piccioli che si aprono a ventaglio, ognuno con una grande foglia a cuore */
+    pot(g,W*.22,W*.17,H*.26,'#2c2c2e');
+    for (let i=0;i<12;i++){
+      const a = i*2.4, f = ((i*37)%10)/10, rr = W*(.14 + .26*f), y = H*(.5 + .42*((i*53)%10)/10);
+      const tip = [Math.cos(a)*rr, y, Math.sin(a)*rr];
+      rod(g,.007,[0,H*.24,0],tip,'#3d6b2f');
+      blade(g,tip,a,.15 + .35*(1-f),W*(.36 + .12*((i*71)%10)/10),W*(.32 + .1*f),'cuore',.32,i%3 ? C : shade(C,1.3)); } } },
   /* ---------- versione rinnovata (immagini AI) ---------- */
   quadri:   { n:'Quadri', cat:'Decorazioni e tessili', w:1.6, d:.03, h:.8, z:1.15, c:'#e8dcc6', draw:(g,W,D,H,C) => {
     const fr = [[-.36,.18,.2,.46],[.02,.33,.34,.3],[.42,.12,.4,.56],[-.02,-.02,.14,.2],[.17,-.02,.16,.2]];
@@ -406,13 +439,15 @@ const FURN = {
     const lid = new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,W-.42,20,1,false,0,Math.PI), fm(C,INOX)); lid.rotation.z = Math.PI/2; lid.position.set(0,.88,-.02); lid.castShadow = true; g.add(lid);
     fbox(g,W-.5,.02,.03,0,1.05,.22,'#d0d3d6',INOX); } },
   vasopianta:{ n:'Pianta in vaso grande', cat:'Piante', w:.6, d:.6, h:1.6, c:'#3e7a3a', draw:(g,W,D,H,C) => {
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(W*.42,W*.32,H*.3,20), fm('#8d8172',{ roughness:.95 }));
-    pot.position.y = H*.15; pot.castShadow = true; g.add(pot);
-    for (let i=0;i<9;i++){
-      const a = i*2.4, rr = W*(.05 + .25*((i*37)%10)/10), y = H*(.5 + .48*((i*53)%10)/10), lx = Math.cos(a)*rr, lz = Math.sin(a)*rr;
-      rod(g,.01,[0,H*.3,0],[lx,y-.1,lz],'#4d6b2c');
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry(1,10,6), fm(i%2 ? C : shade(C,1.2),{ roughness:.55, side:THREE.DoubleSide }));
-      leaf.scale.set(.06, W*.35, .015); leaf.position.set(lx*1.15, y, lz*1.15); leaf.rotation.set(Math.sin(a)*.35, -a, Math.cos(a)*.35); leaf.castShadow = true; g.add(leaf); } } }
+    /* strelitzia: steli dritti dal vaso e foglie a pala, alte e un po' piegate */
+    const pt = new THREE.Mesh(new THREE.CylinderGeometry(W*.42,W*.32,H*.3,24), fm('#8d8172',{ roughness:.95 }));
+    pt.position.y = H*.15; pt.castShadow = true; pt.receiveShadow = true; g.add(pt);
+    fcyl(g,W*.39,.012,0,H*.3-.03,0,'#4a3a2c',{ roughness:1 });
+    for (let i=0;i<13;i++){
+      const a = i*2.4, f = ((i*37)%10)/10, rr = W*(.08 + .26*f), y = H*(.48 + .3*((i*53)%10)/10);
+      const tip = [Math.cos(a)*rr, y, Math.sin(a)*rr];
+      rod(g,.009,[Math.cos(a)*.02,H*.29,Math.sin(a)*.02],tip,'#5a7b35');
+      blade(g,tip,a,1.05 + .35*(1-f),H*(.26 + .12*((i*71)%10)/10),W*(.2 + .06*f),'pala',.28,i%2 ? C : shade(C,1.22)); } } },
 };
 
 /* ---------- catalogo ampliato ---------- */
@@ -426,9 +461,37 @@ function leaf(g, x, y, z, sx, sy, sz, rx, ry, c){
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), fm(c, { roughness:.55, side:THREE.DoubleSide }));
   m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); m.castShadow = true; g.add(m); return m;
 }
+/* Foglia: una lamina sottile piegata a V lungo la nervatura e incurvata verso il basso, come una foglia vera
+   (prima erano sfere schiacciate). at = attacco, az = direzione, el = quanto sale (radianti),
+   len e wid in metri, kind = forma, bend = quanto ricade la punta. */
+const LEAF_W = {
+  pala: t => Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05)), .55),
+  cuore: t => Math.pow(Math.sin(Math.PI * t), .5) * (1.15 - .45 * t),
+  lancia: t => Math.sin(Math.PI * Math.pow(t, .7)),
+  lama: t => t < .85 ? 1 - t * .15 : (1 - t) / .15 * .87
+};
+function leafGeo(kind, bend){
+  const n = 7, pos = [], idx = [], f = LEAF_W[kind] || LEAF_W.pala;
+  for (let i = 0; i <= n; i++){
+    const t = i / n, w = Math.max(.002, f(t)) / 2, y = -bend * t * t, fold = w * .22;
+    pos.push(t, y + fold, -w,  t, y, 0,  t, y + fold, w);
+  }
+  for (let i = 0; i < n; i++){ const a = i * 3; idx.push(a, a + 1, a + 3,  a + 1, a + 4, a + 3,  a + 1, a + 2, a + 4,  a + 2, a + 5, a + 4); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+function blade(g, at, az, el, len, wid, kind, bend, c){
+  const m = new THREE.Mesh(leafGeo(kind, bend), fm(c, { roughness:.5, side:THREE.DoubleSide }));
+  m.scale.set(len, len, wid); m.position.set(at[0], at[1], at[2]);
+  m.rotation.order = 'YZX'; m.rotation.set((((az * 7.3) % 1 + 1) % 1 - .5) * .6, -az, el);
+  m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
+}
 function pot(g, rt, rb, h, c){
-  const p = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, 20), fm(c, { roughness:.9 }));
+  const p = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, 24), fm(c, { roughness:.9 }));
   p.position.y = h/2; p.castShadow = true; p.receiveShadow = true; g.add(p);
+  const rh = Math.min(.04, h * .14), rim = new THREE.Mesh(new THREE.CylinderGeometry(rt * 1.06, rt * 1.04, rh, 24), fm(c, { roughness:.9 }));
+  rim.position.y = h - rh / 2 + .005; rim.castShadow = true; g.add(rim);
   fcyl(g, rt*.92, .012, 0, h-.03, 0, '#4a3a2c', { roughness:1 }); return p;
 }
 /* lavatrice e asciugatrice hanno lo stesso corpo; cambia l'oblò */
@@ -607,8 +670,8 @@ const FURN2 = {
     fcyl(g,.04,.18,-.11,.45,.02,C,m); fsph(g,.04,-.11,.63,.02,C); rod(g,.035,[0,.42,0],[-.11,.45,.02],C,m); } },
   sansevieria:{ n:'Sansevieria', cat:'Piante', w:.35, d:.35, h:.85, c:'#3e6b3a', draw:(g,W,D,H,C) => {
     pot(g,.15,.13,.3,'#2f2f31');
-    for (let i=0;i<11;i++){ const a = i*2.4, r = .02+.08*((i*37)%10)/10, h = .3+(H-.35)*(.6+.4*((i*53)%10)/10);
-      const l = fbox(g,.05,h-.3,.008,Math.cos(a)*r,.3,Math.sin(a)*r,i%3 ? C : '#7e9a4f',{ roughness:.5 }); l.rotation.set(Math.sin(a)*.12,a,Math.cos(a)*.12); } } },
+    for (let i=0;i<13;i++){ const a = i*2.4, r = .015+.07*((i*37)%10)/10, h = (H-.32)*(.55+.45*((i*53)%10)/10);
+      blade(g,[Math.cos(a)*r,.28,Math.sin(a)*r],a,1.32 + .18*((i*71)%10)/10,h,.07,'lama',.04,i%3 ? C : '#7e9a4f'); } } },
   ricadente:{ n:'Pianta ricadente (sospesa)', cat:'Piante', w:.4, d:.4, h:.7, z:1.5, c:'#4f8f3d', draw:(g,W,D,H,C) => {
     pot(g,.14,.1,.18,'#f1ece2'); [0,2.1,4.2].forEach(a => rod(g,.003,[Math.cos(a)*.13,.18,Math.sin(a)*.13],[0,Math.max(.4, ceilH()-1.5),0],'#d8c9a8'));
     for (let s=0;s<7;s++){ const a = s*.9; for (let k=0;k<6;k++){ const r = .12+k*.015, y = .16-k*.1;
