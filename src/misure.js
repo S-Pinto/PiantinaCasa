@@ -383,4 +383,4 @@ function measFrame(){
   if (measOn && measRev !== st.rev) buildMeasures();
 }
 
-export { OUTDOOR, SKIP, boundSegs, frameRoom, measFrame, misFmtA, roomInfo, roomWalls, selectRoom, setMeasures };
+export { OUTDOOR, SKIP, boundSegs, measFrame, misFmtA, roomInfo, roomWalls, selectRoom, setMeasures };

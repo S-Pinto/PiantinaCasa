@@ -2,7 +2,7 @@ import { $, S, clamp, st } from './core.js';
 import { btn, el, fld, note, numIn, section, selIn, txtIn } from './dom.js';
 import { TEXDEF, cherryBase, gresBase, makeHerringbone, makeMosaicParquet, makeTerracotta, texCanvas } from './textures.js';
 import { FLOORS } from './materials.js';
-import { CATS, FURN } from './furniture.js';
+import { CATS, FURN, furnOptions } from './furniture.js';
 import { activeVar, isH } from './model.js';
 import { labelWpx } from './build.js';
 import { setHint } from './views.js';
@@ -306,8 +306,14 @@ function refreshProps(){
       const hh = furnHalf(f, f.rot), cl = clearTxt(clearances(f.x - hh[0], f.x + hh[0], f.y - hh[1], f.y + hh[1], obstacleFaces()));
       if (cl) add(note('Distanza dai muri: ' + cl + '. Avvicinalo a un muro e si appoggia da solo; tieni premuto Alt per muoverlo libero.'));
     }
-    add(section('Colore'));
+    const d = FURN[f.type];
+    furnOptFields(f, d, add);
+    add(section(d.n1 ? 'Colore ' + d.n1 : 'Colore'));
     add(colorRow(f.col, v => mutate(() => { f.col = v || undefined; }), true));
+    if (d.c2){
+      add(section('Colore ' + d.n2));
+      add(colorRow(f.col2, v => mutate(() => { f.col2 = v || undefined; }), true));
+    }
     buyFields(f, add);
     acts.append(btn('Ruota 90°', () => mutate(() => { f.rot = (f.rot + 90) % 360; })), btn('Duplica', duplicateSel), btn('Elimina', deleteSel, 'danger'));
   } else if (it.type === 'sys' || it.type === 'run'){
@@ -319,6 +325,18 @@ function refreshProps(){
     acts.append(btn('Duplica', duplicateSel), btn('Elimina', deleteSel, 'danger'));
   }
   actsEl.appendChild(acts);
+}
+/* Opzioni del modello (tipo di lavello, piano cottura, sanitari a terra o sospesi…): una tendina per ciascuna */
+function furnOptFields(f, d, add){
+  if (!d.opts) return;
+  add(section('Modello'));
+  const cur = furnOptions(f);
+  Object.keys(d.opts).forEach(k => {
+    const o = d.opts[k];
+    add(fld(o.n, selIn(o.v, cur[k], v => mutate(() => {
+      const no = Object.assign({}, f.o || {}); if (v === o.v[0][0]) delete no[k]; else no[k] = v;
+      f.o = Object.keys(no).length ? no : undefined; }))));
+  });
 }
 /* Acquisto: prezzo, negozio e link del prodotto, per la lista della spesa di ogni versione */
 function buyFields(f, add){

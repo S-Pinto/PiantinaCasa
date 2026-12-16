@@ -207,16 +207,22 @@
     <svg viewBox="0 0 48 48" aria-hidden="true"><g id="bago"><path d="M24 6l6 18h-12z" fill="#c0392b"></path><path d="M24 42l-6-18h12z" fill="currentColor" opacity=".45"></path><text x="24" y="5.5" text-anchor="middle" font-size="9" font-weight="700" fill="currentColor" dominant-baseline="hanging" transform="translate(0 -5)">N</text></g><circle cx="24" cy="24" r="2.4" fill="currentColor"></circle></svg>
   </button>
 
-  <aside class="mpanel rcard glass" id="rcard" hidden="" aria-label="Scheda della stanza" aria-live="polite">
-    <div class="shead">
-      <p class="pt" id="rcname"></p>
+  <aside class="mpanel rcard glass" id="rcard" hidden="" aria-label="Scheda della stanza">
+    <div class="rchead">
+      <button type="button" class="ib sm rcnav" id="rcprev" aria-label="Stanza precedente" title="Stanza precedente"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"></path></svg></button>
+      <div class="rct" aria-live="polite"><p class="pt" id="rcname"></p><p class="rcsub" id="rcsub"></p></div>
+      <button type="button" class="ib sm rcnav" id="rcnext" aria-label="Stanza successiva" title="Stanza successiva"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"></path></svg></button>
       <button type="button" class="ib sm" id="rcclose" aria-label="Chiudi la scheda" title="Chiudi"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
     </div>
-    <div class="mtots" id="rctots"></div>
+    <div class="rcvars" id="rcvars" role="group" aria-label="Versioni di arredo"></div>
     <p class="sl">Arredi <span id="rcfn"></span></p>
     <ul class="rcfurn" id="rcfurn"></ul>
-    <p class="sl">Impianti <span id="rcsn"></span></p>
-    <ul class="mlist" id="rcsys"></ul>
+    <details class="rcmore" id="rcmore">
+      <summary>Misure e impianti</summary>
+      <div class="mtots" id="rctots"></div>
+      <p class="sl">Impianti <span id="rcsn"></span></p>
+      <ul class="mlist" id="rcsys"></ul>
+    </details>
     <div class="acts">
       <button type="button" class="btn" id="rcmis">Misure dei muri</button>
       <button type="button" class="btn primary" id="rcwalk">Entra qui</button>

@@ -309,12 +309,48 @@ body[data-pano="1"] #stage::after{ content:""; position:absolute; inset:0; point
 .bussola svg{ width:100%; height:100%; display:block; }
 body[data-editing="1"] .bussola{ bottom:96px; }
 @media (min-width:720px){ body[data-editing="1"] .bussola{ bottom:14px; } }
-.rcard{ z-index:5; }
+/* scheda della stanza: a sinistra sul computer, in basso sul telefono */
+.rcard{ z-index:5; width:min(340px,calc(100% - 16px)); padding:0 12px 12px; }
+.rchead{ display:flex; align-items:center; gap:4px; padding:10px 0 8px; margin:0 -2px; }
+.rct{ flex:1; min-width:0; text-align:center; }
+.rct .pt{ margin:0; font-size:17px; font-weight:700; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rcsub{ margin:2px 0 0; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.rcnav{ flex:none; border-radius:50%; }
+.rcnav:disabled{ opacity:.35; }
+.rcvars{ display:flex; gap:6px; margin:2px 0 4px; }
+.rcvars[hidden]{ display:none; }
+.rcvar{ flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; gap:1px; padding:7px 6px; border:1px solid var(--line); border-radius:12px; background:transparent; color:inherit; font:inherit; cursor:pointer; }
+.rcvar .vn{ max-width:100%; font-size:12.5px; font-weight:700; line-height:1.25; text-align:center; overflow-wrap:anywhere; }
+.rcvar small{ font-size:11.5px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.rcvar[aria-pressed="true"]{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); cursor:default; }
+.rcvar[aria-pressed="true"] small{ color:inherit; opacity:.8; }
+.rcvar:not([aria-pressed="true"]):hover{ border-color:var(--accent); }
 .rcard .sl{ margin:10px 0 6px; }
 .rcfurn{ display:flex; flex-wrap:wrap; gap:5px; margin:0; padding:0; list-style:none; }
-.rcfurn .chip{ min-height:28px; display:inline-flex; align-items:center; cursor:default; }
-.rcard .acts{ display:flex; gap:8px; margin-top:12px; }
+.rcfurn .chip{ min-height:30px; display:inline-flex; align-items:center; gap:6px; color:inherit; font-family:inherit; }
+.rcfurn .chip small{ font-weight:500; opacity:.7; font-variant-numeric:tabular-nums; }
+@media (pointer:coarse){ .rcfurn .chip{ min-height:40px; } }
+.rcfurn .chip[aria-pressed="true"]{ background:#e0457b; border-color:#e0457b; color:#fff; }
+.rcmore{ margin-top:10px; border-top:1px solid var(--line); padding-top:8px; }
+.rcmore summary{ cursor:pointer; font-size:12.5px; font-weight:600; color:var(--muted); padding:4px 0; }
+.rcmore[open] summary{ margin-bottom:6px; }
+.rcard .acts{ display:flex; gap:8px; margin-top:10px; }
 .rcard .acts .btn{ flex:1; }
+/* telefono in orizzontale: poca altezza, gli arredi su una riga che scorre */
+@media (max-height:500px) and (min-width:720px){
+  .rcfurn{ flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; }
+  .rcfurn li{ flex:none; }
+  .rcard .sl{ margin:6px 0 4px; }
+}
+@media (max-width:719px){
+  .rcard{ left:8px; right:8px; width:auto; max-height:min(46vh,420px); padding-bottom:10px; }
+  /* sul telefono gli arredi scorrono su una riga sola: la stanza resta visibile sopra */
+  .rcfurn{ flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding-bottom:2px; margin:0 -12px; padding-left:12px; padding-right:12px; }
+  .rcfurn::-webkit-scrollbar{ display:none; }
+  .rcfurn li{ flex:none; }
+  .rcvar{ padding:5px 4px; border-radius:10px; } .rcvar .vn{ font-size:12px; }
+  body[data-card="1"] .bussola{ display:none; }
+}
 .sdot{ flex:none; display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; vertical-align:middle; }
 .home{ position:absolute; inset:0; z-index:20; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(10,16,22,.35); }
 .hbox{ width:min(760px,100%); max-height:100%; overflow:auto; border-radius:18px; padding:0 18px 16px; }

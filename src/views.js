@@ -80,14 +80,15 @@ function houseBox(){
 }
 const fitCam = new THREE.PerspectiveCamera(45, 1, .1, 2000), fitV = new THREE.Vector3();
 const PLAN_FOV = 30, ORBIT_FOV = 45;
-/* Distanza minima perché tutta la casa entri nella parte libera dello schermo, guardando dalla direzione dir */
-function fitShot(dir, fov, top){
-  const a = aspect(), b = houseBox(), ins = insets();
+/* Distanza minima perché tutta la casa entri nella parte libera dello schermo, guardando dalla direzione dir.
+   Con box, ins e yTop inquadra invece un pezzo di casa (una stanza) in una parte dello schermo scelta da chi chiama. */
+function fitShot(dir, fov, top, box, ins0, yTop){
+  const a = aspect(), b = box || houseBox(), ins = ins0 || insets(), y1 = yTop === undefined ? H : yTop;
   const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
   const pad = .94, mx = (1 - (ins.l + ins.r) / w) * pad, my = (1 - (ins.t + ins.b) / h) * pad;
-  const c = new THREE.Vector3((b.x0 + b.x1) / 2, top ? 0 : H * .35, (b.z0 + b.z1) / 2);
+  const c = new THREE.Vector3((b.x0 + b.x1) / 2, top ? 0 : y1 * .35, (b.z0 + b.z1) / 2);
   const pts = [];
-  [b.x0, b.x1].forEach(x => [b.z0, b.z1].forEach(z => [0, H].forEach(y => pts.push(new THREE.Vector3(x, y, z)))));
+  [b.x0, b.x1].forEach(x => [b.z0, b.z1].forEach(z => [0, y1].forEach(y => pts.push(new THREE.Vector3(x, y, z)))));
   fitCam.fov = fov; fitCam.aspect = a; fitCam.updateProjectionMatrix();
   /* sx e sy: di quanto il centro della casa deve scostarsi dal centro della parte libera, in proporzione */
   let sx = 0, sy = 0;
@@ -176,7 +177,8 @@ document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click'
 const EDIT_LOW_KEY = 'piantina-muri-in-modifica';
 try { st.editLow = localStorage.getItem(EDIT_LOW_KEY) !== 'alti'; } catch(_){ st.editLow = true; }
 function updateLow(){
-  st.lowTarget = ($('optLow').checked || (st.editing && st.editLow)) ? 0.07 : 1;
+  /* con la scheda di una stanza aperta i muri scendono a metà: si vede dentro, ma restano colori e porte */
+  st.lowTarget = ($('optLow').checked || (st.editing && st.editLow)) ? 0.07 : (st.roomFocus && !st.editing && st.mode !== 'walk') ? 0.42 : 1;
   const hideFurn = st.editing && st.level === 'pareti' && !st.wallFurn;
   MAING.u.visible = st.showFurn && !hideFurn;
   st.redraw = Math.max(st.redraw || 0, 4); st.shadowDirty = true;
@@ -195,4 +197,4 @@ $('btnVt').addEventListener('click', () => {
   try { localStorage.setItem(VT_KEY, on ? '1' : '0'); } catch(_){}
 });
 
-export { applyLook, controls, hintEl, initTheme, preset, setEditLow, setHint, setMode, updateLow };
+export { applyLook, controls, fitShot, hintEl, initTheme, insets, preset, setEditLow, setHint, setMode, updateLow };

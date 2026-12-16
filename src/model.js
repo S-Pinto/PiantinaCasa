@@ -125,6 +125,13 @@ function normalize(p){
   const a = out.variants.find(v => v.id === out.active); delete a.furniture; delete a.fin;
   return out;
 }
+/* opzioni del modello (es. tipo di lavello): si tengono solo quelle previste dal catalogo e diverse dal predefinito */
+function normFurnOpts(d, o){
+  if (!d.opts || !o || typeof o !== 'object') return undefined;
+  const out = {};
+  Object.keys(d.opts).forEach(k => { const v = d.opts[k].v; if (v.some(q => q[0] === o[k]) && o[k] !== v[0][0]) out[k] = o[k]; });
+  return Object.keys(out).length ? out : undefined;
+}
 function normFurn(list){
   const num = v => (typeof v === 'number' && isFinite(v)), out = [];
   (Array.isArray(list) ? list : []).forEach(f => {
@@ -132,6 +139,7 @@ function normFurn(list){
     const d = FURN[f.type];
     out.push({ id:f.id || uid(), type:f.type, x:f.x, y:f.y, rot:num(f.rot) ? ((f.rot % 360) + 360) % 360 : 0,
       w:clamp(num(f.w) ? f.w : d.w, .1, 8), d:clamp(num(f.d) ? f.d : d.d, .1, 8), h:clamp(num(f.h) ? f.h : d.h, .01, 4), col:okCol(f.col),
+      col2:d.c2 ? okCol(f.col2) : undefined, o:normFurnOpts(d, f.o),
       /* acquisto (lista della spesa): prezzo in euro, negozio, link al prodotto, già presente */
       pr:num(f.pr) && f.pr > 0 ? Math.round(Math.min(f.pr, 1e6) * 100) / 100 : undefined,
       shop:(typeof f.shop === 'string' && f.shop.trim()) ? f.shop.trim().slice(0, 40) : undefined,

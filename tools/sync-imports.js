@@ -11,7 +11,8 @@ const strip = s => s.replace(/^import\s.*?\sfrom\s+'[^']+';[ \t]*\n/gm, '').repl
 /* moduli aggiuntivi di three.js (three/addons/...) */
 const ADDONS = { OrbitControls:'controls/OrbitControls.js', Sky:'objects/Sky.js', EffectComposer:'postprocessing/EffectComposer.js',
   RenderPass:'postprocessing/RenderPass.js', GTAOPass:'postprocessing/GTAOPass.js', UnrealBloomPass:'postprocessing/UnrealBloomPass.js',
-  OutputPass:'postprocessing/OutputPass.js', mergeGeometries:'utils/BufferGeometryUtils.js', mergeVertices:'utils/BufferGeometryUtils.js' };
+  OutputPass:'postprocessing/OutputPass.js', mergeGeometries:'utils/BufferGeometryUtils.js', mergeVertices:'utils/BufferGeometryUtils.js',
+  RoundedBoxGeometry:'geometries/RoundedBoxGeometry.js' };
 const mods = {};
 const BROWSER = new Set(Object.getOwnPropertyNames(globalThis).concat(['document','window','navigator','localStorage','requestAnimationFrame','getComputedStyle','matchMedia','ResizeObserver','MutationObserver','FileReader','Blob','URL','fetch','console','setTimeout','clearTimeout','Promise','location','devicePixelRatio','HTMLElement','performance','history','Image']));
 for (const f of files){

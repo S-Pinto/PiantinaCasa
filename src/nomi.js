@@ -129,7 +129,8 @@ $('optLabels').addEventListener('change', e => setNames(e.target.checked));
 setNames(st.namesOn);
 
 function namesFrame(){
-  const floating = st.namesOn && !st.editing && st.mode !== 'walk' && !st.pano && !st.measOn;   /* con le misure accese parlano le quote */
+  /* con le misure accese parlano le quote; con la scheda di una stanza aperta il nome è già nella scheda */
+  const floating = st.namesOn && !st.editing && st.mode !== 'walk' && !st.pano && !st.measOn && !st.cardOpen;
   if (floating && namesRev !== st.rev) buildNames();
   namesG.visible = floating;
   if (floating) layoutNames();
