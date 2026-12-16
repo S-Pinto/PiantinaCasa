@@ -92,6 +92,11 @@ function frame(time){
   sunFrame();
   casaFrame();
   vtoolsEl.hidden = st.editing;
+  /* Piano vicino della camera: da lontano (prospettiva, pianta) lo allontano insieme alla camera.
+     La precisione della profondità dipende da lui: con 20 cm fisso, a 60 m di distanza due facce a 1 mm
+     non si distinguevano più e sul telefono mobili e muri «farfallavano». In passeggiata resta vicino. */
+  const nearT = st.mode === 'walk' ? .2 : THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * .04, .2, 3);
+  if (Math.abs(camera.near - nearT) > camera.near * .1){ camera.near = nearT; camera.updateProjectionMatrix(); }
   /* Disegno solo se qualcosa è cambiato: a scena ferma la scheda video riposa e l’immagine resta identica */
   const moved = cameraMoved();
   const wallsMoving = walls.scale.y !== st.lowTarget;
