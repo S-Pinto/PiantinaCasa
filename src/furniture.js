@@ -189,8 +189,24 @@ const FURN = {
   cassettiera:{ n:'Cassettiera', cat:'Armadi e contenitori', w:.8, d:.45, h:1, c:'#8a8f87', draw:(g,W,D,H,C) => {
     fbox(g,W-.02,.06,D-.04,0,0,-.01,shade(C,.6)); fbox(g,W,H-.09,D,0,.06,0,C,{ roughness:.55 }); sbox(g,W+.01,.03,D+.01,0,H-.03,0,C,{ roughness:.5 });
     drawers(g,W,H-.09,D,.06,4,C); } },
-  scrivania:{ n:'Scrivania', cat:'Tavoli e scrivanie', w:1.4, d:.7, h:.75, c:'#2f2a28', draw:(g,W,D,H,C) => {
-    fbox(g,W,.04,D,0,H-.04,0,C); fbox(g,.04,H-.04,D-.05,-W/2+.04,0,0,C); fbox(g,.04,H-.04,D-.05,W/2-.04,0,0,C); } },
+  scrivania:{ n:'Scrivania', cat:'Tavoli e scrivanie', w:1.4, d:.7, h:.75, c:'#2f2a28', n1:'piano', c2:'#2a2a2c', n2:'gambe',
+    opts:{ tipo:{ n:'Struttura', v:[['pannelli','Fianchi pieni'],['gambe','Gambe in metallo'],['cass','Con cassettiera']] } }, draw:(g,W,D,H,C,C2,o) => {
+    /* piano con il bordo smussato; fianchi con pannello di fondo, gambe sottili con telaio, o cassettiera a destra */
+    sbox(g,W,.03,D,0,H-.03,0,C,{ roughness:.5 });
+    if (o.tipo === 'gambe'){
+      LEGS4.forEach(p => fbox(g,.04,H-.03,.04,p[0]*(W/2-.05),0,p[1]*(D/2-.05),C2,{ metalness:.5, roughness:.35 }));
+      [-1,1].forEach(s => fbox(g,W-.14,.05,.02,0,H-.08,s*(D/2-.05),C2,{ metalness:.5, roughness:.35 }));
+      [-1,1].forEach(s => fbox(g,.02,.05,D-.14,s*(W/2-.05),H-.08,0,C2,{ metalness:.5, roughness:.35 }));
+    } else {
+      fbox(g,.03,H-.03,D-.04,-W/2+.03,0,0,C);
+      if (o.tipo === 'cass'){
+        const cw = .42, cx = W/2-cw/2-.01;
+        const dg = new THREE.Group(); dg.position.x = cx; g.add(dg);
+        fbox(dg,cw,H-.06,D-.06,0,.03,-.01,shade(C,.85)); drawers(dg,cw-.01,H-.09,D-.04,.035,3,C);
+        fbox(dg,cw-.04,.03,D-.1,0,0,-.02,shade(C,.6));
+      } else fbox(g,.03,H-.03,D-.04,W/2-.03,0,0,C);
+      fbox(g,W-.1,.35,.018,o.tipo === 'cass' ? -.22 : 0,H-.42,-D/2+.06,C);
+    } } },
   lavabo:   { n:'Lavabo con mobile', cat:'Bagno', w:.8, d:.45, h:.85, c:'#7b5a46', n1:'mobile', c2:'#f4f4f2', n2:'lavabo', draw:(g,W,D,H,C,C2) => {
     /* mobile con due cassetti, piano in ceramica con la vasca incassata, miscelatore cromato */
     fbox(g,W,.45,D,0,.3,0,C); fbox(g,W-.02,.008,.01,0,.52,D/2+.002,shade(C,.6));
@@ -289,33 +305,68 @@ const FURN = {
     rod(g,.012,[0,.85,-D/2+.06],[0,.98,-D/2+.06],'#d0d3d6',INOX); rod(g,.01,[0,.97,-D/2+.06],[0,.97,-D/2+.15],'#d0d3d6',INOX); } },
   specchio: { n:'Specchio', cat:'Bagno', w:.8, d:.03, h:.75, z:1.05, c:'#c4c8cc', draw:(g,W,D,H,C) => {
     fbox(g,W,H,D*.6,0,0,-D*.2,C,INOX); fbox(g,W-.03,H-.03,.004,0,.015,D*.12,'#dfe7ea',{ metalness:.95, roughness:.04 }); } },
-  postazionepc:{ n:'Postazione PC', cat:'Tavoli e scrivanie', w:1.6, d:.75, h:.75, c:'#1d1e21', draw:(g,W,D,H,C) => {
-    fbox(g,W,.03,D,0,H-.03,0,C,{ roughness:.5 });
-    [-1,1].forEach(s => { fbox(g,.07,H-.03,.07,s*(W/2-.25),0,-.05,C,{ metalness:.4 }); fbox(g,.07,.04,D-.1,s*(W/2-.25),0,0,C,{ metalness:.4 }); });
-    fbox(g,W-.5,.06,.04,0,H-.12,-.1,C);
-    fbox(g,1.0,.004,.42,-.12,H,.1,'#e8e8ec');
-    fbox(g,.44,.025,.14,-.22,H+.004,.16,'#f2f2f4'); gbox(g,.42,.004,.12,-.22,H+.029,.16,gm('#d8d0ff','#9a6bff',.7,false));
-    fbox(g,.07,.03,.11,.12,H+.004,.16,'#f2f2f4');
-    [-.5,.12].forEach(x => {
-      fbox(g,.04,.3,.04,x,H,-.2,'#2a2a2c'); fbox(g,.24,.015,.18,x,H,-.2,'#2a2a2c');
-      fbox(g,.62,.37,.03,x,H+.18,-.22,'#111214',{ roughness:.3 });
-      gbox(g,.59,.34,.004,x,H+.195,-.203,gm('#0d1a4a','#2f55e0',.9,false)); });
-    [-.86,.48].forEach(x => { fcyl(g,.06,.12,x*.95,H,-.15,'#151517'); const r = new THREE.Mesh(new THREE.TorusGeometry(.058,.006,6,20), gm('#bfe','#38c8ff',1.2,false)); r.rotation.x = Math.PI/2; r.position.set(x*.95,H+.002,-.15); g.add(r); });
-    const px = W/2-.16;
-    fbox(g,.24,.48,.46,px,H,-.1,'#f4f4f6',{ roughness:.35 });
-    gbox(g,.2,.42,.004,px,H+.03,.132,gm('#2a1450','#b44dff',.7,false));
-    [.1,.24,.38].forEach(y => { const r = new THREE.Mesh(new THREE.TorusGeometry(.045,.008,6,20), gm('#cff','#38e1ff',1.6,false)); r.position.set(px,H+y,.136); g.add(r); });
-    const hp = new THREE.Mesh(new THREE.TorusGeometry(.08,.015,6,16,Math.PI), fm('#151517')); hp.position.set(W/2+.02,H+.25,-.1); hp.rotation.y = Math.PI/2; g.add(hp); } },
-  sediaufficio:{ n:'Sedia da ufficio', cat:'Divani e sedute', w:.62, d:.62, h:1.2, c:'#2b2c2f', draw:(g,W,D,H,C) => {
-    const al = { metalness:.7, roughness:.3 };
-    for (let k=0;k<5;k++){ const a = k*Math.PI*2/5, ex = Math.cos(a)*W*.45, ez = Math.sin(a)*D*.45;
-      rod(g,.018,[0,.1,0],[ex,.07,ez],'#b9bdc1',al); fsph(g,.028,ex,.03,ez,'#1b1b1d'); }
-    fcyl(g,.025,.36,0,.1,0,'#b9bdc1',al);
-    fbox(g,.5,.07,.48,0,.44,.03,C,{ roughness:.9 });
-    fbox(g,.46,.56,.025,0,.6,-.23,C,{ transparent:true, opacity:.88, roughness:.9 });
-    fbox(g,.5,.03,.04,0,1.15,-.23,'#1b1b1d'); fbox(g,.03,.6,.04,-.24,.57,-.23,'#1b1b1d'); fbox(g,.03,.6,.04,.24,.57,-.23,'#1b1b1d');
-    fbox(g,.3,.1,.04,0,1.08,-.25,C);
-    [-1,1].forEach(s => { fbox(g,.03,.22,.03,s*.25,.48,-.02,'#1b1b1d'); fbox(g,.07,.03,.26,s*.25,.69,0,'#1b1b1d'); }); } },
+  postazionepc:{ n:'Postazione PC', cat:'Tavoli e scrivanie', w:1.6, d:.75, h:.75, c:'#1d1e21', n1:'piano', c2:'#2a2b2e', n2:'struttura',
+    opts:{ mon:{ n:'Schermi', v:[['2','Due monitor'],['1','Un monitor'],['curvo','Monitor curvo'],['laptop','Portatile e monitor']] },
+      pc:{ n:'Computer', v:[['torre','PC fisso'],['0','Senza PC fisso']] } }, draw:(g,W,D,H,C,C2,o) => {
+    /* scrivania con le gambe a T e la canalina, tappetino, tastiera e mouse, schermi, casse, cuffie, PC con le ventole */
+    const al = { metalness:.45, roughness:.35 }, torre = o.pc === 'torre', cx = torre ? -.14 : 0, y = H;
+    sbox(g,W,.03,D,0,H-.03,0,C,{ roughness:.5 });
+    [-1,1].forEach(s => { fbox(g,.07,H-.07,.07,s*(W/2-.25),.04,-.05,C2,al); fbox(g,.07,.04,D-.1,s*(W/2-.25),0,0,C2,al); });
+    fbox(g,W-.5,.05,.05,0,H-.1,-.05,C2,al); fbox(g,W*.5,.07,.12,0,H-.11,-D/2+.1,'#232427');
+    fbox(g,.9,.003,.38,cx,y,.13,'#2b2d31',{ roughness:.95 });
+    keysAt(g, cx - .06, y + .003, .17);
+    if (o.mon === '2') [-1,1].forEach(s => monitorAt(g, cx + s*.315, y, -.17 + Math.abs(s)*.0, .62, .37, -s*.16, false));
+    else if (o.mon === 'curvo') monitorAt(g, cx, y, -.2, .82, .36, 0, true);
+    else if (o.mon === 'laptop'){ monitorAt(g, cx + .17, y, -.2, .62, .37, 0, false); laptopAt(g, cx - .38, y, -.02, .35); }
+    else monitorAt(g, cx, y, -.2, .62, .37, 0, false);
+    const sp = W/2 - (torre ? .4 : .14);
+    [-W/2 + .1, sp].forEach(x => { fcyl(g,.055,.13,x,y,-.2,'#151517');
+      const r = new THREE.Mesh(new THREE.TorusGeometry(.053,.005,6,20), gm('#bfe','#38c8ff',1.2,false)); r.rotation.x = Math.PI/2; r.position.set(x,y+.002,-.2); g.add(r); });
+    if (torre){
+      const px = W/2 - .16;
+      sbox(g,.22,.46,.44,px,y,-.1,'#f4f4f6',{ roughness:.35 });
+      fbox(g,.004,.38,.36,px-.112,y+.05,-.1,'#1a1a22',{ transparent:true, opacity:.55, roughness:.05 });
+      gbox(g,.17,.4,.004,px,y+.03,.122,gm('#2a1450','#b44dff',.7,false));
+      [.1,.22,.34].forEach(h => { const r = new THREE.Mesh(new THREE.TorusGeometry(.045,.007,6,20), gm('#cff','#38e1ff',1.6,false)); r.position.set(px,y+h,.126); g.add(r); });
+      const hp = new THREE.Mesh(new THREE.TorusGeometry(.08,.014,6,16,Math.PI), fm('#151517')); hp.position.set(W/2+.012,y+.28,-.1); hp.rotation.y = Math.PI/2; g.add(hp);
+    } } },
+  monitor:  { n:'Monitor', cat:'Tavoli e scrivanie', w:.62, d:.2, h:.5, z:.75, c:'#17181b', opts:{ tipo:{ n:'Tipo', v:[['27','27 pollici'],['24','24 pollici'],['curvo','Ultrawide curvo']] } }, draw:(g,W,D,H,C,C2,o) => {
+    if (o.tipo === 'curvo') monitorAt(g,0,0,.03,Math.max(W,.8),.36,0,true); else monitorAt(g,0,0,.03,o.tipo === '24' ? .54 : W,o.tipo === '24' ? .32 : .37,0,false); } },
+  portatile:{ n:'Portatile', cat:'Tavoli e scrivanie', w:.32, d:.24, h:.22, z:.75, c:'#a9adb2', draw:(g,W,D,H,C) => { laptopAt(g,0,0,0,0); } },
+  tastiera: { n:'Tastiera e mouse', cat:'Tavoli e scrivanie', w:.8, d:.3, h:.03, z:.75, c:'#2b2d31', draw:(g,W,D,H,C) => {
+    fbox(g,W,.003,D,0,0,0,C,{ roughness:.95 }); keysAt(g,-.08,.003,0); } },
+  lampadascrivania:{ n:'Lampada da scrivania', cat:'Illuminazione', w:.2, d:.35, h:.5, z:.75, c:'#232427', draw:(g,W,D,H,C) => {
+    /* braccio snodato con la testa orientata verso il piano */
+    fcyl(g,.075,.02,0,0,-.1,C); rod(g,.008,[0,.02,-.1],[0,.3,-.05],C); rod(g,.008,[0,.3,-.05],[0,H-.04,.08],C);
+    const hd = new THREE.Mesh(new THREE.CylinderGeometry(.03,.07,.09,16,1,true), fm(C,{ side:THREE.DoubleSide })); hd.position.set(0,H-.07,.12); hd.rotation.x = .5; hd.castShadow = true; g.add(hd);
+    const b = new THREE.Mesh(new THREE.SphereGeometry(.025,10,6), gm('#fff6e0','#ffd28a',1.6,true)); b.position.set(0,H-.09,.13); g.add(b); } },
+  stampante:{ n:'Stampante', cat:'Tavoli e scrivanie', w:.42, d:.36, h:.22, c:'#e9e9ec', draw:(g,W,D,H,C) => {
+    sbox(g,W,H-.03,D,0,0,0,C,{ roughness:.5 }); fbox(g,W-.04,.02,D*.5,0,H-.03,-D*.18,shade(C,.85));
+    fbox(g,W*.6,.01,.12,0,.06,D/2+.05,shade(C,.92)); fbox(g,W*.62,.03,.01,0,.06,D/2-.001,'#2a2b2d');
+    gbox(g,.06,.004,.035,W/2-.07,H-.027,D/2-.05,gm('#d6ffd9','#4be06a',1,false)); } },
+  cassettieraufficio:{ n:'Cassettiera con ruote', cat:'Tavoli e scrivanie', w:.42, d:.52, h:.6, c:'#e9e9ec', draw:(g,W,D,H,C) => {
+    LEGS4.forEach(p => fcyl(g,.025,.05,p[0]*(W/2-.05),0,p[1]*(D/2-.05),'#1b1b1d'));
+    fbox(g,W,H-.06,D,0,.05,0,C,{ roughness:.45 }); sbox(g,W+.01,.015,D+.01,0,H-.015,0,C,{ roughness:.4 }); drawers(g,W,H-.08,D,.055,3,C); } },
+  sediaufficio:{ n:'Sedia da ufficio', cat:'Divani e sedute', w:.62, d:.62, h:1.2, c:'#2b2c2f', n1:'seduta', c2:'#b9bdc1', n2:'base',
+    opts:{ testa:{ n:'Poggiatesta', v:[['1','Sì'],['0','No']] } }, draw:(g,W,D,H,C,C2,o) => {
+    /* base a stella con le ruote, pistone, seduta imbottita, schienale in rete incurvato con il supporto lombare, braccioli */
+    const al = { metalness:.7, roughness:.3 }, k = '#1b1b1d';
+    for (let i=0;i<5;i++){ const a = i*Math.PI*2/5, ex = Math.cos(a)*W*.44, ez = Math.sin(a)*D*.44;
+      rod(g,.02,[0,.1,0],[ex,.065,ez],C2,al); fbox(g,.03,.03,.03,ex,.05,ez,k);
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(.026,.026,.022,12), fm(k)); w.rotation.z = Math.PI/2; w.rotation.y = a; w.position.set(ex,.026,ez); g.add(w); }
+    fcyl(g,.04,.06,0,.08,0,C2,al); fcyl(g,.024,.26,0,.14,0,'#2a2b2e',{ metalness:.6, roughness:.3 });
+    fbox(g,.24,.04,.24,0,.4,.02,k);
+    sbox(g,.5,.08,.48,0,.44,.03,C,{ roughness:.9 });
+    fbox(g,.06,.05,.25,0,.42,-.2,k);
+    const top = o.testa === '1' ? 1.06 : H - .02;
+    const bk = new THREE.Group(); bk.position.set(0,.55,-.24); bk.rotation.x = -.12; g.add(bk);
+    rod(bk,.02,[0,-.12,.06],[0,.05,0],k);
+    const bh = top - .6, n = 4;
+    for (let i=0;i<n;i++){ const t = (i + .5)/n - .5, seg = fbox(bk,.47/n+.025,bh,.022,t*.47,.05,Math.abs(t)*.09,C,{ roughness:.95, transparent:true, opacity:.9 }); seg.rotation.y = t*.7; }
+    fbox(bk,.5,.03,.04,0,.04,0,k); fbox(bk,.5,.03,.04,0,bh+.04,0,k);
+    sbox(bk,.36,.08,.04,0,.18,.025,shade(C,1.15),{ roughness:.9 });
+    if (o.testa === '1'){ rod(bk,.012,[0,bh+.06,-.01],[0,bh+.17,-.01],k); sbox(bk,.3,.1,.05,0,bh+.14,.02,C,{ roughness:.9 }); }
+    [-1,1].forEach(s => { fbox(g,.03,.2,.03,s*.26,.46,-.02,k); sbox(g,.07,.025,.25,s*.26,.66,.01,'#262729',{ roughness:.8 }); }); } },
   listelli: { n:'Pannello a listelli', cat:'Decorazioni e tessili', w:1.3, d:.04, h:1.4, z:.75, c:'#b8875a', draw:(g,W,D,H,C) => {
     fbox(g,W,H,.012,0,0,-D/2+.006,'#18181a');
     const n = Math.max(2, Math.round(W/.055));
@@ -619,6 +670,45 @@ function kitchen(g, W, D, H, C, C2, o){
   if (si >= 0) holes = sink(g, lav, sx, y + .04, .02, D);
   counter(g, W + .02, D + .03, .04, 0, y + .04, .005, holes.map(h => [h[0], h[1]-.005, h[2], h[3]]), C2);
   if (hi >= 0) hob(g, cot, Math.max(-W/2+.32, Math.min(W/2-.32, mx(hi))), y + .04, .02);
+}
+/* ---- Studio: monitor, portatile, tastiera e mouse ---- */
+/* Monitor su piede: base, collo, cornice sottile con il rigonfiamento dietro, schermo acceso.
+   (x, y, z) = centro della base sul piano; ry = rotazione; curvo = ultrawide incurvato */
+function monitorAt(g, x, y, z, w, h, ry, curvo){
+  const m = new THREE.Group(); m.position.set(x, y, z); m.rotation.y = ry || 0; g.add(m);
+  const k = '#17181b', sy = .1 + h/2 + .02, screen = gm('#101830','#3d63d8',.85,false);
+  sbox(m, .24, .012, .17, 0, 0, 0, k, { roughness:.4, metalness:.3 });
+  fbox(m, .045, sy, .025, 0, .012, -.05, k, { roughness:.4, metalness:.3 });
+  if (curvo){
+    /* sei spicchi lungo un arco di raggio 1,1 m, concavo verso chi guarda */
+    const n = 6, R = 1.1, a = w / R, sw = w / n + .004;
+    for (let i=0;i<n;i++){ const t = -a/2 + (i + .5) * a/n, px = Math.sin(t) * R, pz = R - Math.cos(t) * R;
+      const sh = fbox(m, sw, h, .022, px, sy - h/2, pz - .02, k, { roughness:.35 }); sh.rotation.y = -t;
+      const sc = gbox(m, sw + .004, h - .02, .002, px, sy - h/2 + .01, pz - .002, screen); sc.rotation.y = -t; }
+    sbox(m, w*.3, h*.55, .05, 0, sy - h*.3, -.06, k, { roughness:.4 });
+    return m;
+  }
+  sbox(m, w*.45, h*.55, .045, 0, sy - h*.28, -.055, k, { roughness:.4 });
+  fbox(m, w, h, .014, 0, sy - h/2, -.025, k, { roughness:.35 });
+  gbox(m, w - .016, h - .03, .002, 0, sy - h/2 + .022, -.017, screen);
+  return m;
+}
+/* Portatile aperto: base con la tastiera e lo schermo inclinato all'indietro */
+function laptopAt(g, x, y, z, ry){
+  const m = new THREE.Group(); m.position.set(x, y, z); m.rotation.y = ry || 0; g.add(m);
+  const al = { metalness:.6, roughness:.35 };
+  fbox(m, .32, .014, .22, 0, 0, 0, '#a9adb2', al); fbox(m, .27, .002, .1, 0, .014, -.03, '#1c1d20');
+  fbox(m, .1, .001, .06, 0, .014, .065, '#9a9ea3', al);
+  const lid = new THREE.Group(); lid.position.set(0, .014, -.11); lid.rotation.x = -.3; m.add(lid);
+  fbox(lid, .32, .21, .008, 0, 0, -.004, '#a9adb2', al);
+  gbox(lid, .3, .18, .002, 0, .016, .001, gm('#101830','#3d63d8',.85,false));
+  return m;
+}
+/* Tastiera con le file di tasti e mouse */
+function keysAt(g, x, y, z){
+  sbox(g, .44, .022, .14, x, y, z, '#ececef', { roughness:.45 });
+  for (let r=0;r<5;r++) fbox(g, r === 4 ? .22 : .4, .004, .018, x, y + .022, z - .05 + r*.025, '#d2d3d8', { roughness:.6 });
+  const ms = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), fm('#ececef', { roughness:.4 })); ms.scale.set(.032, .018, .055); ms.position.set(x + .34, y + .004, z + .01); ms.castShadow = true; g.add(ms);
 }
 /* ---- Bagno: sanitari a terra, filo muro o sospesi e doccia con colonna, soffione e vetri ---- */
 /* Pianta ovale della tazza, un po' più stretta davanti (+z) */
