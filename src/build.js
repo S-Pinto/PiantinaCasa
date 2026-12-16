@@ -174,7 +174,7 @@ function railJoinAt(r, p){
     for (const [q, q2] of ends){
       if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 10) continue;
       const oh = Math.abs(q2[1] - q[1]) <= Math.abs(q2[0] - q[0]);
-      return { horiz:oh, th:railThick(o), q };
+      return { horiz:oh, th:railThick(o), q, glazed:o.kind === 'glazed' };
     }
   }
   return null;
@@ -194,6 +194,26 @@ function railSpan(r, i, horiz){
     else      { if (atLo) lo = line + j.th / 2; else hi = line - j.th / 2; }
   });
   return [lo, hi];
+}
+/* Parte alta di una vetrata (vetro, telai, montanti). Dove due vetrate fanno angolo c’è un solo
+   montante d’angolo quadrato sul punto d’incontro: vetri e telai di entrambe si fermano sulle sue facce,
+   così niente sporge fuori e nulla si sovrappone. Ritorna lo span e per ogni estremo se è un angolo. */
+const GLAZE_POST = 3;
+function glazedUpperSpan(r, i, horiz){
+  const [lo0, hi0] = railSpan(r, i, horiz);
+  const a = r.pts[i], b = r.pts[i + 1], ax = horiz ? 0 : 1;
+  const mn = Math.min(a[ax], b[ax]);
+  let lo = lo0, hi = hi0, cLo = null, cHi = null;
+  const ends = [];
+  if (i === 0) ends.push(a);
+  if (i === r.pts.length - 2) ends.push(b);
+  ends.forEach(p => {
+    const j = railJoinAt(r, p);
+    if (!j || j.horiz === horiz || !j.glazed) return;
+    const line = j.q[ax];
+    if (p[ax] === mn){ lo = line + GLAZE_POST / 2; cLo = line; } else { hi = line - GLAZE_POST / 2; cHi = line; }
+  });
+  return { lo, hi, cLo, cHi };
 }
 /* Muri uguali (stesso tipo, colori e rivestimenti) che stanno sulla stessa linea e si toccano
    diventano un muro solo: niente giunte visibili né facce che sfarfallano */
@@ -236,11 +256,18 @@ function buildRail(r){
         ? box(p,q,c-th/2,c+th/2,h0,h1,m,wallsG,cast,recv,uv) : box(c-th/2,c+th/2,p,q,h0,h1,m,wallsG,cast,recv,uv);
       put(lo,hi,0,sill,5,rM,true,true,rUV);
       if (horiz) collide(lo,hi,c-2.5,c+2.5); else collide(c-2.5,c+2.5,lo,hi);
-      put(lo,hi,sill,H,0.7,glassMat,false,false);
-      put(lo,hi,sill,sill+0.05,3,frameMat,false,true);
-      put(lo,hi,H-0.06,H,3,frameMat,false,true);
-      const n = Math.max(1, Math.round((hi-lo)/pitchPx));
-      for (let k=0; k<=n; k++){ const q = lo + k*(hi-lo)/n; put(q-0.8,q+0.8,sill,H,3,frameMat,false,true); }
+      const u = glazedUpperSpan(r, i, horiz), ul = u.lo, uh = u.hi;
+      put(ul,uh,sill,H,0.7,glassMat,false,false);
+      put(ul,uh,sill,sill+0.05,3,frameMat,false,true);
+      put(ul,uh,H-0.06,H,3,frameMat,false,true);
+      /* montante d’angolo: lo mette solo il tratto orizzontale, centrato sul punto d’incontro */
+      if (horiz) [u.cLo, u.cHi].forEach(q => { if (q !== null) put(q-GLAZE_POST/2,q+GLAZE_POST/2,sill,H,GLAZE_POST,frameMat,false,true); });
+      const n = Math.max(1, Math.round((uh-ul)/pitchPx));
+      for (let k=0; k<=n; k++){
+        if ((k === 0 && u.cLo !== null) || (k === n && u.cHi !== null)) continue;
+        const q = ul + k*(uh-ul)/n;
+        put(Math.max(ul, q-0.8), Math.min(uh, q+0.8), sill, H, 3, frameMat, false, true);
+      }
     } else {
       const [lo, hi] = railSpan(r, i, horiz);
       if (horiz){
