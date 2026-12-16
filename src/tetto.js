@@ -3,6 +3,7 @@ import { $, H, S, X, Z, st } from './core.js';
 import { MAING, hemi, scene } from './scene.js';
 import { wallT } from './model.js';
 import { mergeStatic } from './prestazioni.js';
+import { ambState } from './ambiente.js';
 import { roofBase, roofMatFor } from './contesto.js';
 
 /* Il tetto dell’attico, da mostrare o nascondere: solaio piano sopra le stanze, a quadrotti chiari
@@ -76,7 +77,8 @@ function roofFrame(){
   /* in passeggiata il soffitto c'è sempre: senza, sopra le pareti si vede il cielo e le stanze sembrano scatole piccole */
   const vis = (roofOn || st.mode === 'walk') && !st.editing && MAING.w.scale.y > 0.98;
   if (vis && roofRev !== st.rev) buildRoof();
-  if (vis) bounce.intensity = hemi.intensity * 1.1;
+  /* con la luce delle finestre (passeggiata di giorno) la luce rimbalzata scende: si capisce da dove entra il giorno */
+  if (vis) bounce.intensity = hemi.intensity * (1.1 - .4 * ambState.winLit);
   if (vis !== roofVis){ roofVis = vis; roofG.visible = vis; st.shadowDirty = true; }
 }
 

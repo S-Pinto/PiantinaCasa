@@ -311,24 +311,24 @@ const FURN = {
       rialzo:{ n:'Rialzo con LED', v:[['1','Sì'],['0','No']] } }, draw:(g,W,D,H,C,C2,o) => {
     /* scrivania con le gambe a T, la canalina e la pulsantiera; tappetino chiaro, tastiera RGB e mouse;
        rialzo con la striscia LED sotto, casse tonde e controller; schermi con la webcam; PC con vetri e ventole; cuffie */
-    const al = { metalness:.45, roughness:.35 }, torre = o.pc === 'torre', cx = torre ? -.14 : 0, y = H, rz = -.12;
+    const al = { metalness:.45, roughness:.35 }, torre = o.pc === 'torre', cx = torre ? -.14 : 0, y = H, rz = -.09;
     sbox(g,W,.03,D,0,H-.03,0,C,{ roughness:.5 });
     [-1,1].forEach(s => { fbox(g,.07,H-.07,.07,s*(W/2-.25),.04,-.05,C2,al); fbox(g,.07,.04,D-.1,s*(W/2-.25),0,0,C2,al); });
     fbox(g,W-.5,.05,.05,0,H-.1,-.05,C2,al); fbox(g,W*.5,.07,.12,0,H-.11,-D/2+.1,'#232427');
     fbox(g,.16,.02,.05,W/2-.3,H-.05,D/2-.04,'#101012'); gbox(g,.05,.002,.02,W/2-.3,H-.052,D/2-.012,gm('#e8f4ff','#9fd0ff',.8,false));
     fbox(g,.9,.003,.38,cx,y,.15,'#e6e4e0',{ roughness:.95 });
     keysAt(g, cx - .06, y + .003, .19, true);
-    let my = y, mz = -.24;
+    /* gli schermi restano dentro il piano anche contro il muro: piede e dorso arrivano a 8-9 cm dietro il punto di appoggio */
+    let my = y, mz = -D/2 + .12;
     if (o.rialzo === '1'){
       /* rialzo: piano sottile su due fianchi, luce viola che si riflette sulla scrivania */
       const rw = .92; fbox(g,rw,.02,.24,cx,y+.09,rz,'#1b1c1f',{ roughness:.5 });
       [-1,1].forEach(s => fbox(g,.02,.09,.22,cx+s*(rw/2-.02),y,rz,'#1b1c1f'));
       gbox(g,rw-.06,.004,.01,cx,y+.083,rz+.1,gm('#f3d6ff','#c04dff',1.6,false));
-      gbox(g,rw-.06,.002,.16,cx,y+.001,rz,gm('#3a2040','#9a3dd0',.5,false));
+      gbox(g,rw-.06,.002,.16,cx,y+.0045,rz,gm('#3a2040','#9a3dd0',.5,false));
       [-1,1].forEach(s => { const sp = new THREE.Mesh(new THREE.SphereGeometry(.06,14,10), fm('#141416',{ roughness:.5 })); sp.position.set(cx+s*.34,y+.17,rz); sp.castShadow = true; g.add(sp);
         fcyl(g,.03,.02,cx+s*.34,y+.11,rz,'#141416'); });
       const ctl = new THREE.Mesh(new THREE.SphereGeometry(1,10,6), fm('#f2f2f4',{ roughness:.4 })); ctl.scale.set(.075,.025,.045); ctl.position.set(cx,y+.13,rz); g.add(ctl);
-      mz = -.3;
     }
     if (o.mon === 'misto'){ monitorAt(g, cx - .3, my, mz, .54, .32, .12, false); monitorAt(g, cx + .22, my, mz, .7, .4, -.05, true); }
     else if (o.mon === '2') [-1,1].forEach(s => monitorAt(g, cx + s*.315, my, mz, .62, .37, -s*.16, false));
