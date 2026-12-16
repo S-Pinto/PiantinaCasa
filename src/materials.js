@@ -23,13 +23,20 @@ function tiled(base, tw, th, ox, oy){
   if (ox !== undefined) t.offset.set(ox, oy);
   return t;
 }
+/* Parquet verniciato lucido: sotto il legno, sopra uno strato trasparente che riflette luce e cielo
+   (ambiente.js gli dà il riflesso del cielo un po' più forte che al resto della scena) */
+const GLOSSY = [];
+const varnished = (map, rough) => {
+  const m = new THREE.MeshPhysicalMaterial({ color:'#ffffff', map, roughness:rough, metalness:0, clearcoat:1, clearcoatRoughness:.09 });
+  GLOSSY.push(m); return m;
+};
 const FLOORS = {
-  parquet:   { name:'Parquet ciliegio',      mk:() => mat('#ffffff', { map:tiled(cherryBase,1,1), roughness:.5 }) },
+  parquet:   { name:'Parquet ciliegio',      mk:() => varnished(tiled(cherryBase,1,1), .5) },
   gres:      { name:'Gres effetto legno',    mk:() => mat('#ffffff', { map:tiled(gresBase,1.2,1), roughness:.42 }) },
   pietra:    { name:'Piastrelle di pietra',  mk:() => mat('#ffffff', { map:tiled(baseTex('pietra'),.8,.8), roughness:.75 }) },
   marmo:     { name:'Marmo',                 mk:() => mat('#ffffff', { map:tiled(baseTex('marmo'),1.6,1.6), roughness:.2 }) },
-  parquet2:  { name:'Parquet a mosaico',     mk:() => mat('#ffffff', { map:tiled(toTex(makeMosaicParquet()),1,1), roughness:.5 }) },
-  spina:     { name:'Parquet a spina di pesce', mk:() => mat('#ffffff', { map:tiled(toTex(makeHerringbone()),0.48,0.48), roughness:.28 }) },
+  parquet2:  { name:'Parquet a mosaico',     mk:() => varnished(tiled(toTex(makeMosaicParquet()),1,1), .5) },
+  spina:     { name:'Parquet a spina di pesce', mk:() => varnished(tiled(toTex(makeHerringbone()),0.48,0.48), .45) },
   cemento:   { name:'Cemento',               mk:() => mat('#c3c6ca', { roughness:.9 }) },
   balcone:   { name:'Gres da esterno',       mk:() => mat('#b7a595', { roughness:.9 }), top:.02 },
   cotto:     { name:'Cotto da terrazzo',     mk:() => mat('#ffffff', { map:tiled(toTex(makeTerracotta()),1.2,1.2), roughness:.8 }), top:.02 },
@@ -59,4 +66,4 @@ function wallMatsFor(col, tx){
   return (wmCache[key] = [side, side, wallTop, side, side, side]);
 }
 
-export { FLOORS, doorColorMat, doorMat, finishMat, finishMatD, flatMat, floorMatFor, frameMatFor, glassMat, mat, parSide, parTop, stairMat, tileOf, wallMatsFor, wallTop };
+export { FLOORS, GLOSSY, doorColorMat, doorMat, finishMat, finishMatD, flatMat, floorMatFor, frameMatFor, glassMat, mat, parSide, parTop, stairMat, tileOf, wallMatsFor, wallTop };

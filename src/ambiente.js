@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { $, H, X, Z, clamp, polyArea, st } from './core.js';
 import { MAING, camera, hemi, renderer, resize, scene, stage, sun } from './scene.js';
-import { glassMat } from './materials.js';
+import { GLOSSY, glassMat } from './materials.js';
 import { GLOW } from './furniture.js';
 
 /* Luce e resa: ora del giorno (sole, cielo, stelle, luci di casa), qualità grafica, post-produzione.
@@ -121,6 +121,7 @@ function refreshEnv(force){
   const old = envRT;
   envRT = pmrem.fromScene(envScene, 0, 0.1, 200);
   scene.environment = envRT.texture;
+  GLOSSY.forEach(m => { m.envMap = envRT.texture; });
   if (old) old.dispose();
 }
 
@@ -300,6 +301,8 @@ function applyAmbLook(){
   hemi.groundColor.set('#a8957c').lerp(new THREE.Color('#151a24'), 1 - day);
   hemi.intensity = 0.1 + 0.62 * day + 0.2 * low * day;
   scene.environmentIntensity = 0.006 + 0.016 * day;     /* il cielo di Sky è in HDR: ne basta poco */
+  /* il parquet verniciato riflette di più (la vernice lucida); di notte quasi niente */
+  GLOSSY.forEach(m => { if (m.envMap !== scene.environment){ m.envMap = scene.environment; } m.envMapIntensity = scene.environmentIntensity * 1.3; });
   renderer.toneMappingExposure = 0.9 + (1 - day) * 0.5 + low * 0.15 * day;
   ambState.night = 1 - day;
   /* nebbia del colore dell’orizzonte */

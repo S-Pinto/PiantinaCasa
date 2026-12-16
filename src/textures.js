@@ -19,6 +19,40 @@ function drawPlank(g, x, y, w, h, color, r, grain){
   }
   g.fillStyle = 'rgba(25,10,6,.55)'; g.fillRect(x, y, 1.6, h); g.fillRect(x, y, w, 1.4);
 }
+/* Ciliegio verniciato, come il parquet vero di casa: rossastro, ma ogni listello ha il suo tono,
+   dal miele chiaro al rosso bruno, con venature fini e qualche fiamma più scura */
+function cherryCol(r){
+  const t = r(), u = r();
+  if (u > .86) return [18 + t * 6, 46 + r() * 10, 38 + r() * 6];      /* listello color miele */
+  if (u < .18) return [10 + t * 5, 52 + r() * 10, 22 + r() * 3];      /* listello rosso scuro */
+  return [11 + t * 8, 50 + r() * 12, 26 + r() * 8];
+}
+const hsl = (c, dl) => 'hsl(' + c[0].toFixed(1) + ',' + c[1].toFixed(1) + '%,' + Math.max(4, c[2] + (dl || 0)).toFixed(1) + '%)';
+/* un listello: tono di base, leggera sfumatura da un capo all'altro, venature lunghe e sottili, fiamme e bordi */
+function woodStrip(g, x, y, w, h, c, r){
+  const long = w >= h, L = long ? w : h, S = long ? h : w;
+  const gr = long ? g.createLinearGradient(x, 0, x + w, 0) : g.createLinearGradient(0, y, 0, y + h);
+  const d = (r() - .5) * 4;
+  gr.addColorStop(0, hsl(c, d)); gr.addColorStop(.5 + (r() - .5) * .4, hsl(c)); gr.addColorStop(1, hsl(c, -d));
+  g.fillStyle = gr; g.fillRect(x, y, w, h);
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+  const line = (a, wd, col, wav) => {
+    g.strokeStyle = col; g.lineWidth = wd; g.beginPath();
+    const ph = r() * 6.28, amp = wav * S, f = (1 + r() * 2) * 6.28 / L;
+    for (let k = 0; k <= 24; k++){
+      const s = k / 24 * L, o = a + Math.sin(ph + s * f) * amp;
+      if (long) (k ? g.lineTo(x + s, y + o) : g.moveTo(x + s, y + o)); else (k ? g.lineTo(x + o, y + s) : g.moveTo(x + o, y + s));
+    }
+    g.stroke();
+  };
+  const n = Math.round(S / 2.2);
+  for (let k = 0; k < n; k++) line(r() * S, .5 + r() * 1.1, r() < .7 ? 'rgba(45,10,4,' + (.06 + r() * .12) + ')' : 'rgba(255,205,160,' + (.04 + r() * .07) + ')', .04);
+  if (r() < .45) for (let k = 0; k < 3; k++) line(S * (.3 + r() * .4), 1.5 + r() * 2.5, 'rgba(60,14,6,' + (.08 + r() * .1) + ')', .18);
+  g.restore();
+  /* bordi: luce sul lato alto-sinistro, fuga scura sottile */
+  g.fillStyle = 'rgba(255,215,180,.10)'; long ? g.fillRect(x, y, w, 1.5) : g.fillRect(x, y, 1.5, h);
+  g.fillStyle = 'rgba(20,6,3,.55)'; long ? g.fillRect(x + w - 1.2, y, 1.2, h) : g.fillRect(x, y + h - 1.2, w, 1.2);
+}
 function makeCherry(){
   const W = 512, cv = document.createElement('canvas'); cv.width = cv.height = W;
   const g = cv.getContext('2d'), r = rng(11);
@@ -26,8 +60,8 @@ function makeCherry(){
   for (let i=0; i<rows; i++){
     const off = Math.floor(r()*4) * 64;
     for (let k=0; k<2; k++){
-      const col = 'hsl(' + (8 + r()*7) + ',' + (52 + r()*14) + '%,' + (29 + r()*9) + '%)';
-      for (const dx of [0, -W]) drawPlank(g, off + k*pl + dx, i*rh, pl, rh, col, r, 16);
+      const col = cherryCol(r), st0 = r() * 1e6;
+      for (const dx of [0, -W]){ const rr = rng(Math.floor(st0) + 1); woodStrip(g, off + k*pl + dx, i*rh, pl, rh, col, rr); }
     }
   }
   return cv;
@@ -197,27 +231,18 @@ function makeTerracotta(){
   }
   return cv;
 }
-/* Parquet a spina di pesce (listelli sfalsati a 90°): periodo di 8x8 celle, listelli di 4x1 celle */
+/* Parquet a spina di pesce (listelli sfalsati a 90°): periodo di 8x8 celle, listelli di 4x1 celle.
+   Disegnato a 1024 px: le venature restano nitide anche da vicino, nella passeggiata */
 function makeHerringbone(){
-  const N = 512, C = N / 8, cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const N = 1024, C = N / 8, cv = document.createElement('canvas'); cv.width = cv.height = N;
   const g = cv.getContext('2d'), r = rng(211);
-  g.fillStyle = '#1d0a05'; g.fillRect(0,0,N,N);
+  g.fillStyle = '#1a0804'; g.fillRect(0,0,N,N);
   const strip = (cx, cy, w, h) => {
-    const col = 'hsl(' + (13 + r()*6) + ',' + (60 + r()*12) + '%,' + (23 + r()*6) + '%)';
+    const col = cherryCol(r), seed = Math.floor(r() * 1e6) + 1;
     for (const dx of [-8, 0, 8]) for (const dy of [-8, 0, 8]){
       const x = (cx + dx) * C, y = (cy + dy) * C;
       if (x > N || y > N || x + w*C < 0 || y + h*C < 0) continue;
-      g.fillStyle = col; g.fillRect(x + 1, y + 1, w*C - 2, h*C - 2);
-      const long = w > h;
-      for (let k=0; k<10; k++){
-        g.strokeStyle = r() < .6 ? 'rgba(35,8,3,' + (.05 + r()*.08) + ')' : 'rgba(255,190,140,' + (.03 + r()*.05) + ')';
-        g.lineWidth = .7 + r()*1.3; g.beginPath();
-        if (long){ const yy = y + 3 + r()*(h*C - 6); g.moveTo(x + 2, yy); g.lineTo(x + w*C - 2, yy + (r()-.5)*3); }
-        else { const xx = x + 3 + r()*(w*C - 6); g.moveTo(xx, y + 2); g.lineTo(xx + (r()-.5)*3, y + h*C - 2); }
-        g.stroke();
-      }
-      g.fillStyle = 'rgba(255,170,120,.10)';
-      if (long) g.fillRect(x + 1, y + 1, w*C - 2, 2); else g.fillRect(x + 1, y + 1, 2, h*C - 2);
+      woodStrip(g, x + 1, y + 1, w*C - 2, h*C - 2, col, rng(seed));      /* stesso seme: le copie ai bordi combaciano */
     }
   };
   for (let n=0; n<8; n++){ strip(n, n, 4, 1); strip(n + 4, n - 3, 1, 4); }
@@ -254,9 +279,8 @@ function makeMosaicParquet(){
   for (let bx=0; bx<N/B; bx++) for (let by=0; by<N/B; by++){
     const vertical = (bx + by) % 2 === 0;
     for (let k=0; k<4; k++){
-      const col = 'hsl(' + (8 + r()*7) + ',' + (52 + r()*14) + '%,' + (28 + r()*10) + '%)';
       const x = bx*B + (vertical ? k*SW : 0), y = by*B + (vertical ? 0 : k*SW);
-      drawPlank(g, x + .5, y + .5, (vertical ? SW : B) - 1, (vertical ? B : SW) - 1, col, r, 8);
+      woodStrip(g, x + .5, y + .5, (vertical ? SW : B) - 1, (vertical ? B : SW) - 1, cherryCol(r), r);
     }
   }
   return cv;

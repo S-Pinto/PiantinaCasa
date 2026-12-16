@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { H } from './core.js';
 
 /* ------------------------- Arredi ------------------------- */
@@ -12,6 +13,13 @@ const shade = (hex, f) => {
 const GLS = { transparent:true, opacity:.3, roughness:.1, depthWrite:false };
 function fbox(g, w, h, d, x, y, z, c, o){
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), fm(c, o));
+  m.position.set(x, y + h/2, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
+}
+/* Imbottiti (divani, cuscini, materassi, sedute in tessuto): spigoli arrotondati e tessuto opaco.
+   */
+function sbox(g, w, h, d, x, y, z, c, o){
+  const r = Math.min(.045, Math.min(w, h, d) * .35);
+  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, r), fm(c, o || { roughness:.95 }));
   m.position.set(x, y + h/2, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
 }
 function fcyl(g, r, h, x, y, z, c, o){
@@ -51,15 +59,15 @@ const LEGS4 = [[-1,-1],[1,-1],[-1,1],[1,1]];
 /* In locale: x = larghezza, z = profondità; il FRONTE è verso +z (a rotazione 0 guarda a sud). */
 const FURN = {
   divano:   { n:'Divano 3 posti', cat:'Divani e sedute', w:2.2, d:.95, h:.85, c:'#3d4147', draw:(g,W,D,H,C) => {
-    fbox(g,W,.4,D,0,.08,0,C); fbox(g,W,H-.4,.22,0,.4,-D/2+.11,C);
-    fbox(g,.18,.28,D-.1,-W/2+.09,.4,.03,shade(C,.85)); fbox(g,.18,.28,D-.1,W/2-.09,.4,.03,shade(C,.85));
+    sbox(g,W,.4,D,0,.08,0,C); sbox(g,W,H-.4,.22,0,.4,-D/2+.11,C);
+    sbox(g,.18,.28,D-.1,-W/2+.09,.4,.03,shade(C,.85)); sbox(g,.18,.28,D-.1,W/2-.09,.4,.03,shade(C,.85));
     const n = Math.max(1, Math.round(W/.75)), sw = (W-.36)/n;
-    for (let i=0;i<n;i++) fbox(g,sw-.03,.13,D-.3,-W/2+.18+sw*(i+.5),.48,.1,shade(C,1.12));
+    for (let i=0;i<n;i++) sbox(g,sw-.03,.13,D-.3,-W/2+.18+sw*(i+.5),.48,.1,shade(C,1.12));
     [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(p => fbox(g,.05,.08,.05,p[0]*(W/2-.1),0,p[1]*(D/2-.1),'#222')); } },
   poltrona: { n:'Poltrona', cat:'Divani e sedute', w:.9, d:.9, h:.85, c:'#3d4147', draw:(g,W,D,H,C) => {
-    fbox(g,W,.4,D,0,.08,0,C); fbox(g,W,H-.4,.2,0,.4,-D/2+.1,C);
-    fbox(g,.16,.25,D-.1,-W/2+.08,.4,.03,shade(C,.85)); fbox(g,.16,.25,D-.1,W/2-.08,.4,.03,shade(C,.85));
-    fbox(g,W-.4,.13,D-.3,0,.48,.08,shade(C,1.12)); } },
+    sbox(g,W,.4,D,0,.08,0,C); sbox(g,W,H-.4,.2,0,.4,-D/2+.1,C);
+    sbox(g,.16,.25,D-.1,-W/2+.08,.4,.03,shade(C,.85)); sbox(g,.16,.25,D-.1,W/2-.08,.4,.03,shade(C,.85));
+    sbox(g,W-.4,.13,D-.3,0,.48,.08,shade(C,1.12)); } },
   tavolino: { n:'Tavolino', cat:'Tavoli e scrivanie', w:1, d:.6, h:.4, c:'#d9d1c4', draw:(g,W,D,H,C) => {
     fbox(g,W,.04,D,0,H-.04,0,C); [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(p => fbox(g,.05,H-.04,.05,p[0]*(W/2-.05),0,p[1]*(D/2-.05),'#6a6258')); } },
   mobiletv: { n:'Mobile TV con TV', cat:'TV e multimedia', w:1.8, d:.45, h:1, c:'#e9e3d7', draw:(g,W,D,H,C) => {
@@ -79,7 +87,7 @@ const FURN = {
     fbox(g,W-.12,.04,D-.12,0,H-.08,0,'#9aa0a5',{ metalness:.4 });
     [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(p => fbox(g,.06,H-.08,.06,p[0]*(W/2-.07),0,p[1]*(D/2-.07),'#9aa0a5',{ metalness:.4 })); } },
   sedia:    { n:'Sedia', cat:'Divani e sedute', w:.45, d:.45, h:.9, c:'#575c62', draw:(g,W,D,H,C) => {
-    fbox(g,W,.05,D,0,.42,0,C); fbox(g,W,.45,.05,0,.47,-D/2+.025,C);
+    sbox(g,W,.05,D,0,.42,0,C); sbox(g,W,.45,.05,0,.47,-D/2+.025,C);
     [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(p => fbox(g,.03,.42,.03,p[0]*(W/2-.03),0,p[1]*(D/2-.03),'#222')); } },
   sgabello: { n:'Sgabello', cat:'Divani e sedute', w:.36, d:.36, h:.65, c:'#8a7a68', draw:(g,W,D,H,C) => {
     fcyl(g,W/2,.04,0,H-.04,0,C); [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(p => fbox(g,.03,H-.04,.03,p[0]*(W/2-.05),0,p[1]*(D/2-.05),'#2a2a2c')); } },
@@ -100,11 +108,11 @@ const FURN = {
   lavatrice:{ n:'Lavatrice', cat:'Elettrodomestici', w:.6, d:.6, h:.85, c:'#f0f0f0', draw:(g,W,D,H,C) => {
     laundry(g,W,D,H,C,0,false); } },
   letto2:   { n:'Letto matrimoniale', cat:'Letti', w:1.6, d:2.05, h:.5, c:'#b8452e', draw:(g,W,D,H,C) => {
-    fbox(g,W,.25,D,0,.04,0,'#3a2a26'); fbox(g,W-.08,H-.25,D-.14,0,.29,.03,C); fbox(g,W,.9,.1,0,0,-D/2+.05,'#3a2a26');
-    fbox(g,.55,.12,.35,-W*.22,H+.04,-D/2+.35,'#efe6da'); fbox(g,.55,.12,.35,W*.22,H+.04,-D/2+.35,'#efe6da'); } },
+    sbox(g,W,.25,D,0,.04,0,'#3a2a26'); sbox(g,W-.08,H-.25,D-.14,0,.29,.03,C); sbox(g,W,.9,.1,0,0,-D/2+.05,'#3a2a26');
+    sbox(g,.55,.12,.35,-W*.22,H+.04,-D/2+.35,'#efe6da'); sbox(g,.55,.12,.35,W*.22,H+.04,-D/2+.35,'#efe6da'); } },
   letto1:   { n:'Letto singolo', cat:'Letti', w:.9, d:2, h:.5, c:'#4b6a86', draw:(g,W,D,H,C) => {
-    fbox(g,W,.25,D,0,.04,0,'#3a2a26'); fbox(g,W-.08,H-.25,D-.14,0,.29,.03,C); fbox(g,W,.8,.1,0,0,-D/2+.05,'#3a2a26');
-    fbox(g,.55,.12,.35,0,H+.04,-D/2+.35,'#efe6da'); } },
+    sbox(g,W,.25,D,0,.04,0,'#3a2a26'); sbox(g,W-.08,H-.25,D-.14,0,.29,.03,C); sbox(g,W,.8,.1,0,0,-D/2+.05,'#3a2a26');
+    sbox(g,.55,.12,.35,0,H+.04,-D/2+.35,'#efe6da'); } },
   comodino: { n:'Comodino', cat:'Armadi e contenitori', w:.45, d:.4, h:.5, c:'#2f2a28', draw:(g,W,D,H,C) => {
     fbox(g,W,H,D,0,0,0,C); fbox(g,W-.06,.012,.012,0,H*.55,D/2+.003,shade(C,1.6)); fbox(g,.1,.012,.016,0,H*.75,D/2+.006,'#c9ccd0'); } },
   armadio:  { n:'Armadio', cat:'Armadi e contenitori', w:2.4, d:.65, h:2.4, c:'#d9532f', draw:(g,W,D,H,C) => {
@@ -131,7 +139,7 @@ const FURN = {
     fbox(g,W,H,D,0,0,0,C); fbox(g,W-.14,.02,D-.14,0,H-.02,0,'#dfe6ea'); } },
   /* ---------- arredi reali della casa (dalle foto) ---------- */
   pouf:     { n:'Pouf imbottito', cat:'Divani e sedute', w:1.1, d:.7, h:.42, c:'#34373b', draw:(g,W,D,H,C) => {
-    fbox(g,W,H-.07,D,0,.06,0,C,{ roughness:.95 }); fbox(g,W-.04,.03,D-.04,0,H-.04,0,shade(C,1.12),{ roughness:.95 });
+    sbox(g,W,H-.07,D,0,.06,0,C,{ roughness:.95 }); sbox(g,W-.04,.03,D-.04,0,H-.04,0,shade(C,1.12),{ roughness:.95 });
     for (let k=1;k<4;k++) fbox(g,.012,.012,D-.08,-W/2+k*W/4,H-.012,0,shade(C,.7));
     LEGS4.forEach(p => fbox(g,.04,.06,.04,p[0]*(W/2-.08),0,p[1]*(D/2-.08),'#b8bcc0',INOX)); } },
   tvparete: { n:'TV a parete e mobile sospeso', cat:'TV e multimedia', w:2, d:.4, h:.42, c:'#f2f0eb', draw:(g,W,D,H,C) => {
@@ -281,12 +289,12 @@ const FURN = {
     for (let k=0;k<6;k++){ const t = (k+.4)/6, y = t*H, dz = (D/2-.02) - t*(D-.06), dd = D*(1-t*.6);
       fbox(g,W-.04,.02,dd,0,y,dz-dd/2+.02,C); fbox(g,W*.5,.12,dd*.5,-.05,y+.02,dz-dd/2+.02,cols[k%cols.length]); } } },
   lettoimb: { n:'Letto imbottito', cat:'Letti', w:1.7, d:2.15, h:.5, c:'#e8e0d4', draw:(g,W,D,H,C) => {
-    fbox(g,W,.32,D-.12,0,.06,.06,C,{ roughness:.95 }); fbox(g,W-.06,.2,D-.2,0,.38,.08,'#ece8e1',{ roughness:.95 });
-    fbox(g,W+.04,1.05,.18,0,0,-D/2+.09,C,{ roughness:.95 });
-    [-1,1].forEach(s => fbox(g,W/2-.03,.36,.14,s*W/4,.62,-D/2+.2,shade(C,1.04),{ roughness:.95 }));
-    fbox(g,W+.06,.025,.75,0,.58,.42,'#3f6b5a',{ roughness:.95 }); fbox(g,W+.08,.02,1.0,0,.575,.32,'#9a9a96',{ roughness:.95 });
+    sbox(g,W,.32,D-.12,0,.06,.06,C,{ roughness:.95 }); sbox(g,W-.06,.2,D-.2,0,.38,.08,'#ece8e1',{ roughness:.95 });
+    sbox(g,W+.04,1.05,.18,0,0,-D/2+.09,C,{ roughness:.95 });
+    [-1,1].forEach(s => sbox(g,W/2-.03,.36,.14,s*W/4,.62,-D/2+.2,shade(C,1.04),{ roughness:.95 }));
+    sbox(g,W+.06,.025,.75,0,.58,.42,'#3f6b5a',{ roughness:.95 }); sbox(g,W+.08,.02,1.0,0,.575,.32,'#9a9a96',{ roughness:.95 });
     [[-.45,'#f2eee6'],[.45,'#f2eee6'],[-.25,'#3f6b5a'],[.25,'#7c837f'],[0,'#3f6b5a']].forEach((q,i) => {
-      const c = fbox(g,.45 - (i>1 ? .1 : 0),.3 - (i>1 ? .08 : 0),.12,q[0]*W/1.7,.58,-D/2+.33+(i>1 ? .08 : 0),q[1],{ roughness:.95 }); c.rotation.x = -.25; }); } },
+      const c = sbox(g,.45 - (i>1 ? .1 : 0),.3 - (i>1 ? .08 : 0),.12,q[0]*W/1.7,.58,-D/2+.33+(i>1 ? .08 : 0),q[1],{ roughness:.95 }); c.rotation.x = -.25; }); } },
   armadiospecchi:{ n:'Armadio con specchi', cat:'Armadi e contenitori', w:2.7, d:.62, h:2.5, c:'#e3dbd0', draw:(g,W,D,H,C) => {
     fbox(g,W,H,D-.03,0,0,-.015,C,{ roughness:.6 });
     const n = 6, mir = { metalness:.95, roughness:.05 };
@@ -325,8 +333,8 @@ const FURN = {
   sediaimb: { n:'Sedia imbottita', cat:'Divani e sedute', w:.5, d:.55, h:.86, c:'#ddd3c4', draw:(g,W,D,H,C) => {
     const k = '#1d1d1f';
     [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(p => rod(g,.012,[p[0]*(W/2-.08),.44,p[1]*(D/2-.1)],[p[0]*(W/2-.03),0,p[1]*(D/2-.03)],k));
-    fbox(g,W,.09,D-.04,0,.43,.02,C,{ roughness:.95 });
-    const b = fbox(g,W,.44,.07,0,.5,-D/2+.06,C,{ roughness:.95 }); b.rotation.x = -.12; } },
+    sbox(g,W,.09,D-.04,0,.43,.02,C,{ roughness:.95 });
+    const b = sbox(g,W,.44,.07,0,.5,-D/2+.06,C,{ roughness:.95 }); b.rotation.x = -.12; } },
   sgabelloimb:{ n:'Sgabello imbottito', cat:'Divani e sedute', w:.45, d:.48, h:1.0, c:'#d9cdbd', draw:(g,W,D,H,C) => {
     const k = '#3b2a20';
     LEGS4.forEach(p => rod(g,.014,[p[0]*(W/2-.08),.66,p[1]*(D/2-.1)],[p[0]*(W/2-.04),0,p[1]*(D/2-.04)],k));
@@ -389,9 +397,9 @@ const FURN = {
     [-1,1].forEach(s => fbox(g,.05,.18,D-.1,s*(W/2-.025),.48,0,C,{ roughness:.95 })); } },
   lettino:  { n:'Lettino prendisole', cat:'Esterno', w:.7, d:1.95, h:.4, c:'#d9d3c8', draw:(g,W,D,H,C) => {
     const k = '#a07a52'; fbox(g,W,.08,D,0,.18,0,k,{ roughness:.7 }); LEGS4.forEach(p => fbox(g,.05,.18,.05,p[0]*(W/2-.05),0,p[1]*(D/2-.08),k));
-    fbox(g,W-.06,.08,D*.66,0,.26,D*.17,C,{ roughness:.95 });
-    const b = fbox(g,W-.06,.08,D*.36,0,.3,-D*.32,C,{ roughness:.95 }); b.rotation.x = .6; b.position.y += .17;
-    fbox(g,W*.5,.1,.2,0,.55,-D*.4,'#efebe3',{ roughness:.95 }).rotation.x = .6; } },
+    sbox(g,W-.06,.08,D*.66,0,.26,D*.17,C,{ roughness:.95 });
+    const b = sbox(g,W-.06,.08,D*.36,0,.3,-D*.32,C,{ roughness:.95 }); b.rotation.x = .6; b.position.y += .17;
+    sbox(g,W*.5,.1,.2,0,.55,-D*.4,'#efebe3',{ roughness:.95 }).rotation.x = .6; } },
   barbecue: { n:'Barbecue a gas', cat:'Esterno', w:1.3, d:.6, h:.95, c:'#b9bdc1', draw:(g,W,D,H,C) => {
     fbox(g,W,.85,D,0,0,0,'#3a3b3d'); fbox(g,W-.4,.8,.02,0,.03,D/2,C,INOX); fbox(g,.006,.75,.03,0,.06,D/2+.005,'#7e8286');
     fbox(g,W,.03,D,0,.85,0,'#2a2b2d');
@@ -439,20 +447,20 @@ const FURN2 = {
   /* sedute */
   divanoang:{ n:'Divano angolare', cat:'Divani e sedute', w:2.7, d:1.7, h:.85, c:'#8b8f94', draw:(g,W,D,H,C) => {
     const s = .95;
-    fbox(g,W,.4,s,0,.08,-D/2+s/2,C); fbox(g,s,.4,D-s,W/2-s/2,.08,s/2,C);
-    fbox(g,W,H-.4,.22,0,.4,-D/2+.11,C); fbox(g,.22,H-.4,D,W/2-.11,.4,0,C);
-    fbox(g,.18,.28,s-.1,-W/2+.09,.4,-D/2+s/2,shade(C,.88));
+    sbox(g,W,.4,s,0,.08,-D/2+s/2,C); sbox(g,s,.4,D-s,W/2-s/2,.08,s/2,C);
+    sbox(g,W,H-.4,.22,0,.4,-D/2+.11,C); sbox(g,.22,H-.4,D,W/2-.11,.4,0,C);
+    sbox(g,.18,.28,s-.1,-W/2+.09,.4,-D/2+s/2,shade(C,.88));
     const n = Math.max(1, Math.round((W-s)/.75)), sw = (W-s-.18)/n;
-    for (let i=0;i<n;i++) fbox(g,sw-.03,.13,s-.3,-W/2+.18+sw*(i+.5),.48,-D/2+s/2+.1,shade(C,1.12));
-    fbox(g,s-.3,.13,s-.3,W/2-s/2-.1,.48,-D/2+s/2+.1,shade(C,1.12));
-    fbox(g,s-.3,.13,D-s-.05,W/2-s/2-.1,.48,s/2-.02,shade(C,1.12));
+    for (let i=0;i<n;i++) sbox(g,sw-.03,.13,s-.3,-W/2+.18+sw*(i+.5),.48,-D/2+s/2+.1,shade(C,1.12));
+    sbox(g,s-.3,.13,s-.3,W/2-s/2-.1,.48,-D/2+s/2+.1,shade(C,1.12));
+    sbox(g,s-.3,.13,D-s-.05,W/2-s/2-.1,.48,s/2-.02,shade(C,1.12));
     [[-W/2+.1,-D/2+.1],[-W/2+.1,-D/2+s-.1],[W/2-.1,-D/2+.1],[W/2-.1,D/2-.1],[W/2-s+.1,D/2-.1]].forEach(p => fbox(g,.05,.08,.05,p[0],0,p[1],'#222')); } },
   panca:    { n:'Panca', cat:'Divani e sedute', w:1.2, d:.38, h:.46, c:'#a57c55', draw:(g,W,D,H,C) => {
     fbox(g,W,.05,D,0,H-.05,0,C,{ roughness:.7 }); [-1,1].forEach(s => fbox(g,.05,H-.05,D-.04,s*(W/2-.1),0,0,shade(C,.8)));
     fbox(g,W-.3,.02,.04,0,.12,0,shade(C,.8)); } },
   chaise:   { n:'Poltrona relax', cat:'Divani e sedute', w:.8, d:1.5, h:.9, c:'#c7b9a6', draw:(g,W,D,H,C) => {
-    fbox(g,W,.3,D-.4,0,.1,.2,C,{ roughness:.95 }); const b = fbox(g,W,.6,.22,0,.3,-D/2+.25,C,{ roughness:.95 }); b.rotation.x = -.35;
-    fbox(g,W-.1,.1,D-.5,0,.4,.22,shade(C,1.1),{ roughness:.95 });
+    sbox(g,W,.3,D-.4,0,.1,.2,C,{ roughness:.95 }); const b = sbox(g,W,.6,.22,0,.3,-D/2+.25,C,{ roughness:.95 }); b.rotation.x = -.35;
+    sbox(g,W-.1,.1,D-.5,0,.4,.22,shade(C,1.1),{ roughness:.95 });
     [[-1,-D/2+.42],[1,-D/2+.42],[-1,D/2-.06],[1,D/2-.06]].forEach(p => fbox(g,.04,.1,.04,p[0]*(W/2-.08),0,p[1],'#3a2c22')); } },
   /* tavoli */
   tavolotondo:{ n:'Tavolo rotondo', cat:'Tavoli e scrivanie', w:1.2, d:1.2, h:.75, c:'#c9a57e', draw:(g,W,D,H,C) => {
@@ -462,8 +470,8 @@ const FURN2 = {
     LEGS4.forEach(p => fbox(g,.03,H-.14,.03,p[0]*(W/2-.04),0,p[1]*(D/2-.04),'#1f1f21')); } },
   /* letti */
   lettopiazza:{ n:'Letto a una piazza e mezza', cat:'Letti', w:1.2, d:2.05, h:.5, c:'#6f8a7a', draw:(g,W,D,H,C) => {
-    fbox(g,W,.25,D,0,.04,0,'#d9d2c6'); fbox(g,W-.06,H-.25,D-.12,0,.29,.03,C); fbox(g,W,.95,.08,0,0,-D/2+.04,'#d9d2c6');
-    fbox(g,.6,.12,.35,0,H+.04,-D/2+.35,'#efe6da'); } },
+    sbox(g,W,.25,D,0,.04,0,'#d9d2c6'); sbox(g,W-.06,H-.25,D-.12,0,.29,.03,C); sbox(g,W,.95,.08,0,0,-D/2+.04,'#d9d2c6');
+    sbox(g,.6,.12,.35,0,H+.04,-D/2+.35,'#efe6da'); } },
   culla:    { n:'Culla / lettino bimbo', cat:'Letti', w:.7, d:1.3, h:.9, c:'#f1ece4', draw:(g,W,D,H,C) => {
     fbox(g,W,.08,D,0,.3,0,C); fbox(g,W-.06,.1,D-.06,0,.38,0,'#e8f0f4');
     [-1,1].forEach(s => { fbox(g,W,.05,.05,0,H-.05,s*(D/2-.025),C); fbox(g,.05,.05,D,s*(W/2-.025),H-.05,0,C); });
@@ -643,9 +651,9 @@ const FURN2 = {
     fbox(g,.45,.08,.45,0,0,0,'#6d6f72'); rod(g,.025,[0,.08,0],[0,H-.05,0],'#8a7058');
     const c = new THREE.Mesh(new THREE.ConeGeometry(W/2,.4,8,1,true), fm(C,{ roughness:1, side:THREE.DoubleSide })); c.position.y = H-.25; c.castShadow = true; g.add(c); } },
   divanoesterno:{ n:'Divano da esterno', cat:'Esterno', w:1.9, d:.85, h:.7, c:'#e9e4da', draw:(g,W,D,H,C) => {
-    const k = '#5a5f66'; fbox(g,W,.32,D,0,.06,0,k,{ roughness:.8 }); fbox(g,W,H-.06,.12,0,.06,-D/2+.06,k,{ roughness:.8 });
-    [-1,1].forEach(s => fbox(g,.12,.55-.06,D,s*(W/2-.06),.06,0,k,{ roughness:.8 }));
-    fbox(g,W-.26,.14,D-.18,0,.38,.06,C,{ roughness:1 }); fbox(g,W-.3,.32,.14,0,.45,-D/2+.18,C,{ roughness:1 });
+    const k = '#5a5f66'; sbox(g,W,.32,D,0,.06,0,k,{ roughness:.8 }); sbox(g,W,H-.06,.12,0,.06,-D/2+.06,k,{ roughness:.8 });
+    [-1,1].forEach(s => sbox(g,.12,.55-.06,D,s*(W/2-.06),.06,0,k,{ roughness:.8 }));
+    sbox(g,W-.26,.14,D-.18,0,.38,.06,C,{ roughness:1 }); sbox(g,W-.3,.32,.14,0,.45,-D/2+.18,C,{ roughness:1 });
     LEGS4.forEach(p => fbox(g,.04,.06,.04,p[0]*(W/2-.06),0,p[1]*(D/2-.06),'#333')); } },
   idromassaggio:{ n:'Minipiscina idromassaggio', cat:'Esterno', w:2.1, d:2.1, h:.85, c:'#6d5a48', draw:(g,W,D,H,C) => {
     fbox(g,W,H-.06,D,0,0,0,C,{ roughness:.85 });
@@ -702,7 +710,7 @@ const FACE_STEP = 0.0007;
 function separateFaces(g){
   let i = 0;
   g.traverse(o => {
-    if (!o.isMesh || !o.geometry || o.geometry.type !== 'BoxGeometry') return;
+    if (!o.isMesh || !o.geometry || !(o.geometry.type === 'BoxGeometry' || o.geometry.type === 'RoundedBoxGeometry')) return;
     const p = o.geometry.parameters, k = i++;
     if (!k) return;
     const e = FACE_STEP * (1 + (k - 1) % 7);
