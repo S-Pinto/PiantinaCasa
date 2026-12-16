@@ -257,7 +257,8 @@ function buildRail(r){
       put(lo,hi,0,sill,5,rM,true,true,rUV);
       if (horiz) collide(lo,hi,c-2.5,c+2.5); else collide(c-2.5,c+2.5,lo,hi);
       const u = glazedUpperSpan(r, i, horiz), ul = u.lo, uh = u.hi;
-      put(ul,uh,sill,H,0.7,glassMat,false,false);
+      /* il vetro si ferma 2 mm prima del montante d'angolo: faccia contro faccia sfarfallava */
+      put(ul + (u.cLo !== null ? .05 : 0), uh - (u.cHi !== null ? .05 : 0), sill, H, 0.7, glassMat, false, false);
       put(ul,uh,sill,sill+0.05,3,frameMat,false,true);
       put(ul,uh,H-0.06,H,3,frameMat,false,true);
       /* montante d’angolo: lo mette solo il tratto orizzontale, centrato sul punto d’incontro */
@@ -266,7 +267,9 @@ function buildRail(r){
       for (let k=0; k<=n; k++){
         if ((k === 0 && u.cLo !== null) || (k === n && u.cHi !== null)) continue;
         const q = ul + k*(uh-ul)/n;
-        put(Math.max(ul, q-0.8), Math.min(uh, q+0.8), sill, H, 3, frameMat, false, true);
+        /* i montanti si tagliano solo verso il montante d'angolo; agli altri estremi sporgono come prima
+           (tagliati a filo, la loro testa coincideva con quella del vetro e sfarfallava) */
+        put(u.cLo !== null ? Math.max(ul, q-0.8) : q-0.8, u.cHi !== null ? Math.min(uh, q+0.8) : q+0.8, sill, H, 3, frameMat, false, true);
       }
     } else {
       const [lo, hi] = railSpan(r, i, horiz);
