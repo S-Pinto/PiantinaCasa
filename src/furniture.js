@@ -213,8 +213,8 @@ const FURN = {
   lavabomuro:{ n:'Lavabo sospeso', cat:'Bagno', w:.6, d:.46, h:.85, c:'#f4f4f2', draw:(g,W,D,H,C) => {
     sbox(g,W*.5,.14,.12,0,H-.28,-D/2+.06,C,{ roughness:.18 }); lavaboTop(g,W,D,H,C);
     rod(g,.016,[0,H-.3,-D/2+.08],[0,.5,-D/2+.04],'#c9ccd0',INOX); } },
-  doccia:   { n:'Doccia', cat:'Bagno', w:.9, d:1.2, h:2, c:'#f4f4f2', n1:'piatto', c2:'#c9ccd0', n2:'rubinetteria', opts:{ box:{ n:'Box', v:[['ang','Angolare scorrevole'],['nic','In nicchia con anta'],['walk','Walk-in vetro fisso']] } },
-    draw:(g,W,D,H,C,C2,o) => shower(g,W,D,H,C,C2,o.box) },
+  doccia:   { n:'Doccia', cat:'Bagno', w:.9, d:1.2, h:2, c:'#f4f4f2', n1:'piatto', c2:'#c9ccd0', n2:'rubinetteria', opts:{ box:{ n:'Box', v:[['ang','Angolare scorrevole'],['nic','In nicchia con anta'],['scorr','In nicchia scorrevole'],['walk','Walk-in vetro fisso']] }, lato:{ n:'Doccione', v:[['fondo','Sul muro di fondo'],['dx','Sul muro destro'],['sx','Sul muro sinistro']] } },
+    draw:(g,W,D,H,C,C2,o) => shower(g,W,D,H,C,C2,o.box,o.lato) },
   vasca:    { n:'Vasca', cat:'Bagno', w:1.7, d:.7, h:.55, c:'#f4f4f2', draw:(g,W,D,H,C) => {
     /* bordo arrotondato in ceramica, fondo azzurrino dell'acqua, rubinetto sul lato lungo */
     const ce = { roughness:.18 };
@@ -677,10 +677,12 @@ function lavaboTop(g, W, D, H, C){
 }
 /* Doccia: piatto, vetri (angolo, nicchia o walk-in), profili, colonna con soffione, doccetta su asta e miscelatore.
    C = piatto, C2 = rubinetteria e profili */
-function shower(g, W, D, H, C, C2, box){
+function shower(g, W, D, H, C, C2, box, lato){
   const t = .03, gh = Math.min(H - .05, 1.95), m = { metalness:.7, roughness:.25 }, glass = '#cfe6ee';
   sbox(g, W, t, D, 0, 0, 0, C, { roughness:.55 });
-  fbox(g, Math.min(.6, W - .3), .003, .045, 0, t, -D/2 + .1, '#8f9499', INOX);
+  /* scarico: tondo al centro nei box chiusi, canalina lungo il muro negli altri */
+  if (box === 'nic' || box === 'scorr') fcyl(g, .05, .003, 0, t, 0, '#8f9499', INOX);
+  else fbox(g, Math.min(.6, W - .3), .003, .045, 0, t, -D/2 + .1, '#8f9499', INOX);
   const gl = (w, d, x, z) => fbox(g, w, gh, d, x, t, z, glass, GLS);
   if (box === 'ang'){
     /* scorrevole: anta fissa dietro, anta mobile davanti; lato fisso */
@@ -689,6 +691,13 @@ function shower(g, W, D, H, C, C2, box){
     fbox(g, W, .02, .02, 0, t + gh - .02, D/2 - .02, C2, m); fbox(g, .02, .02, D, W/2 - .02, t + gh - .02, 0, C2, m);
     fbox(g, .02, gh, .02, -W/2 + .01, t, D/2 - .03, C2, m); fbox(g, .02, gh, .02, W/2 - .02, t, -D/2 + .01, C2, m);
     rod(g, .01, [W/4 - .2, .9, D/2 + .01], [W/4 - .2, 1.3, D/2 + .01], C2, m);
+  } else if (box === 'scorr'){
+    /* in nicchia con il fronte a quattro lastre: due fisse ai lati e due ante scorrevoli al centro, con le maniglie */
+    const q = W/4 + .02;
+    [-1,1].forEach(s => { gl(q, .008, s*(W/2 - q/2), D/2 - .012); gl(q, .008, s*(q/2 - .01), D/2 - .03);
+      fbox(g, .02, gh, .03, s*(W/2 - .01), t, D/2 - .02, C2, m);
+      rod(g, .009, [s*.045, .85, D/2 - .045], [s*.045, 1.35, D/2 - .045], C2, m); rod(g, .009, [s*.045, .85, D/2 + .005], [s*.045, 1.35, D/2 + .005], C2, m); });
+    fbox(g, W, .03, .045, 0, t + gh - .03, D/2 - .02, C2, m); fbox(g, W, .015, .045, 0, t, D/2 - .02, C2, m);
   } else if (box === 'nic'){
     /* in nicchia: anta a battente e lato fisso, profili sui due muri */
     gl(W*.42, .008, -W/2 + W*.21, D/2 - .012); gl(W*.58, .008, W/2 - W*.29, D/2 - .012);
@@ -701,23 +710,27 @@ function shower(g, W, D, H, C, C2, box){
     fbox(g, .02, gh, .02, -W/2 + .01, t, D/2 - .02, C2, m);
     rod(g, .009, [W*.1 - .02, t + gh - .05, D/2 - .02], [W*.1 - .02, t + gh - .05, -D/2], C2, m);
   }
-  /* colonna doccia sul muro di fondo */
-  const x0 = -W*.15, zw = -D/2 + .05;
-  fbox(g, .3, .06, .06, x0, 1.0, zw, C2, m);
-  [-1,1].forEach(s => { const k = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .05, 16), fm(C2, m)); k.rotation.z = Math.PI/2; k.position.set(x0 + s*.175, 1.03, zw); g.add(k); });
-  rod(g, .012, [x0, 1.06, zw], [x0, Math.min(H, 2.05), zw], C2, m);
-  rod(g, .01, [x0, Math.min(H, 2.05), zw], [x0, Math.min(H, 2.05), zw + .3], C2, m);
-  fbox(g, .25, .01, .25, x0, Math.min(H, 2.05) - .015, zw + .3, C2, m);
-  fbox(g, .23, .002, .23, x0, Math.min(H, 2.05) - .017, zw + .3, '#4b4f54', { roughness:.6 });
+  /* colonna doccia: disegnata con il muro in z = 0, poi girata sul muro scelto (fondo, destro o sinistro guardando la doccia) */
+  const cg = new THREE.Group(); g.add(cg);
+  if (lato === 'dx'){ cg.position.set(W/2, 0, -D*.1); cg.rotation.y = -Math.PI/2; }
+  else if (lato === 'sx'){ cg.position.set(-W/2, 0, -D*.1); cg.rotation.y = Math.PI/2; }
+  else cg.position.set(-W*.15, 0, -D/2);
+  const zw = .05, top = Math.min(H, 2.05);
+  fbox(cg, .3, .06, .06, 0, 1.0, zw, C2, m);
+  [-1,1].forEach(s => { const k = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .05, 16), fm(C2, m)); k.rotation.z = Math.PI/2; k.position.set(s*.175, 1.03, zw); cg.add(k); });
+  rod(cg, .012, [0, 1.06, zw], [0, top, zw], C2, m);
+  rod(cg, .01, [0, top, zw], [0, top, zw + .3], C2, m);
+  fbox(cg, .25, .01, .25, 0, top - .015, zw + .3, C2, m);
+  fbox(cg, .23, .002, .23, 0, top - .017, zw + .3, '#4b4f54', { roughness:.6 });
   /* doccetta appoggiata sul supporto, con il flessibile che scende al miscelatore */
-  const hx = x0 + .2;
-  fbox(g, .03, .04, .03, hx, 1.45, zw, C2, m);
-  rod(g, .011, [hx, 1.32, zw + .03], [hx, 1.5, zw + .04], C2, m);
-  const hd = new THREE.Mesh(new THREE.CylinderGeometry(.045, .04, .025, 16), fm(C2, m)); hd.position.set(hx, 1.53, zw + .05); hd.rotation.x = 1.2; g.add(hd);
-  const hose = new THREE.CatmullRomCurve3([[hx, 1.32, zw + .03], [hx + .02, 1.05, zw + .06], [x0 + .12, .92, zw + .04], [x0 + .1, .98, zw + .02]].map(q => new THREE.Vector3(...q)));
-  g.add(new THREE.Mesh(new THREE.TubeGeometry(hose, 10, .007, 4, false), fm('#b8bcc0', m)));
-  /* mensolina porta flaconi */
-  fbox(g, .3, .015, .1, -W/2 + .2, 1.2, -D/2 + .05, '#2a2a2c', { roughness:.4 });
+  const hx = .2;
+  fbox(cg, .03, .04, .03, hx, 1.45, zw, C2, m);
+  rod(cg, .011, [hx, 1.32, zw + .03], [hx, 1.5, zw + .04], C2, m);
+  const hd = new THREE.Mesh(new THREE.CylinderGeometry(.045, .04, .025, 16), fm(C2, m)); hd.position.set(hx, 1.53, zw + .05); hd.rotation.x = 1.2; cg.add(hd);
+  const hose = new THREE.CatmullRomCurve3([[hx, 1.32, zw + .03], [hx + .02, 1.05, zw + .06], [.12, .92, zw + .04], [.1, .98, zw + .02]].map(q => new THREE.Vector3(...q)));
+  cg.add(new THREE.Mesh(new THREE.TubeGeometry(hose, 10, .007, 4, false), fm('#b8bcc0', m)));
+  /* mensolina porta flaconi sul muro di fondo */
+  fbox(g, .3, .015, .1, lato === 'sx' ? W/2 - .2 : -W/2 + .2, 1.2, -D/2 + .05, '#2a2a2c', { roughness:.4 });
 }
 /* Gatto bianco e nero accucciato "a pagnotta": schiena arrotondata con le anche, petto e zampine bianche
    davanti, testa tonda con guance, muso bianco e lista bianca sulla fronte, orecchie con l'interno rosa,
@@ -1010,8 +1023,8 @@ const FURN2 = {
   striscialed:{ n:'Striscia LED', cat:'Illuminazione', w:2, d:.02, h:.02, z:2.6, c:'#ffe2b0', draw:(g,W,D,H,C) => {
     gbox(g,W,H,D,0,0,0,gm('#fff4e0',C,1.6,false)); } },
   /* bagno */
-  piattodoccia:{ n:'Doccia walk-in', cat:'Bagno', w:1.4, d:.9, h:2, c:'#e9e6e1', n1:'piatto', c2:'#2a2a2c', n2:'rubinetteria', opts:{ box:{ n:'Box', v:[['walk','Walk-in vetro fisso'],['ang','Angolare scorrevole'],['nic','In nicchia con anta']] } },
-    draw:(g,W,D,H,C,C2,o) => shower(g,W,D,H,C,C2,o.box) },
+  piattodoccia:{ n:'Doccia walk-in', cat:'Bagno', w:1.4, d:.9, h:2, c:'#e9e6e1', n1:'piatto', c2:'#2a2a2c', n2:'rubinetteria', opts:{ box:{ n:'Box', v:[['walk','Walk-in vetro fisso'],['ang','Angolare scorrevole'],['nic','In nicchia con anta'],['scorr','In nicchia scorrevole']] }, lato:{ n:'Doccione', v:[['fondo','Sul muro di fondo'],['dx','Sul muro destro'],['sx','Sul muro sinistro']] } },
+    draw:(g,W,D,H,C,C2,o) => shower(g,W,D,H,C,C2,o.box,o.lato) },
   cesto:    { n:'Cesto biancheria', cat:'Bagno', w:.4, d:.35, h:.6, c:'#c9b48f', draw:(g,W,D,H,C) => {
     const c = new THREE.Mesh(new THREE.CylinderGeometry(W/2,W/2-.03,H,18,1,true), fm(C,{ roughness:1, side:THREE.DoubleSide })); c.position.y = H/2; c.castShadow = true; g.add(c);
     fcyl(g,W/2-.03,.01,0,0,0,shade(C,.8)); fcyl(g,W/2+.005,.03,0,H-.03,0,shade(C,.8)); } },
