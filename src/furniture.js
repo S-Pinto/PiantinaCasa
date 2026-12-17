@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { H } from './core.js';
+import { H, clamp } from './core.js';
 
 /* ------------------------- Arredi ------------------------- */
 const furnMatCache = {};
@@ -126,7 +126,7 @@ const FURN = {
     const top = new THREE.Mesh(new THREE.CylinderGeometry(r,r*.94,.045,28), fm(C,{ roughness:.6 })); top.position.y = H-.0225; top.castShadow = true; g.add(top);
     LEGS4.forEach(p => rod(g,.012,[p[0]*r*.5,H-.04,p[1]*r*.5],[p[0]*r*.72,0,p[1]*r*.72],k));
     const ring = new THREE.Mesh(new THREE.TorusGeometry(r*.62,.008,6,24), fm(k)); ring.rotation.x = Math.PI/2; ring.position.y = H*.35; g.add(ring); } },
-  cucina:   { n:'Base cucina', cat:'Cucina', w:2.8, d:.6, h:.9, c:'#7a6a5d', n1:'ante', c2:'#4b3e35', n2:'piano',
+  cucina:   { n:'Base cucina', cat:'Cucina', hob:true, w:2.8, d:.6, h:.9, c:'#7a6a5d', n1:'ante', c2:'#4b3e35', n2:'piano',
     opts:{ lav:{ n:'Lavello', v:[['1','Vasca singola'],['2','Doppia vasca'],['g','Vasca e gocciolatoio'],['0','Senza lavello']] }, cot:{ n:'Piano cottura', v:[['ind','Induzione'],['gas','Gas'],['0','Senza']] }, fr:{ n:'Frontali', v:[['ante','Ante'],['mix','Ante e cassettoni'],['cass','Tutti cassettoni']] }, nc:{ n:'Cassetti per base', v:[['3','3 cassetti'],['2','2 cassettoni'],['4','4 cassetti']] }, lst:{ n:'Lavastoviglie', v:[['0','No'],['1','Integrata']] }, forno:{ n:'Forno sotto il piano', v:[['0','No'],['1','Sì']] } },
     /* zoccolo, ante o cassettoni, piano in un pezzo con il lavello incassato, piano cottura, lavastoviglie e forno a scelta */
     draw:(g,W,D,H,C,C2,o) => kitchen(g,W,D,H,C,C2,o) },
@@ -136,7 +136,7 @@ const FURN = {
   frigo:    { n:'Frigorifero', cat:'Elettrodomestici', w:.65, d:.65, h:1.8, c:'#b9bdc1', draw:(g,W,D,H,C) => {
     fbox(g,W,H,D,0,0,0,C,{ metalness:.4, roughness:.35 }); fbox(g,W-.02,.01,.01,0,H*.68,D/2+.004,'#6a6e72');
     fbox(g,.02,.5,.02,W/2-.07,H*.72,D/2+.015,'#444'); fbox(g,.02,.4,.02,W/2-.07,H*.2,D/2+.015,'#444'); } },
-  penisola: { n:'Penisola', cat:'Cucina', w:1.8, d:.8, h:.9, c:'#b8672f', n1:'ante', c2:'#6b3b24', n2:'piano',
+  penisola: { n:'Penisola', cat:'Cucina', hob:true, w:1.8, d:.8, h:.9, c:'#b8672f', n1:'ante', c2:'#6b3b24', n2:'piano',
     opts:{ cot:{ n:'Piano cottura', v:[['0','Senza'],['ind','Induzione'],['gas','Gas']] }, lav:{ n:'Lavello', v:[['0','Senza lavello'],['1','Vasca singola'],['2','Doppia vasca'],['g','Vasca e gocciolatoio']] } }, draw:(g,W,D,H,C,C2,o) => {
     /* dal lato cucina ante con maniglie; dall'altro il piano sporge per sedersi. Piano cottura e lavello dal lato cucina */
     fbox(g,W-.06,.1,D-.24,0,0,-.08,'#2b241f'); fbox(g,W-.04,H-.36,D-.2,0,.1,-.06,C,{ roughness:.5 });
@@ -144,12 +144,13 @@ const FURN = {
     const n = Math.max(1, Math.round(W/.6)), dw = (W-.04)/n;
     for (let k=0;k<n;k++){ const x = -W/2+.02+(k+.5)*dw; fbox(g,dw-.006,H-.15,.02,x,.1,-D/2+.11,C,{ roughness:.5 }); fbox(g,dw*.6,.012,.02,x,H-.1,-D/2+.09,'#c9ccd0',INOX); }
     const zc = -D/2 + .32, both = o.cot !== '0' && o.lav !== '0';
+    const hobX = o.cappa !== undefined ? clamp(o.cappa, -W/2 + .32, W/2 - .32) : (both ? W/4 : 0), sinkX = both ? (hobX > 0 ? -W/4 : W/4) : 0;
     /* lavello e fuochi girati verso chi sta in cucina (lato -z): li disegno in un gruppo ruotato di 180° */
     const sg = new THREE.Group(); sg.rotation.y = Math.PI; g.add(sg);
     let holes = [];
-    if (o.lav !== '0') holes = sink(sg, o.lav, both ? W/4 : 0, H, -zc, D).map(h => [-h[0], -h[1], h[2], h[3]]);
+    if (o.lav !== '0') holes = sink(sg, o.lav, -sinkX, H, -zc, D).map(h => [-h[0], -h[1], h[2], h[3]]);
     counter(g, W, D, .04, 0, H, 0, holes, C2);
-    if (o.cot !== '0') hob(sg, o.cot, both ? -W/4 : 0, H, -zc); } },
+    if (o.cot !== '0') hob(sg, o.cot, -hobX, H, -zc); } },
   basecassetti:{ n:'Base a cassettoni', cat:'Cucina', w:.9, d:.6, h:.9, c:'#7a6a5d', n1:'frontali', c2:'#4b3e35', n2:'piano',
     opts:{ nc:{ n:'Cassetti per base', v:[['3','3 cassetti'],['2','2 cassettoni'],['4','4 cassetti']] } }, draw:(g,W,D,H,C,C2,o) => kitchen(g,W,D,H,C,C2,Object.assign({ fr:'cass' }, o)) },
   baselavello:{ n:'Base con lavello', cat:'Cucina', w:1.2, d:.6, h:.9, c:'#7a6a5d', n1:'ante', c2:'#4b3e35', n2:'piano',
@@ -661,8 +662,14 @@ const DRAWER_SPLIT = { 2:[[0,.5],[.5,.5]], 3:[[0,.22],[.22,.32],[.54,.46]], 4:[[
 function kitchen(g, W, D, H, C, C2, o){
   const n = Math.max(1, Math.round(W/.6)), dw = W/n, y = H - .04, wood = { roughness:.5 }, steel = '#c9ccd0';
   const lav = o.lav || '0', cot = o.cot || '0';
-  const si = lav !== '0' ? (cot !== '0' && n > 1 ? Math.min(n-2, Math.floor(n/4)) : Math.floor((n-1)/2)) : -1;
-  const hi = cot !== '0' ? (lav !== '0' && n > 1 ? n - 1 - Math.floor(n/4) : Math.floor((n-1)/2)) : -1;
+  let si = lav !== '0' ? (cot !== '0' && n > 1 ? Math.min(n-2, Math.floor(n/4)) : Math.floor((n-1)/2)) : -1;
+  let hi = cot !== '0' ? (lav !== '0' && n > 1 ? n - 1 - Math.floor(n/4) : Math.floor((n-1)/2)) : -1;
+  /* se sopra c'è una cappa, il piano cottura va sotto la cappa e il lavello dall'altra parte */
+  if (o.cappa !== undefined && hi >= 0){
+    hi = clamp(Math.floor((o.cappa + W/2) / dw), 0, n - 1);
+    if (si >= 0 && n > 1 && Math.abs(si - hi) < 2) si = hi < n/2 ? Math.min(n - 1, n - 1 - Math.floor(n/4)) : Math.min(n - 2, Math.floor(n/4));
+    if (si === hi) si = hi + 1 < n ? hi + 1 : hi - 1;
+  }
   let di = -1; if (o.lst === '1' && si >= 0){ di = si + 1 < n && si + 1 !== hi ? si + 1 : (si - 1 >= 0 && si - 1 !== hi ? si - 1 : -1); }
   const oi = o.forno === '1' && hi >= 0 ? hi : -1;
   const mx = k => -W/2 + (k + .5) * dw;
@@ -692,7 +699,7 @@ function kitchen(g, W, D, H, C, C2, o){
   let holes = [];
   if (si >= 0) holes = sink(g, lav, sx, y + .04, .02, D);
   counter(g, W + .02, D + .03, .04, 0, y + .04, .005, holes.map(h => [h[0], h[1]-.005, h[2], h[3]]), C2);
-  if (hi >= 0) hob(g, cot, Math.max(-W/2+.32, Math.min(W/2-.32, mx(hi))), y + .04, .02);
+  if (hi >= 0) hob(g, cot, Math.max(-W/2+.32, Math.min(W/2-.32, o.cappa !== undefined ? o.cappa : mx(hi))), y + .04, .02);
 }
 /* ---- Studio: monitor, portatile, tastiera e mouse ---- */
 /* Monitor su piede: base, collo, cornice sottile con il rigonfiamento dietro, schermo acceso.
