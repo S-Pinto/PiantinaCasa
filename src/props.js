@@ -1,5 +1,6 @@
 import { $, S, clamp, st } from './core.js';
 import { btn, el, fld, note, numIn, section, selIn, txtIn } from './dom.js';
+import { fotoUrl } from './pbr.js';
 import { TEXDEF, cherryBase, gresBase, makeHerringbone, makeMosaicParquet, makeTerracotta, texCanvas } from './textures.js';
 import { FLOORS } from './materials.js';
 import { CATS, FURN, furnOptions } from './furniture.js';
@@ -28,7 +29,11 @@ let sheetKey = '';
 
 const PALETTE = ['#ffffff','#efede8','#e6d9c3','#d3bf9a','#c4a98a','#b9c7b2','#9db4c9','#d5dde2','#9aa5b1','#69707b','#3a4048','#1d252d','#d98b73','#a63a2b','#2f6f8f','#4b7f52','#e2bd4f','#e8c6c6'];
 const thumbCache = {};
+/* materiali che nella scena usano la foto (pbr.js): la miniatura è la stessa foto */
+const THUMB_FOTO = { 'f:gres':'gres', 'f:pietra':'pietra', 'f:cotto':'cotto', 't:pietra':'pietra', 't:mattoni':'mattoni', 't:mosaico':'mosaico' };
 function thumb(id){
+  const foto = THUMB_FOTO[id] && fotoUrl(THUMB_FOTO[id]);
+  if (foto) return foto;
   if (thumbCache[id]) return thumbCache[id];
   const cv = document.createElement('canvas'); cv.width = cv.height = 72;
   const g = cv.getContext('2d');

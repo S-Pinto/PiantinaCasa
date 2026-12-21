@@ -18,7 +18,7 @@ import crypto from 'node:crypto';
 import { defineConfig } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
-const STATICI = ['data/plan.json', 'manifest.webmanifest', 'icons'];
+const STATICI = ['data/plan.json', 'manifest.webmanifest', 'icons', 'textures'];
 
 /* toglie la mappa degli import (three.js e il QR dalla CDN): nel sito costruito sono già nel codice */
 const senzaImportmap = () => ({
@@ -65,6 +65,6 @@ export default defineConfig(({ mode }) => mode === 'file' ? {
   plugins: [senzaImportmap(), fileStatici()],
   build: {
     outDir: 'dist', emptyOutDir: true, sourcemap: true, chunkSizeWarningLimit: 1500,
-    rollupOptions: { output: { manualChunks: id => id.includes('node_modules/three') ? 'three' : undefined } }
+    rollupOptions: { output: { manualChunks: id => /node_modules\/three\//.test(id) ? 'three' : undefined } }
   }
 });

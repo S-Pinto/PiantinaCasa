@@ -80,6 +80,16 @@ async function walkthrough(label, opts){
   await step('9-lista-spesa', async () => { await click(page, '#btnVar'); await page.waitForTimeout(300);
     await page.evaluate(() => [...document.querySelectorAll('#vpanel button')].find(b => b.textContent === 'Lista della spesa').click()); await page.waitForTimeout(500);
     if (!(await page.locator('#spesabody table').count())) throw new Error('la lista della spesa è vuota'); await click(page, '#spesaclose'); });
+  await step('10-plastico', async () => { await click(page, '#btnAmb'); await page.waitForTimeout(300); await click(page, '#ambStile [data-stile=plastico]');
+    await click(page, '#btnAmb'); await settle(page); });
+  await click(page, '#btnAmb').then(() => page.waitForTimeout(300)).then(() => click(page, '#ambStile [data-stile=realistico]')).then(() => click(page, '#btnAmb')).catch(() => {});
+  if (label === 'computer') await step('11-foto-realistica', async () => {
+    await click(page, '#btnFoto');
+    /* senza scheda video ogni passata è lenta: basta che la prima arrivi */
+    await page.waitForFunction(() => /\d+ \/ \d+|pronta|non disponibile/.test(document.getElementById('fotoStato').textContent), null, { timeout:240000 });
+    const s = await page.evaluate(() => document.getElementById('fotoStato').textContent);
+    if (/non disponibile/.test(s)) throw new Error('la foto realistica non parte');
+    await page.waitForTimeout(3000); await click(page, '#fotoExit'); await settle(page); });
   await ctx.close();
 }
 

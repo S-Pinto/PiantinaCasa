@@ -14,3 +14,6 @@ const finto = () => new Proxy(function(){}, {
 });
 HTMLCanvasElement.prototype.getContext = function(){ return finto(); };
 HTMLCanvasElement.prototype.toDataURL = function(){ return 'data:image/png;base64,'; };
+
+/* niente rete nei test: le foto dei materiali (pbr.js) restano quelle disegnate a codice */
+globalThis.fetch = () => Promise.reject(new Error('rete spenta nei test'));

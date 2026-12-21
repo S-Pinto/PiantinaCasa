@@ -16,11 +16,12 @@ function fbox(g, w, h, d, x, y, z, c, o){
   m.position.set(x, y + h/2, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
 }
 /* Imbottiti (divani, cuscini, materassi, sedute in tessuto): spigoli arrotondati e tessuto opaco.
-   */
+   La trama del tessuto (foto di lino, pbr.js) la mette prestazioni.js sul materiale unito: userData.pbr. */
+const fabric = (c, o) => { const m = fm(c, o || { roughness:.95 }); m.userData.pbr = { key:'tessuto', o:{ rilievo:.9, ruvido:1 } }; return m; };
 function sbox(g, w, h, d, x, y, z, c, o){
   const r = Math.min(.045, Math.min(w, h, d) * .35);
   /* un solo giro di smusso: con le normali morbide sembra già arrotondato, e costa un terzo dei triangoli */
-  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 1, r), fm(c, o || { roughness:.95 }));
+  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 1, r), fabric(c, o));
   m.position.set(x, y + h/2, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
 }
 function fcyl(g, r, h, x, y, z, c, o){

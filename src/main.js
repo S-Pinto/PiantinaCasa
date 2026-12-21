@@ -18,6 +18,8 @@ import { casaFrame } from './casa.js';
 import { initPano } from './panorama.js';
 import { hoverSys, initImpianti, updSysSprites } from './impianti.js';
 import { initPwa } from './pwa.js';
+import { fotoFrame, initFoto } from './foto.js';
+import { initStile, stileFrame } from './stile.js';
 
 /* Punto di ingresso: carica la piantina, collega il puntatore e fa girare il ciclo di render. */
 
@@ -64,6 +66,7 @@ function ease(t){ return t<.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2,3)/2; }
 function frame(time){
   timer.update(time);
   const dt = Math.min(timer.getDelta(), .05);
+  if (st.foto){ fotoFrame(); requestAnimationFrame(frame); return; }      /* Foto realistica: disegna lei */
   if (st.tween){
     st.tween.t += dt / st.tween.dur;
     const k = ease(Math.min(1, st.tween.t));
@@ -91,6 +94,7 @@ function frame(time){
   namesFrame();
   sunFrame();
   casaFrame();
+  stileFrame();
   vtoolsEl.hidden = st.editing;
   /* Piano vicino della camera: da lontano (prospettiva, pianta) lo allontano insieme alla camera.
      La precisione della profondità dipende da lui: con 20 cm fisso, a 60 m di distanza due facce a 1 mm
@@ -175,6 +179,8 @@ function start(){
   histBtns();
   initAmbiente();
   initPano();
+  initFoto();
+  initStile();
   initRoof();
   /* tutto quello che il primo fotogramma costruirebbe (luci di casa, quartiere, tetto) lo preparo subito,
      poi compilo i materiali in sottofondo e solo allora parto a disegnare */

@@ -9,6 +9,7 @@ import { $, CX, CY, H, HEAD, S, X, Z, clamp, pointInPoly, polyArea, st } from '.
 import { MAING, camera, hemi, renderer, resize, scene, stage, sun } from './scene.js';
 import { GLOSSY, glassMat } from './materials.js';
 import { GLOW } from './furniture.js';
+import { setPbr } from './pbr.js';
 
 /* Luce e resa: ora del giorno (sole, cielo, stelle, luci di casa), qualità grafica, post-produzione.
    Nord in alto nella piantina: x = est, z = sud. Il sole segue il percorso vero per la latitudine
@@ -123,6 +124,40 @@ function refreshEnv(force){
   scene.environment = envRT.texture;
   GLOSSY.forEach(m => { m.envMap = envRT.texture; });
   if (old) old.dispose();
+}
+
+/* Il cielo di adesso come immagine equirettangolare ad alta dinamica (pixel in memoria), senza il disco del
+   sole (il sole è la luce direzionale): serve alla Foto realistica (foto.js), che vuole un ambiente vero e
+   non quello prefiltrato del PMREM, e ne legge i pixel per scegliere da dove arriva più luce. */
+function skyEquirect(w){
+  w = w || 512; const h = w / 2;
+  refreshEnv(true);
+  const cubeRT = new THREE.WebGLCubeRenderTarget(256, { type:THREE.HalfFloatType });
+  const u = envSky.material.uniforms, disc = u.showSunDisc ? u.showSunDisc.value : 1;
+  if (u.showSunDisc) u.showSunDisc.value = 0;
+  new THREE.CubeCamera(0.1, 200, cubeRT).update(renderer, envScene);
+  if (u.showSunDisc) u.showSunDisc.value = disc;
+  /* dalla cube map all'equirettangolare, con la stessa convenzione di three (equirectUv) */
+  const rt = new THREE.WebGLRenderTarget(w, h, { type:THREE.FloatType, depthBuffer:false });
+  const mat = new THREE.ShaderMaterial({
+    uniforms:{ cube:{ value:cubeRT.texture } },
+    vertexShader:'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader:`uniform samplerCube cube; varying vec2 vUv;
+      void main(){ float phi = (vUv.x - .5) * 6.2831853, th = (vUv.y - .5) * 3.1415927;
+        vec3 d = vec3(cos(th) * cos(phi), sin(th), cos(th) * sin(phi));
+        gl_FragColor = vec4(textureCube(cube, d).rgb, 1.); }`,
+    depthTest:false, depthWrite:false
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat), qs = new THREE.Scene(); qs.add(quad);
+  const oldRT = renderer.getRenderTarget();
+  renderer.setRenderTarget(rt); renderer.render(qs, camera); renderer.setRenderTarget(oldRT);
+  const data = new Float32Array(w * h * 4);
+  renderer.readRenderTargetPixels(rt, 0, 0, w, h, data);
+  rt.dispose(); cubeRT.dispose(); mat.dispose(); quad.geometry.dispose();
+  const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.FloatType);
+  t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.LinearSRGBColorSpace;
+  t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return t;
 }
 
 /* ------------------------- Luci di casa ------------------------- */
@@ -256,6 +291,7 @@ function buildComposer(){
 }
 function applyQuality(){
   const q = QUALITY[amb.quality];
+  setPbr(amb.quality === 'bassa' ? false : amb.quality === 'media' ? 'media' : 'alta');    /* foto dei materiali (pbr.js) */
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pr));
   sun.shadow.mapSize.set(q.map, q.map);
   if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; }
@@ -467,4 +503,4 @@ function initAmbiente(){
   syncAmbUi();
 }
 
-export { SEASONS, amb, ambFrame, ambState, initAmbiente, prewarm, renderView, sunAt, sunVec, sunsetHour };
+export { SEASONS, amb, ambFrame, ambState, initAmbiente, prewarm, renderView, skyEquirect, sunAt, sunVec, sunsetHour };

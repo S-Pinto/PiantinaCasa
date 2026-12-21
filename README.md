@@ -83,7 +83,8 @@ css/style.css       lo stile
 data/plan.json      il modello della casa (muri, aperture, pavimenti, parapetti, nomi, arredi, versioni, impianti)
 src/                il codice, in moduli ES (JavaScript controllato da TypeScript)
 test/               test veloci della logica (Vitest)
-tools/              prova e collaudo nel browser
+tools/              prova e collaudo nel browser, preparazione delle texture (texture.py)
+textures/           foto dei materiali (WebP) e indice.json con le loro misure
 vite.config.js      costruzione del sito e del file unico
 tsconfig.json       controllo dei tipi
 ```
@@ -117,6 +118,9 @@ tsconfig.json       controllo dei tipi
 | `misure.js` | quote interne delle stanze, superfici, ingombro totale, metro a due punti |
 | `pwa.js` | app installabile: registra il service worker, pulsante «Installa come app» nel menu |
 | `panorama.js` | Panorama 3D: vista cinematografica a tutto schermo, foto in PNG |
+| `pbr.js` | materiali fotografici: mette le foto di `textures/` sui materiali, secondo la qualità |
+| `foto.js` | Foto realistica in path tracing |
+| `stile.js` | stile Realistico o Plastico |
 
 three.js (r187) viene da npm nel sito costruito e dalla CDN jsDelivr (tramite la *import map* in `index.html`) quando si apre la sorgente senza costruire.
 
@@ -135,6 +139,20 @@ Il codice resta JavaScript, ma TypeScript lo controlla (`npm run tipi`, `checkJs
 Il pulsante **Luce** (a destra) sceglie giorno, tramonto o notte, oppure un’ora precisa con il cursore, e la stagione. Il sole segue il percorso vero per la latitudine di Brindisi. Il nord è a +32° rispetto all’alto della piantina, misurato su Google Earth (il balcone su Via Mantova guarda a sud-sud-est); si può correggere con **Orientamento del nord**. Di notte si accendono le luci delle stanze e le finestre del quartiere.
 
 Colori e luci sono fisicamente corretti (gestione del colore attiva, tone mapping *Khronos PBR Neutral*, che non altera i colori di pavimenti e finiture). La **qualità grafica** ha tre livelli: *Alta* aggiunge occlusione ambientale (GTAO), bagliore delle luci e ombre delle lampade; *Media* (predefinita sul telefono) tiene le ombre del sole; *Leggera* abbassa la risoluzione. Le ombre si ricalcolano solo quando la scena cambia, quindi da ferma la piantina non consuma batteria per le ombre.
+
+### Materiali fotografici
+
+Pavimenti, muri e tessuti usano foto vere di materiali (texture gratuite CC0 di [Poly Haven](https://polyhaven.com)): colore, rilievo (normal map) e ruvidità. Sono in `textures/` in WebP, con la misura reale di ogni foto in `textures/indice.json`, e si scaricano solo quelle dei materiali usati. Le prepara `tools/texture.py` (Python con Pillow e numpy): scarica da Poly Haven, rimpicciolisce, porta i colori dove servono (il cotto del terrazzo schiarito, intonaco, cemento e mattoni grigi chiari così il colore scelto nell'editor fa da tinta).
+
+`src/pbr.js` mette le foto sui materiali che già esistono, appena scaricate: la piantina si vede subito e, dove le foto non ci sono (il file HTML scaricato), restano le trame disegnate a codice. Con la qualità *Alta* colore, rilievo e ruvidità; con *Media* (telefono) solo il colore; con *Leggera* niente foto. I parquet restano disegnati a codice, perché il ciliegio a spina è fatto su misura come quello di casa; il loro rilievo (fughe e venature) è ricavato dal disegno stesso (`normalFromCanvas` in `textures.js`).
+
+### Foto realistica
+
+Il pulsante **Foto** (a destra, o **Realistica** nel Panorama) calcola la vista di adesso in *path tracing* con [three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer): la luce rimbalza su muri, pavimenti e mobili, con ombre morbide e riflessi veri. L'immagine migliora a ogni passata (fino a 400) e si salva in PNG con **Salva**. La libreria si scarica solo al primo uso. Su un computer con scheda video bastano pochi secondi; sul telefono ci vuole di più. Vedi `src/foto.js`.
+
+### Stile Realistico o Plastico
+
+Nel pannello **Luce**, *Stile*: *Plastico* rende tutto bianco opaco come il modellino di un architetto (vetri e luci restano come sono) e schiarisce le ombre: utile per leggere spazi e volumi. Vedi `src/stile.js`.
 
 ### Stessa piantina su computer e telefono
 
