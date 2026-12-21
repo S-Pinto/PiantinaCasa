@@ -744,7 +744,7 @@ function eggShape(w, d, hole){
 }
 /* Scocca in ceramica: estrusa dalla pianta ovale con il bordo arrotondato (top = quota del bordo, h = altezza) */
 function eggBody(g, w, d, h, x, top, z, c, holeW){
-  const sh = eggShape(w - .03, d - .03), bv = Math.min(.015, h * .3);
+  const sh = /** @type {THREE.Shape} */ (eggShape(w - .03, d - .03)), bv = Math.min(.015, h * .3);
   if (holeW) sh.holes.push(eggShape(holeW[0], holeW[1], true));
   const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth:h - 2*bv, bevelEnabled:true, bevelThickness:bv, bevelSize:.015, bevelSegments:1, curveSegments:4 }), fm(c, { roughness:.18 }));
   m.rotation.x = Math.PI/2; m.position.set(x, top - bv, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m;

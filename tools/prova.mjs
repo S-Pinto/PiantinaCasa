@@ -1,5 +1,6 @@
 // Prova automatica della piantina (uso: npm install && npx playwright install chromium && npm run prova).
-// Apre il sito in un browser senza finestra, su computer e su telefono, e prova le cose principali:
+// Apre il sito costruito (dist/, prima serve npm run build) in un browser senza finestra, su computer e su telefono,
+// cioè proprio quello che va su GitHub Pages, e prova le cose principali:
 // le tre viste, la pagina Casa, la scheda di una stanza, la mappa del sole, le misure, la modifica con il catalogo, la lista della spesa,
 // e infine scarica il file HTML tutto-in-uno e controlla che si apra. Se qualcosa dà errore esce con codice 1.
 // Le foto di ogni passo finiscono in prova-risultati/.
@@ -14,14 +15,18 @@ const { chromium, devices } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'prova-risultati');
 const THREE_DIR = path.join(ROOT, 'node_modules', 'three');
+const DIST = path.join(ROOT, 'dist');
 fs.mkdirSync(OUT, { recursive:true });
+if (!fs.existsSync(path.join(DIST, 'index.html')) || !fs.existsSync(path.join(DIST, 'file', 'index.html'))){
+  console.error('Manca il sito costruito: prima npm run build'); process.exit(1);
+}
 
 const TYPES = { '.html':'text/html', '.js':'text/javascript', '.mjs':'text/javascript', '.css':'text/css', '.json':'application/json',
   '.png':'image/png', '.svg':'image/svg+xml', '.webmanifest':'application/manifest+json', '.ico':'image/x-icon' };
 const server = http.createServer((req, res) => {
   const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  let f = path.join(ROOT, u === '/' ? 'index.html' : u);
-  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()){ res.writeHead(404); res.end(); return; }
+  let f = path.join(DIST, u === '/' ? 'index.html' : u);
+  if (!f.startsWith(DIST) || !fs.existsSync(f) || fs.statSync(f).isDirectory()){ res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'content-type':TYPES[path.extname(f)] || 'application/octet-stream' });
   fs.createReadStream(f).pipe(res);
 });
@@ -49,9 +54,9 @@ async function newPage(opts, label){
   return { ctx, page };
 }
 /* la piantina è caricata e la scena è partita */
-const ready = page => page.waitForFunction(() => import('./src/core.js').then(m => !!(m.st.plan && m.st.rev > 0)), null, { timeout:60000, polling:500 }).then(() => page.waitForTimeout(2500));
+const ready = page => page.waitForFunction(() => { const st = window.__piantina; return !!(st && st.plan && st.rev > 0); }, null, { timeout:60000, polling:500 }).then(() => page.waitForTimeout(2500));
 const click = (page, sel) => page.evaluate(s => { const e = document.querySelector(s); if (!e) throw new Error('manca ' + s); e.click(); }, sel);
-const settle = (page, ms = 1500) => page.evaluate(() => import('./src/core.js').then(m => { if (m.st.tween) m.st.tween.t = 1; m.st.redraw = 30; })).then(() => page.waitForTimeout(ms));
+const settle = (page, ms = 1500) => page.evaluate(() => { const st = window.__piantina; if (st.tween) st.tween.t = 1; st.redraw = 30; }).then(() => page.waitForTimeout(ms));
 
 async function walkthrough(label, opts){
   const { ctx, page } = await newPage(opts, label);
@@ -86,6 +91,7 @@ async function bundleCheck(){
   fs.writeFileSync(path.join(OUT, 'piantina-via-verona.html'), html);
   const p2 = await ctx.newPage(); p2.setDefaultTimeout(90000); const errs = [];
   p2.on('pageerror', e => errs.push(e.message));
+  const cdn = []; p2.on('request', r => { if (/jsdelivr|unpkg/.test(r.url())) cdn.push(r.url()); });
   /* come un file aperto dal disco: c'è solo la pagina, ogni altro indirizzo locale non esiste */
   await ctx.route(/^http:\/\/file\.test\//, r => new URL(r.request().url()).pathname === '/' ? r.fulfill({ body:html, contentType:'text/html' }) : r.fulfill({ status:404, body:'' }));
   /* il file costruisce tutta la scena prima dell'evento «load»: su una macchina lenta senza scheda video ci vuole tempo */
@@ -94,6 +100,10 @@ async function bundleCheck(){
   await p2.waitForTimeout(6000);
   await p2.screenshot({ path:path.join(OUT, 'file-html.png') });
   errs.forEach(e => problems.push('file HTML scaricato: ' + e));
+  /* il file deve aprirsi da solo, senza scaricare codice da internet (three.js è dentro) */
+  const muri = await p2.evaluate(() => { const st = window.__piantina; return st && st.plan ? st.plan.walls.length : 0; });
+  if (!muri) problems.push('file HTML scaricato: la piantina non parte');
+  cdn.forEach(u => problems.push('file HTML scaricato: scarica codice da internet: ' + u));
   await ctx.close();
 }
 

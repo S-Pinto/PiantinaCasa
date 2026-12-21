@@ -132,7 +132,7 @@ let roomLightsRev = -1, roomLightsQ = '';
 const WARM = new THREE.Color('#ffd3a1');   /* circa 2700 K, luce calda da casa */
 function buildRoomLights(){
   roomLightsRev = st.rev; roomLightsQ = amb.quality; nearKey = '';
-  roomLights.children.slice().forEach(l => { roomLights.remove(l); if (l.shadow && l.shadow.map) l.shadow.map.dispose(); if (l.dispose) l.dispose(); });
+  roomLights.children.slice().forEach((/** @type {any} */ l) => { roomLights.remove(l); if (l.shadow && l.shadow.map) l.shadow.map.dispose(); if (l.dispose) l.dispose(); });
   const rooms = st.plan.floors.filter(f => f.m !== 'ascensore' && !/scale/i.test(f.name))
     .map(f => {
       const a = polyArea(f.pts) * 0.0016;
@@ -241,7 +241,8 @@ function buildComposer(){
   const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: 4 });
   composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
-  aoPass = new GTAOPass(scene, camera, w, h, undefined, { radius:0.45, distanceExponent:1.6, thickness:1.2, scale:1.1, samples:16 }, { lumaPhi:10, depthPhi:2, normalPhi:3, radius:4, rings:2, samples:16 });
+  /* i tipi di three dichiarano solo 5 argomenti, ma il costruttore accetta anche aoParameters e pdParameters */
+  aoPass = new /** @type {any} */ (GTAOPass)(scene, camera, w, h, undefined, { radius:0.45, distanceExponent:1.6, thickness:1.2, scale:1.1, samples:16 }, { lumaPhi:10, depthPhi:2, normalPhi:3, radius:4, rings:2, samples:16 });
   aoPass.blendIntensity = 0.9;
   /* Sugli schermi ad alta densità (Retina, telefoni) l’occlusione ambientale si calcola a metà risoluzione:
      è un’ombra morbida e non si vede la differenza, ma costa un quarto (prima era il passaggio più pesante). */
@@ -381,7 +382,7 @@ function applyAmbLook(){
   scene.fog.color.copy(FOGC);
   /* luci di casa */
   const k = amb.lights === 'on' ? 1 : amb.lights === 'off' ? 0 : 1 - smooth(-3, 7, el);
-  roomLights.children.forEach(l => { l.intensity = l.userData.base * k; });
+  roomLights.children.forEach((/** @type {any} */ l) => { l.intensity = l.userData.base * k; });
   /* di giorno le luci di casa sono spente: le tolgo del tutto, così ogni pixel non le calcola a vuoto */
   roomLights.visible = k > 0.001;
   glassMat.emissive.copy(WARM); glassMat.emissiveIntensity = 0.35 * k;
@@ -439,7 +440,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !apanel.hi
 function bindSeg(id, attr, fn){
   $(id).querySelectorAll('button').forEach(b => b.addEventListener('click', () => fn(b.dataset[attr])));
 }
-document.querySelectorAll('[data-tod]').forEach(b => b.addEventListener('click', () => setPreset(b.dataset.tod)));
+document.querySelectorAll('[data-tod]').forEach((/** @type {HTMLElement} */ b) => b.addEventListener('click', () => setPreset(b.dataset.tod)));
 bindSeg('ambSeason', 'season', setSeason);
 bindSeg('ambQ', 'q', setQuality);
 bindSeg('ambLights', 'lights', setLights);
@@ -448,7 +449,7 @@ $('ambNorth').addEventListener('input', e => setNorth(+e.target.value));
 const TOD_ICON = { giorno:'#i-sun', tramonto:'#i-sunset', notte:'#i-moon' };
 function syncAmbUi(){
   const p = presetOf(hourT < 1 ? hourTarget : amb.hour);
-  document.querySelectorAll('[data-tod]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tod === p)));
+  document.querySelectorAll('[data-tod]').forEach((/** @type {HTMLElement} */ b) => b.setAttribute('aria-pressed', String(b.dataset.tod === p)));
   $('ambSeason').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.season === amb.season)));
   $('ambQ').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.q === amb.quality)));
   $('ambLights').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lights === amb.lights)));

@@ -7,7 +7,8 @@ import { activeVar, isH } from './model.js';
 import { labelWpx } from './build.js';
 import { setHint } from './views.js';
 import { clearTxt, clearances, deleteSel, duplicateSel, fmtLen, furnHalf, mutate, obstacleFaces, revealSel, rightAngle, selItem, selectStacked, setSel, splitRail, wallGaps } from './editor.js';
-import { RUNK, SYS, buildRunCatalog, buildSysCatalog, runKind, setCatLayer, sysProps, sysType } from './impianti.js';
+import { RUNK, SYS } from './catalogo-impianti.js';
+import { buildRunCatalog, buildSysCatalog, runKind, setCatLayer, sysProps, sysType } from './impianti.js';
 import { buildGroupPanel, wallGroupLinks } from './gruppi.js';
 import { eur, spesaSum } from './spesa.js';
 
@@ -268,7 +269,7 @@ function refreshProps(){
       add(fld('Larghezza di ogni vetro (m)', numIn(pw, .05, .2, v => mutate(() => { r.pw = clamp(v, .2, 4); }))));
       const seg = el('div','segs');
       [[1.6,'Grandi'],[1,'1 al metro'],[.5,'2 al metro'],[.33,'3 al metro']].forEach(q => {
-        const b = el('button', null, q[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(Math.abs(pw - q[0]) < .01));
+        const b = el('button', null, q[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(Math.abs(pw - /** @type {number} */ (q[0])) < .01));
         b.addEventListener('click', () => mutate(() => { r.pw = q[0]; }));
         seg.appendChild(b);
       });

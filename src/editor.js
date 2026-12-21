@@ -9,7 +9,8 @@ import { controls, hintEl, setEditLow, setHint, setMode, updateLow } from './vie
 import { narrowUI, refreshProps } from './props.js';
 import { setCompare } from './variants.js';
 import { flushSave, scheduleSave } from './storage.js';
-import { RUNK, SYS, fmtM, layerOn, placeSys, runKind, runLen, setLayer, sysHit, sysType, wallSnap } from './impianti.js';
+import { RUNK, SYS } from './catalogo-impianti.js';
+import { fmtM, layerOn, placeSys, runKind, runLen, setLayer, sysHit, sysType, wallSnap } from './impianti.js';
 import { pickFaces } from './gruppi.js';
 
 /* =========================================================================
@@ -369,7 +370,8 @@ function mutate(fn){
 $('undo').addEventListener('click', undo);
 $('redo').addEventListener('click', redo);
 
-function flash(msg, ms){ hintEl.textContent = msg; hintEl.hidden = false; clearTimeout(flash.t); flash.t = setTimeout(setHint, ms || 2400); }
+let flashT = 0;
+function flash(msg, ms){ hintEl.textContent = msg; hintEl.hidden = false; clearTimeout(flashT); flashT = setTimeout(setHint, ms || 2400); }
 
 /* ---------- modifiche sugli elementi ---------- */
 function shiftItem(type, obj, dx, dy){
@@ -489,7 +491,7 @@ function setTool(t){
   if (t === 'sys') setLayer(SYS[sysType].l, true);
   if (t === 'run') setLayer(RUNK[runKind].l, true);
   st.drag = null; st.draft = null; snapLines.length = 0; readout('');
-  document.querySelectorAll('#dock button[data-tool]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === t)));
+  document.querySelectorAll('#dock button[data-tool]').forEach((/** @type {HTMLElement} */ b) => b.setAttribute('aria-pressed', String(b.dataset.tool === t)));
   canvas.style.cursor = t === 'select' ? 'default' : 'crosshair';
   st.overlayDirty = true; refreshProps();
 }
@@ -498,7 +500,7 @@ function setLevel(l){
   st.level = l;
   if (l === 'pareti') st.wallFurn = false;             /* entrando nei muri gli arredi si nascondono sempre */
   try { localStorage.setItem(LEVEL_KEY, l); } catch(_){}
-  document.querySelectorAll('#levels button[data-level]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.level === l)));
+  document.querySelectorAll('#levels button[data-level]').forEach((/** @type {HTMLElement} */ b) => b.setAttribute('aria-pressed', String(b.dataset.level === l)));
   document.body.dataset.level = l;
   if (l === 'impianti' && !Object.keys(layerOn).some(k => layerOn[k])) setLayer('el', true);
   buildTools();
@@ -975,7 +977,7 @@ function setEditing(on){
   if (on === st.editing) return;
   st.editing = on;
   if (on && st.cmpId) setCompare(null);
-  document.querySelectorAll('.edit-only').forEach(e => { e.hidden = !on; });
+  document.querySelectorAll('.edit-only').forEach((/** @type {HTMLElement} */ e) => { e.hidden = !on; });
   document.body.dataset.editing = on ? '1' : '0';
   $('btnEdit').setAttribute('aria-pressed', String(on));
   $('editLbl').textContent = on ? 'Fine' : 'Modifica';

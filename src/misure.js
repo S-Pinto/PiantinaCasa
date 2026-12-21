@@ -200,7 +200,7 @@ function wallDims(r, y, full){
 let selRoom = null, allWalls = false;
 function buildMeasures(){
   measRev = st.rev;
-  measG.children.slice().forEach(o => { measG.remove(o); if (o.geometry) o.geometry.dispose(); if (o.material && o.material.isSpriteMaterial) o.material.dispose(); });
+  measG.children.slice().forEach((/** @type {any} */ o) => { measG.remove(o); if (o.geometry) o.geometry.dispose(); if (o.material && o.material.isSpriteMaterial) o.material.dispose(); });
   const y = 0.12, rooms = roomInfo();
   const sel = selRoom && rooms.find(r => r.f.id === selRoom);
   if (!sel) selRoom = null;
@@ -335,7 +335,7 @@ $('mtape').addEventListener('click', () => setTape(!tapeOn));
 $('mback').addEventListener('click', () => selectRoom(null));
 $('mall').addEventListener('change', e => { allWalls = e.target.checked; buildMeasures(); });
 $('mclear').addEventListener('click', () => {
-  tapeG.children.slice().forEach(o => { tapeG.remove(o); if (o.geometry && o.geometry !== dotGeo) o.geometry.dispose(); });
+  tapeG.children.slice().forEach((/** @type {any} */ o) => { tapeG.remove(o); if (o.geometry && o.geometry !== dotGeo) o.geometry.dispose(); });
   tapeA = null;
 });
 function pick(e){
@@ -343,7 +343,7 @@ function pick(e){
   tapeNdc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   tapeRay.setFromCamera(tapeNdc, camera);
   const objs = [MAING.f, MAING.w]; if (MAING.u.visible) objs.push(MAING.u);
-  const hit = tapeRay.intersectObjects(objs, true).find(h => !(h.object.material && h.object.material.transparent));
+  const hit = tapeRay.intersectObjects(objs, true).find((/** @type {any} */ h) => !(h.object.material && h.object.material.transparent));
   return hit ? hit.point.clone() : null;
 }
 /* tocco una stanza: il punto del pavimento sotto il dito, poi la stanza con nome più piccola che lo contiene */

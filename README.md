@@ -4,7 +4,7 @@ Piantina 3D dell’appartamento di Via Verona: vista in prospettiva, pianta dall
 
 ## Come aprirla
 
-Il sito è statico: basta un qualsiasi server web nella cartella del progetto.
+La sorgente si apre così com'è con un qualsiasi server web nella cartella del progetto (three.js arriva dalla CDN tramite la *import map* in `index.html`):
 
 ```sh
 python3 -m http.server 8000     # oppure: npm start
@@ -12,9 +12,25 @@ python3 -m http.server 8000     # oppure: npm start
 
 e poi apri <http://localhost:8000>. Aprire `index.html` con doppio clic non funziona: i moduli JavaScript e `data/plan.json` vanno caricati da un server.
 
+### Sviluppo con Vite
+
+```sh
+npm install
+npm run dev          # server di sviluppo: la pagina si aggiorna da sola a ogni modifica
+npm run build        # costruisce il sito in dist/ (e il file unico in dist/file/)
+npm run anteprima    # apre il sito costruito
+npm run tipi         # controllo dei tipi (TypeScript) su tutto src/
+npm test             # test veloci della logica (Vitest, in test/)
+```
+
+`npm run build` fa due cose (vedi `vite.config.js`):
+
+- **il sito**, in `dist/`: codice unito e ridotto in pochi file con l'impronta nel nome, three.js preso da npm (non più dalla CDN), `data/plan.json`, icone e manifest copiati così come sono, e `sw.js` con l'elenco esatto dei file da tenere offline;
+- **il file unico**, in `dist/file/index.html`: tutto in un solo HTML, three.js compreso, senza la piantina. È lo scheletro di *Scarica il file HTML* (vedi sotto).
+
 ### Pubblicazione su GitHub Pages
 
-Una volta sola: nel repository vai su **Settings → Pages**, in *Build and deployment* scegli **Deploy from a branch**, branch `main`, cartella `/ (root)`, e salva. Dopo un minuto la piantina è su `https://s-pinto.github.io/PiantinaCasa/` e si aggiorna da sola a ogni modifica di `main`.
+Il sito pubblicato è quello costruito. Una volta sola: nel repository vai su **Settings → Pages**, in *Build and deployment* scegli come *Source* **GitHub Actions**. Da lì in poi il workflow *Pubblica il sito* (`.github/workflows/pubblica.yml`) costruisce e pubblica a ogni modifica di `main`, compresi i salvataggi della piantina fatti dall'app; dopo un minuto o due è su `https://s-pinto.github.io/PiantinaCasa/`.
 
 ### Come app (PWA)
 
@@ -28,11 +44,12 @@ Dopo la prima apertura con internet funziona anche offline: `sw.js` (service wor
 
 ## Prova automatica
 
-`npm run prova` apre la piantina in un browser senza finestra, su computer e su telefono, e prova le cose principali: le tre viste, la pagina Casa, la scheda di una stanza, la mappa del sole, le misure, la modifica con il catalogo degli arredi, la lista della spesa e il file HTML scaricabile. Se qualcosa dà errore lo scrive e termina con un codice d’errore; le foto di ogni passo vanno in `prova-risultati/`.
+`npm run prova` apre il sito costruito (prima `npm run build`) in un browser senza finestra, su computer e su telefono, e prova le cose principali: le tre viste, la pagina Casa, la scheda di una stanza, la mappa del sole, le misure, la modifica con il catalogo degli arredi, la lista della spesa e il file HTML scaricabile. Se qualcosa dà errore lo scrive e termina con un codice d’errore; le foto di ogni passo vanno in `prova-risultati/`.
 
 ```sh
 npm install
 npx playwright install chromium   # la prima volta
+npm run build
 npm run prova                     # tutto; oppure: npm run prova -- computer | telefono | file
 ```
 
@@ -40,7 +57,7 @@ Su GitHub la stessa prova parte da sola a ogni pull request e su `main` (Actions
 
 ## Collaudo prima di ogni rilascio
 
-`npm run collaudo` fa quattro controlli più severi; `npm run rilascio` fa prova e collaudo insieme. Si può lanciarne uno solo: `npm run collaudo -- dati | grafica | interfaccia | prestazioni` (per l’interfaccia anche uno schermo: `npm run collaudo -- interfaccia telefono`).
+`npm run collaudo` fa quattro controlli più severi sulla sorgente; `npm run rilascio` fa tutto: tipi, test, costruzione, prova e collaudo. Si può lanciarne uno solo: `npm run collaudo -- dati | grafica | interfaccia | prestazioni` (per l’interfaccia anche uno schermo: `npm run collaudo -- interfaccia telefono`).
 
 | Controllo | Cosa guarda | Blocca il rilascio se |
 | --- | --- | --- |
@@ -60,12 +77,15 @@ Perché il collaudo fermi davvero un rilascio: in GitHub › Settings › Branch
 ## Com’è fatta
 
 ```
-index.html          la pagina: interfaccia (dentro un <template>) e mappa degli import di three.js
+index.html          la pagina: interfaccia (dentro un <template>) e mappa degli import (per la sorgente non costruita)
 manifest.webmanifest, sw.js, icons/   app installabile: nome, icone, copia offline
 css/style.css       lo stile
 data/plan.json      il modello della casa (muri, aperture, pavimenti, parapetti, nomi, arredi, versioni, impianti)
-src/                il codice, in moduli ES senza passaggi di build
-tools/              strumenti per chi sviluppa
+src/                il codice, in moduli ES (JavaScript controllato da TypeScript)
+test/               test veloci della logica (Vitest)
+tools/              prova e collaudo nel browser
+vite.config.js      costruzione del sito e del file unico
+tsconfig.json       controllo dei tipi
 ```
 
 | Modulo | Cosa fa |
@@ -86,7 +106,10 @@ tools/              strumenti per chi sviluppa
 | `props.js` | scheda delle proprietà dell’elemento selezionato |
 | `variants.js` | menu opzioni e pannello delle versioni di arredo |
 | `spesa.js` | lista della spesa: prezzo, negozio e link di ogni arredo, totali per stanza, negozio e versione, CSV |
-| `impianti.js` | impianti elettrico, idraulico e domotica: catalogo, livelli, aggancio ai muri, elenco quantità |
+| `catalogo-impianti.js` | catalogo degli impianti (tipi di punti e tracciati, livelli): solo dati |
+| `impianti.js` | impianti elettrico, idraulico e domotica: disegno 3D, livelli, aggancio ai muri, editor, elenco quantità |
+| `piantina.d.ts` | i tipi del formato della piantina |
+| `globali.d.ts` | nomi del browser che TypeScript non conosce (API degli artifact di Claude, Safari) |
 | `storage.js` | salvataggi, import/export, file HTML da inviare |
 | `ambiente.js` | ora del giorno (sole, cielo, stelle, luci di casa), qualità grafica, post-produzione |
 | `contesto.js` | il palazzo sotto l’attico, le unità vicine, strade, alberi e palazzine del quartiere |
@@ -95,7 +118,17 @@ tools/              strumenti per chi sviluppa
 | `pwa.js` | app installabile: registra il service worker, pulsante «Installa come app» nel menu |
 | `panorama.js` | Panorama 3D: vista cinematografica a tutto schermo, foto in PNG |
 
-three.js (r187) arriva dalla CDN jsDelivr tramite la *import map* in `index.html`.
+three.js (r187) viene da npm nel sito costruito e dalla CDN jsDelivr (tramite la *import map* in `index.html`) quando si apre la sorgente senza costruire.
+
+### Tipi e test
+
+Il codice resta JavaScript, ma TypeScript lo controlla (`npm run tipi`, `checkJs` in `tsconfig.json`): nomi che non esistono, argomenti sbagliati, proprietà di three.js scritte male. Il formato della piantina è descritto in `src/piantina.d.ts` (muri, aperture, stanze, arredi, impianti, versioni) e `normalize()` restituisce quel tipo. Dove serve un tipo si usa un commento JSDoc, per esempio `/** @type {THREE.Mesh} */`.
+
+`npm test` (Vitest, cartella `test/`) prova in meno di un secondo la geometria, la pulizia della piantina vera, il salvataggio e la rilettura, le versioni del formato e l'unione di modifiche fatte su due dispositivi. Gira in Node con una pagina finta (happy-dom), senza browser: per questo i moduli di dati (`core.js`, `model.js`, `catalogo-impianti.js`, `furniture.js`) non devono creare la scena 3D quando vengono importati.
+
+### Versioni del formato
+
+`data/plan.json` ha un campo `v`, la versione del formato (`PLAN_V` in `model.js`). Se il formato cambia, si alza `PLAN_V` e si aggiunge in `MIGRAZIONI` la funzione che porta una piantina dalla versione precedente: le piantine salvate prima, sul telefono, in un file scaricato o su GitHub, si aggiornano da sole all'apertura. Ogni migrazione va provata in `test/piantina.test.js`.
 
 ### Luce e qualità
 
@@ -123,17 +156,4 @@ Coordinate in pixel della piantina originale: x verso destra (est), y verso il b
 
 ### Il file HTML da inviare
 
-**Opzioni → Scarica il file HTML** crea un unico file con stile, codice e piantina dentro, da allegare a una mail: chi lo riceve lo apre col browser (serve internet per three.js). Per crearlo il browser scarica i moduli di `src/` e li unisce in un solo script, quindi i moduli seguono tre regole:
-
-1. gli `import` sono su una riga sola, in cima;
-2. gli `export` sono una sola riga `export { … };` in fondo;
-3. i nomi globali (funzioni, costanti) sono diversi in tutti i moduli.
-
-Non serve scrivere a mano import ed export: dopo aver modificato il codice esegui
-
-```sh
-npm install
-npm run imports
-```
-
-che li rigenera e segnala i nomi duplicati.
+**Opzioni → Scarica il file HTML** crea un unico file con stile, codice, three.js e piantina dentro, da allegare a una mail: chi lo riceve lo apre col browser, anche senza internet. Il sito scarica lo scheletro costruito da Vite (`file/index.html`) e ci mette dentro la piantina; da un file già scaricato si riusa il file stesso. Dalla sorgente non costruita (`npm start`) lo scheletro non c'è: per provarlo serve `npm run build` e `npm run anteprima`.

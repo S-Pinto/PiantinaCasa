@@ -54,7 +54,7 @@ function insets(){
   if (st.cmpId) return r;                               /* nel confronto le due metà sono già piccole */
   const box = id => { const e = $(id); if (!e || e.hidden || !e.offsetWidth) return null; const b = e.getBoundingClientRect(), c = canvas.getBoundingClientRect();
     return { l:b.left - c.left, r:b.right - c.left, t:b.top - c.top, b:b.bottom - c.top, w:b.width, h:b.height }; };
-  const tb = document.querySelector('.topbar');
+  const tb = /** @type {HTMLElement} */ (document.querySelector('.topbar'));
   if (tb && tb.offsetWidth) r.t = Math.max(r.t, tb.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 8);
   if (st.editing){
     const lv = box('levels'); if (lv) r.t = Math.max(r.t, lv.b + 8);
@@ -153,7 +153,7 @@ function setMode(m){
   if (st.editing && m !== 'plan') setEditing(false);
   st.mode = m;
   if (m !== 'walk' && document.pointerLockElement) document.exitPointerLock();
-  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+  document.querySelectorAll('.seg button').forEach((/** @type {HTMLElement} */ b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
   setHint();
   padEl.dataset.on = m === 'walk' ? '1' : '0';
   if (m === 'walk'){
@@ -170,7 +170,7 @@ function setMode(m){
   controls.maxDistance = Math.max(110, p.dist * 1.6);
   st.tween = { t:0, dur:.9, fp:camera.position.clone(), ft:controls.target.clone(), tp:p.pos, tt:p.tgt, ff:camera.fov, tf:p.fov };
 }
-document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+document.querySelectorAll('.seg button').forEach((/** @type {HTMLElement} */ b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 
 /* Pareti basse: dal menu, oppure in modifica se lo scegli (pulsante Muri alti/bassi, ricordato sul dispositivo).
    Arredi: nascosti da soli quando modifichi i muri, a meno che non li riaccendi dal pulsante Arredi. */

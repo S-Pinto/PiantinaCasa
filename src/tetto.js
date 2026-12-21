@@ -34,7 +34,7 @@ function roofBoxAt(x0, x1, z0, z1, y0, y1, m){
 }
 function buildRoof(){
   roofRev = st.rev;
-  roofG.children.slice().forEach(o => { if (o === bounce) return; roofG.remove(o); if (o.geometry) o.geometry.dispose(); });
+  roofG.children.slice().forEach((/** @type {any} */ o) => { if (o === bounce) return; roofG.remove(o); if (o.geometry) o.geometry.dispose(); });
   /* solaio sopra ogni ambiente chiuso (non sui balconi) */
   st.plan.floors.filter(f => !/balcon|terrazz/i.test(f.name) && f.m !== 'ascensore').forEach(f => {
     const sh = new THREE.Shape();

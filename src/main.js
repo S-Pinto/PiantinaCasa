@@ -31,7 +31,7 @@ async function loadPlan(){
   try {
     if (embedded) pd = JSON.parse(embedded.textContent);
     else {
-      const r = await fetch(new URL('../data/plan.json', import.meta.url), { cache:'no-cache' });
+      const r = await fetch(new URL('data/plan.json', document.baseURI), { cache:'no-cache' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const text = await r.text();
       pd = JSON.parse(text); key = hashText(text);
@@ -159,6 +159,8 @@ function renderSplit(){
 
 /* ------------------------- Avvio ------------------------- */
 function start(){
+  /* per le prove automatiche e per curiosare dalla console: lo stato della piantina (funziona anche nel sito costruito) */
+  window.__piantina = st;
   initTheme();
   buildDock();
   initFileUi();

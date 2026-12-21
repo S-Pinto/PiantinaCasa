@@ -172,48 +172,31 @@ async function initStorage(){
 $('save').addEventListener('click', saveNow);
 
 /* ---------- salvataggio dentro il file (versione condivisa) ---------- */
-const HEAD_HTML = "<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<title>Appartamento di Via Verona, piantina in 3D</title>\n<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n<link href=\"https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap\" rel=\"stylesheet\">\n";
-/* Un unico file HTML con stile, codice e piantina dentro (three.js arriva dalla CDN).
-   Dal sito il codice è diviso in moduli: li scarico e li unisco (vedi bundleModules).
-   Da un file già unito riuso il suo stesso codice. */
+/* Un unico file HTML con stile, codice, three.js e piantina dentro: si apre anche senza internet.
+   Lo scheletro è il file unico costruito da Vite (dist/file/index.html, vedi vite.config.js): dal sito lo scarico,
+   da un file già scaricato riuso la pagina stessa. In tutti e due i casi tolgo l'interfaccia già montata e la
+   vecchia piantina e ci metto quella nuova. */
+const FILE_URL = 'file/index.html';
+async function fileSkeleton(){
+  if (document.getElementById('plan-data')) return '<!doctype html>\n' + document.documentElement.outerHTML;
+  return fetchText(new URL(FILE_URL, document.baseURI).href);
+}
 async function buildHtml(planObj, o){
   const json = JSON.stringify({ ts:Date.now(), plan:planObj, view:(o && o.view) ? 1 : undefined }).replace(/</g, '\\u003c');
-  const cssEl = $('appcss'), appEl = $('app'), mapEl = document.querySelector('script[type="importmap"]');
-  const css = cssEl.tagName === 'STYLE' ? cssEl.textContent : await fetchText(cssEl.href);
-  const js = (appEl && appEl.textContent.trim()) ? appEl.textContent : await bundleModules(new URL('./main.js', import.meta.url).href);
-  const markup = $('body-src').innerHTML;
-  const end = '<' + '/script>';
-  return '<!doctype html>\n<html lang="it">\n<head>\n' + HEAD_HTML + '<style id="appcss">' + css + '</style>\n' +
-    '<script type="importmap">' + mapEl.textContent.trim() + end + '\n</head>\n<body>\n' +
-    '<template id="body-src">' + markup + '</template>\n' +
-    '<script id="plan-data" type="application/json">' + json + end + '\n' +
-    '<script type="module" id="app">' + js.replace(/<\/script/gi, '<\\/script') + end + '\n</body>\n</html>\n';
+  const doc = new DOMParser().parseFromString(await fileSkeleton(), 'text/html');
+  if (!doc.getElementById('body-src') || !doc.querySelector('script[type="module"]')) throw new Error('scheletro del file non valido');
+  /* nel body resta solo il modello dell'interfaccia (template) e il codice */
+  [...doc.body.children].forEach(e => { if (e.id !== 'body-src' && e.tagName !== 'SCRIPT') e.remove(); });
+  [...doc.body.attributes].forEach(a => doc.body.removeAttribute(a.name));      /* stato della pagina (data-editing, data-card…) */
+  const old = doc.getElementById('plan-data'); if (old) old.remove();
+  const pd = doc.createElement('script'); pd.id = 'plan-data'; pd.type = 'application/json'; pd.textContent = json;
+  doc.body.appendChild(pd);
+  return '<!doctype html>\n' + doc.documentElement.outerHTML + '\n';
 }
 async function fetchText(url){
   const r = await fetch(url, { cache:'no-cache' });
   if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + url);
   return r.text();
-}
-/* Unisce i moduli in un solo script, nell’ordine in cui il browser li eseguirebbe.
-   Funziona perché i moduli seguono due regole: import ed export su una riga sola
-   ("import { a, b } from './x.js';" ed "export { a, b };" in fondo) e nomi globali tutti diversi. */
-async function bundleModules(entry){
-  const seen = new Set(), parts = [], external = [];
-  async function visit(url){
-    if (seen.has(url)) return;
-    seen.add(url);
-    const code = await fetchText(url);
-    const re = /^import\s.*?\sfrom\s+'([^']+)';[ \t]*$/gm;
-    let m;
-    while ((m = re.exec(code))){
-      if (m[1].startsWith('.')) await visit(new URL(m[1], url).href);
-      else if (external.indexOf(m[0]) < 0) external.push(m[0]);
-    }
-    const body = code.replace(/^import\s.*?\sfrom\s+'[^']+';[ \t]*$/gm, '').replace(/^export\s*\{[^}]*\};?[ \t]*$/gm, '');
-    parts.push('/* ---- ' + url.split('/').pop() + ' ---- */\n' + body.trim() + '\n');
-  }
-  await visit(entry);
-  return '\n' + external.join('\n') + '\n\n' + parts.join('\n');
 }
 async function saveToFile(){
   if (!st.artifactApi){
@@ -301,7 +284,7 @@ async function ghFetch(method, body, conditional){
   const r = await fetch(url, { method, cache:'no-store', headers, body:body ? JSON.stringify(body) : undefined });
   if (r.status === 304) return null;
   const data = await r.json().catch(() => ({}));
-  if (!r.ok){ const e = new Error(data.message || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+  if (!r.ok){ const e = Object.assign(new Error(data.message || ('HTTP ' + r.status)), { status:r.status }); throw e; }
   if (method === 'GET') ghEtag = r.headers.get('ETag') || '';
   return data;
 }
@@ -441,7 +424,7 @@ async function showQr(){
   const box = $('qrbox'); if (!box.hidden){ box.hidden = true; return; }
   box.hidden = false; $('qrImg').textContent = 'Preparo il codice…';
   try {
-    const mod = await import('https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.mjs');
+    const mod = await import('qrcode-generator');
     const qr = mod.default(0, 'M'); qr.addData(linkUrl()); qr.make();
     const img = new Image(); img.alt = 'Codice QR per collegare un altro dispositivo'; img.src = qr.createDataURL(6, 2);
     $('qrImg').textContent = ''; $('qrImg').appendChild(img);

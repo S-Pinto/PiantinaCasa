@@ -47,7 +47,7 @@ function occluders(){
       const ms = Array.isArray(o.material) ? o.material : [o.material];
       if (ms.every(m => m && (m.transparent && m.opacity < .6))) return;       /* il vetro lascia passare il sole */
       const c = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, depthMatSunI, o.count) : new THREE.Mesh(o.geometry, depthMatSun);
-      if (o.isInstancedMesh) c.instanceMatrix = o.instanceMatrix;
+      if (o.isInstancedMesh) /** @type {THREE.InstancedMesh} */ (c).instanceMatrix = o.instanceMatrix;
       c.matrixAutoUpdate = false; c.matrix.copy(o.matrixWorld); c.matrixWorld.copy(o.matrixWorld); c.frustumCulled = false;
       occ.add(c);
     }
@@ -95,7 +95,7 @@ function computeSun(){
     }
   } finally {
     renderer.setRenderTarget(prev); renderer.setClearColor(prevClear, prevA); renderer.toneMapping = prevTone;
-    rt.dispose(); occ.traverse(o => { if (o.isMesh && o.geometry.type === 'ShapeGeometry') o.geometry.dispose(); });
+    rt.dispose(); occ.traverse((/** @type {any} */ o) => { if (o.isMesh && o.geometry.type === 'ShapeGeometry') o.geometry.dispose(); });
   }
   pts.forEach(p => { p.r.sum += p.h; });
   sunRooms = rooms.filter(r => r.n);
@@ -110,7 +110,7 @@ function sunColor(h, out){
   return out.set(SUN_COLS[i]).lerp(new THREE.Color(SUN_COLS[Math.min(i + 1, SUN_COLS.length - 1)]), k);
 }
 function drawSun(pts){
-  sunG.children.slice().forEach(o => { sunG.remove(o); o.geometry.dispose(); o.material.dispose(); });
+  sunG.children.slice().forEach((/** @type {any} */ o) => { sunG.remove(o); o.geometry.dispose(); o.material.dispose(); });
   const q = SUN_GRID * S * 0.92, g = new THREE.PlaneGeometry(q, q); g.rotateX(-Math.PI / 2);
   const m = new THREE.MeshBasicMaterial({ transparent:true, opacity:.72, depthWrite:false, toneMapped:false });
   const im = new THREE.InstancedMesh(g, m, pts.length), m4 = new THREE.Matrix4(), col = new THREE.Color();
