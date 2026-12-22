@@ -23,7 +23,7 @@ try { roofOn = localStorage.getItem(ROOF_KEY) === '1'; } catch(_){}
    soffitti chiari. Qui la imito con una luce diffusa che segue quella del cielo e c'è solo quando il tetto è visibile. */
 const bounce = new THREE.AmbientLight('#fff2e2', 0);
 roofG.add(bounce);
-const ceilMat = new THREE.MeshStandardMaterial({ color:'#f4f2ee', roughness:.95 });
+const ceilMat = new THREE.MeshStandardMaterial({ color:'#f4f2ee', roughness:.95, shadowSide:THREE.DoubleSide });
 const tileMat = (() => { const t = roofBase.clone(); t.needsUpdate = true; t.repeat.set(0.25, 0.25); return new THREE.MeshStandardMaterial({ map:t, roughness:.95 }); })();
 
 function roofBoxAt(x0, x1, z0, z1, y0, y1, m){
@@ -78,7 +78,7 @@ function roofFrame(){
   const vis = (roofOn || st.mode === 'walk') && !st.editing && MAING.w.scale.y > 0.98;
   if (vis && roofRev !== st.rev) buildRoof();
   /* con la luce delle finestre (passeggiata di giorno) la luce rimbalzata scende: si capisce da dove entra il giorno */
-  if (vis) bounce.intensity = hemi.intensity * (1.1 - .4 * ambState.winLit);
+  if (vis) bounce.intensity = hemi.intensity * (1.1 + .7 * ambState.indoor * ambState.day - .3 * ambState.winLit);
   if (vis !== roofVis){ roofVis = vis; roofG.visible = vis; st.shadowDirty = true; }
 }
 

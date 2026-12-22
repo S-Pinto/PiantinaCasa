@@ -136,6 +136,9 @@ function fotoFrame(){
 }
 
 async function salva(){
+  if (!attiva || !pt || !prima) return;
+  /* il browser svuota la tela dopo averla mostrata: la ridisegno e la leggo nello stesso istante, altrimenti il PNG è vuoto */
+  fotoFrame();
   const url = canvas.toDataURL('image/png');
   const name = 'via-verona-foto-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.png';
   try {

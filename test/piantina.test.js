@@ -2,7 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test, expect, vi } from 'vitest';
-import { PLAN_V, migrate, normalize, mergePlans, planToJson } from '../src/model.js';
+import { PLAN_V, migrate, normalize, mergePlans, planToJson, sconosciuto } from '../src/model.js';
+import { creaStoria } from '../src/storia.js';
 
 const vera = () => JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '..', 'data', 'plan.json'), 'utf8'));
 const copia = o => JSON.parse(JSON.stringify(o));
@@ -95,5 +96,47 @@ describe('unione di modifiche fatte su due dispositivi', () => {
     const u = mergePlans(base, normalize(mia), normalize(loro));
     expect(u.furniture.some(f => f.id === 'nuovo1')).toBe(true);
     expect(u.furniture.some(f => f.id === tolto)).toBe(false);
+  });
+});
+
+describe('piantina salvata da un’app più nuova', () => {
+  test('la piantina vera si legge tutta', () => {
+    expect(sconosciuto(vera())).toBe('');
+    expect(sconosciuto(normalize(vera()))).toBe('');
+  });
+  test('riconosce arredi, campi e formati che questa app perderebbe', () => {
+    const p = vera(), con = fn => { const q = copia(p); fn(q); return sconosciuto(q); };
+    expect(con(q => q.furniture.push({ id:'n', type:'modello3d', x:1, y:1 }))).toContain('modello3d');
+    expect(con(q => { q.furniture[0].glb = 'divano.glb'; })).toBe('furniture.glb');
+    expect(con(q => { q.variants.find(v => v.furniture).furniture.push({ id:'n', type:'modello3d', x:1, y:1 }); })).toContain('modello3d');
+    expect(con(q => { q.budget = []; })).toBe('budget');
+    expect(con(q => { q.v = PLAN_V + 1; })).toContain('formato');
+  });
+});
+
+describe('Annulla quando arrivano modifiche da un altro dispositivo', () => {
+  const prepara = () => {
+    const base = normalize(vera()), s = creaStoria(), mia = copia(base);
+    s.ricorda(JSON.stringify(base));
+    mia.furniture = mia.furniture.filter(f => f.id !== base.furniture[0].id);        /* qui tolgo un mobile, e lo salvo */
+    const loro = copia(mia);
+    loro.furniture.push({ id:'tel1', type:'poltrona', x:120, y:200 });               /* il telefono ne aggiunge uno */
+    const nuova = normalize(loro);
+    s.arrivo(JSON.stringify(mia), JSON.stringify(nuova));
+    return { base, s, nuova };
+  };
+  test('annulla la mia modifica e tiene quella arrivata', () => {
+    const { base, s, nuova } = prepara(), p = s.annulla(JSON.stringify(nuova));
+    expect(p.furniture.some(f => f.id === base.furniture[0].id)).toBe(true);
+    expect(p.furniture.some(f => f.id === 'tel1')).toBe(true);
+    expect(s.puoAnnullare).toBe(false);
+  });
+  test('ripeti rifà la mia modifica, anche se intanto è arrivato altro', () => {
+    const { base, s, nuova } = prepara(), p = s.annulla(JSON.stringify(nuova)), altra = copia(p);
+    altra.furniture.push({ id:'tel2', type:'poltrona', x:130, y:220 });
+    const n2 = normalize(altra);
+    s.arrivo(JSON.stringify(p), JSON.stringify(n2));
+    const r = s.ripeti(JSON.stringify(n2)), ha = id => r.furniture.some(f => f.id === id);
+    expect(ha(base.furniture[0].id)).toBe(false); expect(ha('tel1')).toBe(true); expect(ha('tel2')).toBe(true);
   });
 });

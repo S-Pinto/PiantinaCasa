@@ -1,5 +1,6 @@
 import { $, st } from './core.js';
-import { activeVar, mergePlans, normalize, planToJson } from './model.js';
+import { activeVar, mergePlans, normalize, planToJson, sconosciuto } from './model.js';
+import { storia } from './storia.js';
 import { rebuild } from './build.js';
 import { flash, pushUndo, validateSel } from './editor.js';
 import { refreshProps } from './props.js';
@@ -288,8 +289,21 @@ async function ghFetch(method, body, conditional){
   if (method === 'GET') ghEtag = r.headers.get('ETag') || '';
   return data;
 }
+/* La piantina su GitHub contiene cose che questa versione dell'app non conosce (un dispositivo rimasto aperto da prima
+   di un aggiornamento). Leggerla va bene, riscriverla le cancellerebbe per tutti: da qui non salvo più sul sito finché
+   la pagina non viene ricaricata. Le modifiche restano sul dispositivo e si uniscono da sole dopo l'aggiornamento. */
+let appVecchia = false, avvisato = false;
+const MSG_VECCHIA = 'Questa app non è aggiornata: chiudila e riaprila per salvare su tutti i dispositivi. Le tue modifiche restano qui.';
+function fermoVecchia(auto){
+  pushWanted = false; clearTimeout(pushTimer);
+  if (!ghToken()) return;                              /* dispositivo non collegato: tanto non scrive sul sito */
+  if (!avvisato || !auto) flash(MSG_VECCHIA, 7000);
+  avvisato = true; syncErr = MSG_VECCHIA;
+}
 function readRemote(cur){
-  const remote = normalize(JSON.parse(b64decode(cur.content || '')));
+  const grezza = JSON.parse(b64decode(cur.content || '')), remote = normalize(grezza), nuovo = sconosciuto(grezza);
+  if (nuovo && !appVecchia) console.warn('La piantina su GitHub è di una versione più nuova dell’app:', nuovo);
+  appVecchia = !!nuovo;
   if (!remote.walls.length) throw new Error('piantina vuota su GitHub');
   return remote;
 }
@@ -298,6 +312,7 @@ function adoptRemote(remote, remoteJson){
   const mine = JSON.stringify(st.plan);
   let n = remote, merged = false;
   if (mine !== st.publishedJson && mine !== remoteJson){ n = mergePlans(normalize(JSON.parse(st.publishedJson)), st.plan, remote); merged = true; }
+  storia.arrivo(st.publishedJson, remoteJson);
   st.publishedJson = remoteJson;
   const changed = JSON.stringify(n) !== mine;
   if (changed){ st.plan = n; rebuild(); validateSel(); st.overlayDirty = true; refreshProps(); }
@@ -313,9 +328,10 @@ async function pullRemote(){
   try {
     const cur = await ghFetch('GET', null, true);
     syncErr = ''; lastOk = Date.now();
-    if (!cur) return;                                   /* 304: niente di nuovo */
+    if (!cur){ if (appVecchia) fermoVecchia(true); else pushRimaste(); return; }      /* 304: niente di nuovo */
     const remote = readRemote(cur), remoteJson = JSON.stringify(remote);
-    if (remoteJson === st.publishedJson) return;
+    if (appVecchia) fermoVecchia(true);
+    if (remoteJson === st.publishedJson){ pushRimaste(); return; }
     if (busyEditing()){ ghEtag = ''; setTimeout(pullRemote, 3000); return; }
     const r = adoptRemote(remote, remoteJson);
     saveLocal(saveRecord(Date.now()));
@@ -329,8 +345,10 @@ async function pullRemote(){
     if (e && e.status !== 403 && navigator.onLine !== false) console.warn('Sincronizzazione: lettura non riuscita', e);
   } finally { pulling = false; updateFileNote(); }
 }
+/* modifiche rimaste solo qui (fatte senza rete, o con l'app da aggiornare, e poi chiusa): le salvo per tutti adesso */
+function pushRimaste(){ if (!pushWanted && JSON.stringify(st.plan) !== st.publishedJson) schedulePush(1500); }
 function schedulePush(ms){
-  if (!syncOn() || !ghToken()) return;
+  if (!syncOn() || !ghToken() || appVecchia) return;
   pushWanted = true; clearTimeout(pushTimer);
   pushTimer = setTimeout(() => { if (busyEditing() || ghBusy || pulling) schedulePush(3000); else saveToGitHub(true); }, ms == null ? PUSH_DELAY : ms);
   syncState();
@@ -344,18 +362,20 @@ async function saveToGitHub(auto){
     for (let attempt = 0; attempt < 3; attempt++){
       const cur = await ghFetch('GET');
       const remote = readRemote(cur), remoteJson = JSON.stringify(remote);
+      if (appVecchia){ fermoVecchia(auto); return; }
       let mine = st.plan, merged = false;
+      const inizio = JSON.stringify(st.plan);
       /* qualcuno (un altro dispositivo, o un aggiornamento del sito) ha cambiato la piantina da quando l'hai aperta */
       if (remoteJson !== st.publishedJson && remoteJson !== JSON.stringify(st.plan)){
         mine = mergePlans(normalize(JSON.parse(st.publishedJson)), st.plan, remote); merged = true;
       }
       const text = planToJson(mine);
-      if (JSON.stringify(normalize(JSON.parse(text))) === remoteJson){ finishGh(mine, remoteJson, merged, false, auto); return; }
+      if (JSON.stringify(normalize(JSON.parse(text))) === remoteJson){ finishGh(mine, remoteJson, merged, false, auto, inizio, remoteJson); return; }
       try {
         await ghFetch('PUT', { message:'Piantina: modifiche salvate dall’app (' + deviceName() + ')', content:b64encode(text), sha:cur.sha, branch:GH_BRANCH });
       } catch(e){ if ((e.status === 409 || e.status === 422) && attempt < 2) continue; throw e; }   /* scritta da un altro proprio ora: riprovo */
       ghEtag = '';
-      finishGh(mine, JSON.stringify(normalize(JSON.parse(text))), merged, true, auto);
+      finishGh(mine, JSON.stringify(normalize(JSON.parse(text))), merged, true, auto, inizio, remoteJson);
       return;
     }
   } catch(e){
@@ -379,8 +399,12 @@ async function saveToGitHub(auto){
     }
   } finally { ghBusy = false; b.disabled = false; updateFileNote(); }
 }
-function finishGh(plan, newPublished, merged, wrote, auto){
-  if (plan !== st.plan){ st.plan = plan; rebuild(); validateSel(); st.overlayDirty = true; refreshProps(); }
+/* inizio: com'era qui la piantina quando ho cominciato a salvare; arrivata: quella trovata su GitHub */
+function finishGh(plan, newPublished, merged, wrote, auto, inizio, arrivata){
+  if (merged) storia.arrivo(st.publishedJson, arrivata);
+  if (plan !== st.plan){
+    /* se hai modificato ancora mentre salvavo, anche quelle modifiche vanno tenute */
+    st.plan = JSON.stringify(st.plan) === inizio ? plan : mergePlans(normalize(JSON.parse(inizio)), st.plan, plan); rebuild(); validateSel(); st.overlayDirty = true; refreshProps(); }
   st.publishedJson = newPublished;
   pushWanted = JSON.stringify(st.plan) !== newPublished;   /* modificata ancora mentre salvavo: salvo di nuovo */
   if (pushWanted) schedulePush(2000);

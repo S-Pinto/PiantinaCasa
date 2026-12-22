@@ -89,7 +89,16 @@ async function walkthrough(label, opts){
     await page.waitForFunction(() => /\d+ \/ \d+|pronta|non disponibile/.test(document.getElementById('fotoStato').textContent), null, { timeout:240000 });
     const s = await page.evaluate(() => document.getElementById('fotoStato').textContent);
     if (/non disponibile/.test(s)) throw new Error('la foto realistica non parte');
-    await page.waitForTimeout(3000); await click(page, '#fotoExit'); await settle(page); });
+    /* il PNG salvato deve contenere l'immagine: una volta usciva tutto trasparente */
+    await page.waitForFunction(() => !(/** @type {any} */ (document.getElementById('fotoSave')).disabled), null, { timeout:240000 });
+    const [png] = await Promise.all([page.waitForEvent('download', { timeout:60000 }), click(page, '#fotoSave')]);
+    const pieni = await page.evaluate(async b64 => {
+      const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode();
+      const c = document.createElement('canvas'); c.width = 60; c.height = 40; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 60, 40);
+      const d = g.getImageData(0, 0, 60, 40).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] + d[i + 1] + d[i + 2] > 30) n++; return n / 2400;
+    }, fs.readFileSync(await png.path()).toString('base64'));
+    if (pieni < .5) throw new Error('la foto salvata è vuota');
+    await click(page, '#fotoExit'); await settle(page); });
   await ctx.close();
 }
 

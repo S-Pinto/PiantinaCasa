@@ -9,6 +9,7 @@ import { controls, hintEl, setEditLow, setHint, setMode, updateLow } from './vie
 import { narrowUI, refreshProps } from './props.js';
 import { setCompare } from './variants.js';
 import { flushSave, scheduleSave } from './storage.js';
+import { storia } from './storia.js';
 import { RUNK, SYS } from './catalogo-impianti.js';
 import { fmtM, layerOn, placeSys, runKind, runLen, setLayer, sysHit, sysType, wallSnap } from './impianti.js';
 import { pickFaces } from './gruppi.js';
@@ -355,12 +356,11 @@ function getHandles(){
 }
 
 /* ---------- storia (annulla / ripeti) ---------- */
-const undoS = [], redoS = [];
-function histBtns(){ $('undo').disabled = !undoS.length; $('redo').disabled = !redoS.length; }
-function pushUndo(before){ undoS.push(before); if (undoS.length > 150) undoS.shift(); redoS.length = 0; histBtns(); scheduleSave(); }
+function histBtns(){ $('undo').disabled = !storia.puoAnnullare; $('redo').disabled = !storia.puoRipetere; }
+function pushUndo(before){ storia.ricorda(before); histBtns(); scheduleSave(); }
 function afterHistory(){ rebuild(); validateSel(); st.overlayDirty = true; refreshProps(); histBtns(); scheduleSave(); }
-function undo(){ if (!undoS.length) return; redoS.push(JSON.stringify(st.plan)); st.plan = normalize(JSON.parse(undoS.pop())); afterHistory(); }
-function redo(){ if (!redoS.length) return; undoS.push(JSON.stringify(st.plan)); st.plan = normalize(JSON.parse(redoS.pop())); afterHistory(); }
+function undo(){ const p = storia.annulla(JSON.stringify(st.plan)); if (p){ st.plan = p; afterHistory(); } }
+function redo(){ const p = storia.ripeti(JSON.stringify(st.plan)); if (p){ st.plan = p; afterHistory(); } }
 function mutate(fn){
   const before = JSON.stringify(st.plan);
   fn();

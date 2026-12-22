@@ -86,6 +86,38 @@ function migrate(p){
   return q;
 }
 
+/* Cosa sa leggere questa versione dell'app: normalize() butta via il resto. Chi aggiunge un campo al formato lo aggiunge
+   anche qui (il test «la piantina vera» se ne accorge se manca). */
+const CAMPI = {
+  piantina:['v','walls','columns','floors','rails','labels','furniture','sys','runs','groups','variants','active'],
+  walls:['id','x1','y1','x2','y2','k','col','tx','sa','sb','ops'], ops:['p','w','t','s','n','col','fc'],
+  columns:['id','x0','x1','y0','y1','col','tx'], floors:['id','name','m','col','pts'],
+  rails:['id','kind','h','col','tx','base','bcol','pw','fc','sa','sb','pts'], labels:['id','text','x','y','w','g'],
+  furniture:['id','type','x','y','rot','w','d','h','col','col2','o','pr','shop','url','own'],
+  sys:['id','t','x','y','z','rot','circ'], runs:['id','k','h','circ','pts'], groups:['id','name','m'], variants:['id','name','furniture','fin']
+};
+/** La piantina grezza contiene qualcosa che questa versione dell'app non conosce (l'ha salvata un'app più nuova)?
+    In quel caso non va riscritta: si perderebbe. Restituisce la prima cosa sconosciuta, o '' se si legge tutta. */
+function sconosciuto(p){
+  if (!p || typeof p !== 'object') return '';
+  if (typeof p.v === 'number' && p.v > PLAN_V) return 'formato ' + p.v;
+  const extra = (o, k) => Object.keys(o || {}).find(c => !CAMPI[k].includes(c));
+  const lista = (l, k, tipo) => {
+    for (const o of Array.isArray(l) ? l : []){
+      const c = extra(o, k); if (c) return k + '.' + c;
+      const t = tipo && tipo(o); if (t) return k + ' «' + t + '»';
+      const s = k === 'walls' ? lista(o.ops, 'ops') : k === 'variants' ? lista(o.furniture, 'furniture', arredo) : ''; if (s) return s;
+    }
+    return '';
+  };
+  const arredo = f => FURN[f.type] ? '' : String(f.type);
+  const c = extra(p, 'piantina'); if (c) return c;
+  return lista(p.walls, 'walls') || lista(p.columns, 'columns') || lista(p.rails, 'rails') || lista(p.labels, 'labels') || lista(p.groups, 'groups')
+    || lista(p.floors, 'floors', f => FLOORS[f.m] || f.m === 'colore' ? '' : String(f.m))
+    || lista(p.furniture, 'furniture', arredo) || lista(p.sys, 'sys', o => SYS[o.t] ? '' : String(o.t))
+    || lista(p.runs, 'runs', r => RUNK[r.k] ? '' : String(r.k)) || lista(p.variants, 'variants');
+}
+
 /** pulisce e completa una piantina grezza (JSON) dopo averla portata all'ultimo formato
     @returns {import('./piantina').Piantina} */
 function normalize(p){
@@ -317,4 +349,4 @@ function planToJson(p){
   return out.join('\n') + '\n';
 }
 
-export { PLAN_V, activeVar, isH, loadVariant, mergePlans, migrate, normalize, planToJson, snapWallEnds, storeActive, uid, variantPlan, wallJoin, wallRenderEnds, wallT };
+export { PLAN_V, activeVar, isH, loadVariant, mergePlans, migrate, normalize, planToJson, sconosciuto, snapWallEnds, storeActive, uid, variantPlan, wallJoin, wallRenderEnds, wallT };

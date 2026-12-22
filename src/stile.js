@@ -51,7 +51,7 @@ function applica(){
   });
   /* sul bianco le ombre del sole sembrano macchie: nel plastico le schiarisco, come una luce diffusa da studio */
   sun.shadow.intensity = stile === 'plastico' ? .45 : 1;
-  fatto = st.rev; nObj = n;
+  fatto = st.rev; nObj = n; st.matRev = (st.matRev || 0) + 1;      /* ambiente.js: le ombre della passeggiata dipendono dai materiali */
   st.redraw = Math.max(st.redraw, 4); st.shadowDirty = true;
 }
 

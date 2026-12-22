@@ -29,7 +29,7 @@ const AMB_KEY = 'piantina-ambiente';
    a destra dell’alto della piantina e il balcone su Via Mantova guarda a sud-sud-est (148°).
    Prima era 25°, dalla freccia della planimetria catastale. */
 const NORTH_PLAN = 32;
-const ambState = { night:0, winLit:0, day:1 };      // letto da contesto.js per accendere le finestre del quartiere
+const ambState = { night:0, winLit:0, day:1, indoor:0 };      // letto da contesto.js per accendere le finestre del quartiere
 const coarsePointer = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
 
 const amb = {
@@ -209,8 +209,11 @@ function buildRoomLights(){
    Le stesse due luci esistono sempre (accese solo in passeggiata di giorno), così i materiali non si ricompilano. */
 const winLights = [0, 1].map(() => {
   const l = new THREE.SpotLight('#eef4ff', 0, 9, Math.PI * .36, .9, 1.4);
-  l.castShadow = true; l.shadow.bias = -0.0015; l.shadow.normalBias = 0.02; l.shadow.radius = 5;
+  l.castShadow = true; l.shadow.bias = -0.004; l.shadow.normalBias = 0.05; l.shadow.radius = 5;
   l.shadow.camera.near = 0.3; l.shadow.camera.far = 9;
+  /* la luce che dalla finestra rimbalza su muri e soffitto: senza ombra, sfuma verso il fondo della stanza.
+     È figlia del faro: si accende, si spegne e si prepara (scheduleWarm) insieme a lui */
+  const b = new THREE.PointLight('#fdf8f0', 0, 6.5, 1.1); l.add(b); l.userData.bounce = b;
   scene.add(l); scene.add(l.target); l.visible = false; return l;
 });
 let winRoom = null, winKey = '', nearKey = '';
@@ -248,13 +251,48 @@ function updateWinLights(day){
       /* il faro sta 1,3 m fuori dalla finestra, poco sopra l'architrave, e guarda il pavimento 2 m dentro */
       l.position.set(X(r.cx) - r.nx * 1.3, HEAD + .5, Z(r.cy) - r.ny * 1.3);
       l.target.position.set(X(r.cx) + r.nx * 2, 0, Z(r.cy) + r.ny * 2); l.target.updateMatrixWorld();
+      l.userData.bounce.position.set(r.nx * 2.1, 1.6 - l.position.y, r.ny * 2.1);      /* 80 cm dentro la stanza */
     });
     st.shadowDirty = true;
   }
   let lit = 0;
   winLights.forEach(l => { const r = l.userData.r; if (!l.visible){ l.visible = true; st.shadowDirty = true; }
-    l.intensity = r ? day * 45 * clamp(r.w / 1.2, .6, 1.8) * (r.pf ? 1.25 : 1) : 0; if (r) lit++; });
+    l.intensity = r ? day * 90 * clamp(r.w / 1.2, .6, 1.8) * (r.pf ? 1.25 : 1) : 0;
+    l.userData.bounce.intensity = r ? day * 1.5 * clamp(r.w / 1.2, .6, 1.5) : 0; if (r) lit++; });
   ambState.winLit = lit ? day : 0;
+}
+/* L'occhio che si abitua: entrando in una stanza di giorno la vista si schiarisce, sul balcone torna normale.
+   Dentro, sul parquet lucido si specchiano muri e soffitto e non il cielo: riduco il riflesso azzurro,
+   che con il soffitto sopra dava al ciliegio un tono viola. */
+let expBase = 1, glossBase = 0, indoorKey = '';
+function updateIndoor(dt){
+  const f = st.mode === 'walk' && !st.editing ? roomAtCamera() : null;
+  const to = f && !/balcon|terrazz/i.test(f.name) ? 1 : 0, d = to - ambState.indoor;
+  if (d) ambState.indoor = Math.abs(d) < .01 ? to : ambState.indoor + d * Math.min(1, dt * 5);
+  const k = ambState.indoor * ambState.day, key = k.toFixed(3) + '|' + expBase + '|' + glossBase;
+  if (key === indoorKey) return;
+  indoorKey = key;
+  renderer.toneMappingExposure = expBase * (1 + INDOOR.exposure * k);
+  /* la vernice più opaca allarga il riflesso delle due luci di rimbalzo: niente punto luminoso sul pavimento */
+  GLOSSY.forEach(m => { m.envMapIntensity = glossBase * (1 - INDOOR.gloss * k); m.clearcoatRoughness = GLOSS_ROUGH + (INDOOR.rough - GLOSS_ROUGH) * k; });
+  st.redraw = Math.max(st.redraw, 4);
+}
+const INDOOR = { exposure:.35, gloss:.65, rough:.6 }, GLOSS_ROUGH = GLOSSY[0] ? GLOSSY[0].clearcoatRoughness : .09;
+/* Ombre in passeggiata. Di suo three fa fare l'ombra solo alle facce sul retro: per un muro è quella dentro casa,
+   e negli angoli fra due muri (o fra mobile e parete) passava una striscia di luce. Da dentro la fanno tutte le facce,
+   con un margine più largo contro le righe sulle superfici al sole. Da fuori resta com'era: lì gli angoli interni
+   non si vedono e il margine stretto tiene le ombre attaccate agli oggetti. */
+let walkShadowKey = '';
+function updateWalkShadows(){
+  const on = st.mode === 'walk' && !st.editing, key = (on ? 'in|' + st.rev : 'out') + '|' + (st.matRev || 0);
+  if (key === walkShadowKey) return;
+  walkShadowKey = key;
+  [MAING.f, MAING.w, MAING.u].forEach(g => g.traverse((/** @type {any} */ o) => {
+    if (!o.isMesh || !o.castShadow) return;
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.side === THREE.FrontSide) m.shadowSide = on ? THREE.DoubleSide : null; });
+  }));
+  sun.shadow.normalBias = on ? .07 : .025;
+  st.shadowDirty = true;
 }
 /* In passeggiata le tre luci di casa con l'ombra sono quelle più vicine (prima: le tre stanze più grandi) */
 function nearShadowLights(){
@@ -410,8 +448,8 @@ function applyAmbLook(){
   hemi.intensity = 0.1 + 0.62 * day + 0.2 * low * day;
   scene.environmentIntensity = 0.006 + 0.016 * day;     /* il cielo di Sky è in HDR: ne basta poco */
   /* il parquet verniciato riflette di più (la vernice lucida); di notte quasi niente */
-  GLOSSY.forEach(m => { if (m.envMap !== scene.environment){ m.envMap = scene.environment; } m.envMapIntensity = scene.environmentIntensity * 1.3; });
-  renderer.toneMappingExposure = 0.9 + (1 - day) * 0.5 + low * 0.15 * day;
+  GLOSSY.forEach(m => { if (m.envMap !== scene.environment){ m.envMap = scene.environment; } });
+  glossBase = scene.environmentIntensity * 1.3; expBase = 0.9 + (1 - day) * 0.5 + low * 0.15 * day;
   ambState.night = 1 - day; ambState.day = day;
   /* nebbia del colore dell’orizzonte */
   C1.set('#c9d8e6'); C2.set('#e7b48c'); FOGC.copy(C1).lerp(C2, low * day).lerp(new THREE.Color('#0b111d'), 1 - day);
@@ -445,7 +483,7 @@ function ambFrame(dt){
   }
   const look = amb.hour.toFixed(3) + amb.season + amb.north + amb.lights + amb.quality;
   if (look !== lastLook){ lastLook = look; applyAmbLook(); }      /* applyAmbLook aggiorna già i riflessi del cielo */
-  updateWinLights(ambState.day); nearShadowLights();
+  updateWinLights(ambState.day); nearShadowLights(); updateIndoor(dt); updateWalkShadows();
   nightMat.uniforms.uTime.value += dt;
   if (skyU.time) skyU.time.value += dt;
   /* ombre: ricalcolo solo se qualcosa si muove */
