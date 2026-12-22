@@ -174,7 +174,7 @@ function railJoinAt(r, p){
     for (const [q, q2] of ends){
       if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 10) continue;
       const oh = Math.abs(q2[1] - q[1]) <= Math.abs(q2[0] - q[0]);
-      return { horiz:oh, th:railThick(o), q };
+      return { horiz:oh, th:railThick(o), q, glazed:o.kind === 'glazed' };
     }
   }
   return null;
@@ -194,6 +194,26 @@ function railSpan(r, i, horiz){
     else      { if (atLo) lo = line + j.th / 2; else hi = line - j.th / 2; }
   });
   return [lo, hi];
+}
+/* Parte alta di una vetrata (vetro, telai, montanti). Dove due vetrate fanno angolo c’è un solo
+   montante d’angolo quadrato sul punto d’incontro: vetri e telai di entrambe si fermano sulle sue facce,
+   così niente sporge fuori e nulla si sovrappone. Ritorna lo span e per ogni estremo se è un angolo. */
+const GLAZE_POST = 3;
+function glazedUpperSpan(r, i, horiz){
+  const [lo0, hi0] = railSpan(r, i, horiz);
+  const a = r.pts[i], b = r.pts[i + 1], ax = horiz ? 0 : 1;
+  const mn = Math.min(a[ax], b[ax]);
+  let lo = lo0, hi = hi0, cLo = null, cHi = null;
+  const ends = [];
+  if (i === 0) ends.push(a);
+  if (i === r.pts.length - 2) ends.push(b);
+  ends.forEach(p => {
+    const j = railJoinAt(r, p);
+    if (!j || j.horiz === horiz || !j.glazed) return;
+    const line = j.q[ax];
+    if (p[ax] === mn){ lo = line + GLAZE_POST / 2; cLo = line; } else { hi = line - GLAZE_POST / 2; cHi = line; }
+  });
+  return { lo, hi, cLo, cHi };
 }
 /* Muri uguali (stesso tipo, colori e rivestimenti) che stanno sulla stessa linea e si toccano
    diventano un muro solo: niente giunte visibili né facce che sfarfallano */
@@ -236,11 +256,21 @@ function buildRail(r){
         ? box(p,q,c-th/2,c+th/2,h0,h1,m,wallsG,cast,recv,uv) : box(c-th/2,c+th/2,p,q,h0,h1,m,wallsG,cast,recv,uv);
       put(lo,hi,0,sill,5,rM,true,true,rUV);
       if (horiz) collide(lo,hi,c-2.5,c+2.5); else collide(c-2.5,c+2.5,lo,hi);
-      put(lo,hi,sill,H,0.7,glassMat,false,false);
-      put(lo,hi,sill,sill+0.05,3,frameMat,false,true);
-      put(lo,hi,H-0.06,H,3,frameMat,false,true);
-      const n = Math.max(1, Math.round((hi-lo)/pitchPx));
-      for (let k=0; k<=n; k++){ const q = lo + k*(hi-lo)/n; put(q-0.8,q+0.8,sill,H,3,frameMat,false,true); }
+      const u = glazedUpperSpan(r, i, horiz), ul = u.lo, uh = u.hi;
+      /* il vetro si ferma 2 mm prima del montante d'angolo: faccia contro faccia sfarfallava */
+      put(ul + (u.cLo !== null ? .05 : 0), uh - (u.cHi !== null ? .05 : 0), sill, H, 0.7, glassMat, false, false);
+      put(ul,uh,sill,sill+0.05,3,frameMat,false,true);
+      put(ul,uh,H-0.06,H,3,frameMat,false,true);
+      /* montante d’angolo: lo mette solo il tratto orizzontale, centrato sul punto d’incontro */
+      if (horiz) [u.cLo, u.cHi].forEach(q => { if (q !== null) put(q-GLAZE_POST/2,q+GLAZE_POST/2,sill,H,GLAZE_POST,frameMat,false,true); });
+      const n = Math.max(1, Math.round((uh-ul)/pitchPx));
+      for (let k=0; k<=n; k++){
+        if ((k === 0 && u.cLo !== null) || (k === n && u.cHi !== null)) continue;
+        const q = ul + k*(uh-ul)/n;
+        /* i montanti si tagliano solo verso il montante d'angolo; agli altri estremi sporgono come prima
+           (tagliati a filo, la loro testa coincideva con quella del vetro e sfarfallava) */
+        put(u.cLo !== null ? Math.max(ul, q-0.8) : q-0.8, u.cHi !== null ? Math.min(uh, q+0.8) : q+0.8, sill, H, 3, frameMat, false, true);
+      }
     } else {
       const [lo, hi] = railSpan(r, i, horiz);
       if (horiz){
@@ -337,10 +367,22 @@ function floorElev(px, py){
   });
   return t === null ? .06 : t;
 }
+/* Cappa sopra una base cucina o una penisola: la sua posizione lungo il mobile (metri, nel verso del mobile),
+   così il piano cottura si mette sotto la cappa e il lavello dall'altra parte */
+function hoodOver(f){
+  const a = -f.rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  let best;
+  st.plan.furniture.forEach(h => {
+    if (h.type !== 'cappa' && h.type !== 'cappaisola') return;
+    const dx = X(h.x) - X(f.x), dz = Z(h.y) - Z(f.y), lx = dx * c - dz * s, lz = dx * s + dz * c;
+    if (Math.abs(lx) < f.w / 2 && Math.abs(lz) < f.d / 2 + .5 && (best === undefined || Math.abs(lz) < best.z)) best = { x:lx, z:Math.abs(lz) };
+  });
+  return best ? best.x : undefined;
+}
 function buildFurn(f, noCollide){
   const d = FURN[f.type]; if (!d) return;
   const g = new THREE.Group();
-  d.draw(g, f.w, f.d, f.h, f.col || d.c, f.col2 || d.c2, furnOptions(f));
+  d.draw(g, f.w, f.d, f.h, f.col || d.c, f.col2 || d.c2, Object.assign(furnOptions(f), d.hob ? { cappa:hoodOver(f) } : {}));
   separateFaces(g);
   g.position.set(X(f.x), floorElev(f.x, f.y) + (d.z || 0), Z(f.y));
   g.rotation.y = -f.rot * Math.PI / 180;
