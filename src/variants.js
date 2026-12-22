@@ -38,7 +38,7 @@ function switchVariant(id){
   flash('Versione: ' + activeVar(st.plan).name);
 }
 /* dalla scheda della stanza */
-document.addEventListener('piantina:versione', e => switchVariant(e.detail));
+document.addEventListener('piantina:versione', e => switchVariant(/** @type {CustomEvent} */ (e).detail));
 function newVariant(empty){
   const cur = activeVar(st.plan), id = uid();
   const base = empty ? 'Nuova versione' : cur.name + ' (copia)';

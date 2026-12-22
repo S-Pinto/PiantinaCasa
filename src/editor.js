@@ -9,7 +9,9 @@ import { controls, hintEl, setEditLow, setHint, setMode, updateLow } from './vie
 import { narrowUI, refreshProps } from './props.js';
 import { setCompare } from './variants.js';
 import { flushSave, scheduleSave } from './storage.js';
-import { RUNK, SYS, fmtM, layerOn, placeSys, runKind, runLen, setLayer, sysHit, sysType, wallSnap } from './impianti.js';
+import { storia } from './storia.js';
+import { RUNK, SYS } from './catalogo-impianti.js';
+import { fmtM, layerOn, placeSys, runKind, runLen, setLayer, sysHit, sysType, wallSnap } from './impianti.js';
 import { pickFaces } from './gruppi.js';
 
 /* =========================================================================
@@ -354,12 +356,11 @@ function getHandles(){
 }
 
 /* ---------- storia (annulla / ripeti) ---------- */
-const undoS = [], redoS = [];
-function histBtns(){ $('undo').disabled = !undoS.length; $('redo').disabled = !redoS.length; }
-function pushUndo(before){ undoS.push(before); if (undoS.length > 150) undoS.shift(); redoS.length = 0; histBtns(); scheduleSave(); }
+function histBtns(){ $('undo').disabled = !storia.puoAnnullare; $('redo').disabled = !storia.puoRipetere; }
+function pushUndo(before){ storia.ricorda(before); histBtns(); scheduleSave(); }
 function afterHistory(){ rebuild(); validateSel(); st.overlayDirty = true; refreshProps(); histBtns(); scheduleSave(); }
-function undo(){ if (!undoS.length) return; redoS.push(JSON.stringify(st.plan)); st.plan = normalize(JSON.parse(undoS.pop())); afterHistory(); }
-function redo(){ if (!redoS.length) return; undoS.push(JSON.stringify(st.plan)); st.plan = normalize(JSON.parse(redoS.pop())); afterHistory(); }
+function undo(){ const p = storia.annulla(JSON.stringify(st.plan)); if (p){ st.plan = p; afterHistory(); } }
+function redo(){ const p = storia.ripeti(JSON.stringify(st.plan)); if (p){ st.plan = p; afterHistory(); } }
 function mutate(fn){
   const before = JSON.stringify(st.plan);
   fn();
@@ -369,7 +370,8 @@ function mutate(fn){
 $('undo').addEventListener('click', undo);
 $('redo').addEventListener('click', redo);
 
-function flash(msg, ms){ hintEl.textContent = msg; hintEl.hidden = false; clearTimeout(flash.t); flash.t = setTimeout(setHint, ms || 2400); }
+let flashT = 0;
+function flash(msg, ms){ hintEl.textContent = msg; hintEl.hidden = false; clearTimeout(flashT); flashT = setTimeout(setHint, ms || 2400); }
 
 /* ---------- modifiche sugli elementi ---------- */
 function shiftItem(type, obj, dx, dy){
@@ -489,7 +491,7 @@ function setTool(t){
   if (t === 'sys') setLayer(SYS[sysType].l, true);
   if (t === 'run') setLayer(RUNK[runKind].l, true);
   st.drag = null; st.draft = null; snapLines.length = 0; readout('');
-  document.querySelectorAll('#dock button[data-tool]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === t)));
+  document.querySelectorAll('#dock button[data-tool]').forEach((/** @type {HTMLElement} */ b) => b.setAttribute('aria-pressed', String(b.dataset.tool === t)));
   canvas.style.cursor = t === 'select' ? 'default' : 'crosshair';
   st.overlayDirty = true; refreshProps();
 }
@@ -498,7 +500,7 @@ function setLevel(l){
   st.level = l;
   if (l === 'pareti') st.wallFurn = false;             /* entrando nei muri gli arredi si nascondono sempre */
   try { localStorage.setItem(LEVEL_KEY, l); } catch(_){}
-  document.querySelectorAll('#levels button[data-level]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.level === l)));
+  document.querySelectorAll('#levels button[data-level]').forEach((/** @type {HTMLElement} */ b) => b.setAttribute('aria-pressed', String(b.dataset.level === l)));
   document.body.dataset.level = l;
   if (l === 'impianti' && !Object.keys(layerOn).some(k => layerOn[k])) setLayer('el', true);
   buildTools();
@@ -975,7 +977,7 @@ function setEditing(on){
   if (on === st.editing) return;
   st.editing = on;
   if (on && st.cmpId) setCompare(null);
-  document.querySelectorAll('.edit-only').forEach(e => { e.hidden = !on; });
+  document.querySelectorAll('.edit-only').forEach((/** @type {HTMLElement} */ e) => { e.hidden = !on; });
   document.body.dataset.editing = on ? '1' : '0';
   $('btnEdit').setAttribute('aria-pressed', String(on));
   $('editLbl').textContent = on ? 'Fine' : 'Modifica';

@@ -42,6 +42,7 @@ function limb(a, b, r0, r1, col, rings){
    colore che va dallo scuro (sotto, dentro) al chiaro (sopra), con macchie di foglie più chiare */
 function lobe(cx, cy, cz, sx, sy, sz, crown, dark, light, opt){
   opt = opt || {};
+  /** @type {THREE.BufferGeometry} */
   let g = new THREE.IcosahedronGeometry(1, opt.detail ?? 2);
   g.deleteAttribute('normal'); g.deleteAttribute('uv');
   g = mergeVertices(g);

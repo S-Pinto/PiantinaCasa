@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { pbr } from './pbr.js';
 
 /* Prestazioni: la scena è fatta di centinaia di piccoli pezzi (muri, davanzali, montanti, facciate…).
    Ogni pezzo costa una chiamata di disegno alla scheda video, anche se è fermo.
@@ -116,13 +117,30 @@ function tintable(m){
     && m.opacity === 1 && !m.alphaTest;
 }
 function tintMat(m){
-  const k = [m.roughness, m.metalness, m.side, m.flatShading, m.envMapIntensity, m.wireframe, m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits, m.depthWrite, m.colorWrite].join('|');
+  const fp = m.userData.pbr;
+  const k = [m.roughness, m.metalness, m.side, m.flatShading, m.envMapIntensity, m.wireframe, m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits, m.depthWrite, m.colorWrite, fp ? fp.key : ''].join('|');
   let t = tintCache.get(k);
   if (!t){
     t = m.clone(); t.color.setRGB(1, 1, 1); t.vertexColors = true; t.name = 'tinta';
+    t.userData = {};
+    if (fp) pbr(t, fp.key, fp.o);          /* tessuto: rilievo e ruvidità della foto, il colore resta sui vertici */
     tintCache.set(k, t);
   }
   return t;
+}
+/* UV in metri proiettate dal lato che la faccia guarda (come worldUV in build.js): la trama del tessuto ha la
+   stessa grandezza su un cuscino e su un divano lungo, invece di allungarsi con la faccia */
+function metricUV(g, sc){
+  const p = g.attributes.position, n = g.attributes.normal; if (!n) return;
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++){
+    const x = p.getX(i) * sc.x, y = p.getY(i) * sc.y, z = p.getZ(i) * sc.z;
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+    if (ay >= ax && ay >= az){ uv[2*i] = x; uv[2*i+1] = z; }
+    else if (ax >= az){ uv[2*i] = z; uv[2*i+1] = y; }
+    else { uv[2*i] = x; uv[2*i+1] = y; }
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }
 function tintMesh(o){
   if (Array.isArray(o.material) || !tintable(o.material)) return;
@@ -130,6 +148,7 @@ function tintMesh(o){
   const a = new Float32Array(n * 3);
   for (let i = 0; i < n; i++){ a[3*i] = c.r; a[3*i+1] = c.g; a[3*i+2] = c.b; }
   g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  if (o.material.userData.pbr) metricUV(g, o.scale);
   o.geometry = g; o.material = tintMat(o.material);
 }
 

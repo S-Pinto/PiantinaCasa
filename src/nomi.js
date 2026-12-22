@@ -71,7 +71,7 @@ function roomTags(){
 let tagItems = [];
 function buildNames(){
   namesRev = st.rev; namesSizeKey = '';
-  namesG.children.slice().forEach(o => { namesG.remove(o); if (o.isLine) o.geometry.dispose(); if (o.isSprite) o.material.dispose(); });
+  namesG.children.slice().forEach((/** @type {any} */ o) => { namesG.remove(o); if (o.isLine) o.geometry.dispose(); if (o.isSprite) o.material.dispose(); });
   tagItems = roomTags().sort((a, b) => b.area - a.area).map(t => {
     const mk = sub => {
       const tx = nameTexture(t.name, sub);
@@ -138,7 +138,7 @@ function namesFrame(){
      ai piedi: il nome della stanza c'è già accanto alla mappa */
   const flat = st.editing;
   /* in modifica (vista dall’alto) i nomi stanno sopra agli arredi, così non spariscono sotto un divano */
-  labelsG.children.forEach(m => { if (!m.userData.street){ m.visible = flat; m.material.depthTest = !st.editing; m.renderOrder = st.editing ? 7 : 2; } });
+  labelsG.children.forEach((/** @type {any} */ m) => { if (!m.userData.street){ m.visible = flat; m.material.depthTest = !st.editing; m.renderOrder = st.editing ? 7 : 2; } });
 }
 
 export { namesFrame, roomTags };

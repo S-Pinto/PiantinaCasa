@@ -1,0 +1,38 @@
+{
+ "cemento": {
+  "asset": "concrete_floor_01",
+  "m": 2.0
+ },
+ "cotto": {
+  "asset": "terracotta_floor_tiles",
+  "m": 2.08
+ },
+ "esterno": {
+  "asset": "concrete_tiles",
+  "m": 1.85
+ },
+ "gres": {
+  "asset": "laminate_floor_02",
+  "m": 1.7
+ },
+ "intonaco": {
+  "asset": "white_plaster_02",
+  "m": 1.0
+ },
+ "mattoni": {
+  "asset": "brick_wall_13",
+  "m": 2.0
+ },
+ "mosaico": {
+  "asset": "marble_mosaic_tiles",
+  "m": 2.0
+ },
+ "pietra": {
+  "asset": "marble_01",
+  "m": 1.5
+ },
+ "tessuto": {
+  "asset": "rough_linen",
+  "m": 0.271
+ }
+}

@@ -1,5 +1,6 @@
 import { $, S, clamp, st } from './core.js';
 import { btn, el, fld, note, numIn, section, selIn, txtIn } from './dom.js';
+import { fotoUrl } from './pbr.js';
 import { TEXDEF, cherryBase, gresBase, makeHerringbone, makeMosaicParquet, makeTerracotta, texCanvas } from './textures.js';
 import { FLOORS } from './materials.js';
 import { CATS, FURN, furnOptions } from './furniture.js';
@@ -7,7 +8,8 @@ import { activeVar, isH } from './model.js';
 import { labelWpx } from './build.js';
 import { setHint } from './views.js';
 import { clearTxt, clearances, deleteSel, duplicateSel, fmtLen, furnHalf, mutate, obstacleFaces, revealSel, rightAngle, selItem, selectStacked, setSel, splitRail, wallGaps } from './editor.js';
-import { RUNK, SYS, buildRunCatalog, buildSysCatalog, runKind, setCatLayer, sysProps, sysType } from './impianti.js';
+import { RUNK, SYS } from './catalogo-impianti.js';
+import { buildRunCatalog, buildSysCatalog, runKind, setCatLayer, sysProps, sysType } from './impianti.js';
 import { buildGroupPanel, wallGroupLinks } from './gruppi.js';
 import { eur, spesaSum } from './spesa.js';
 
@@ -27,7 +29,11 @@ let sheetKey = '';
 
 const PALETTE = ['#ffffff','#efede8','#e6d9c3','#d3bf9a','#c4a98a','#b9c7b2','#9db4c9','#d5dde2','#9aa5b1','#69707b','#3a4048','#1d252d','#d98b73','#a63a2b','#2f6f8f','#4b7f52','#e2bd4f','#e8c6c6'];
 const thumbCache = {};
+/* materiali che nella scena usano la foto (pbr.js): la miniatura è la stessa foto */
+const THUMB_FOTO = { 'f:gres':'gres', 'f:pietra':'pietra', 'f:cotto':'cotto', 't:pietra':'pietra', 't:mattoni':'mattoni', 't:mosaico':'mosaico' };
 function thumb(id){
+  const foto = THUMB_FOTO[id] && fotoUrl(THUMB_FOTO[id]);
+  if (foto) return foto;
   if (thumbCache[id]) return thumbCache[id];
   const cv = document.createElement('canvas'); cv.width = cv.height = 72;
   const g = cv.getContext('2d');
@@ -268,7 +274,7 @@ function refreshProps(){
       add(fld('Larghezza di ogni vetro (m)', numIn(pw, .05, .2, v => mutate(() => { r.pw = clamp(v, .2, 4); }))));
       const seg = el('div','segs');
       [[1.6,'Grandi'],[1,'1 al metro'],[.5,'2 al metro'],[.33,'3 al metro']].forEach(q => {
-        const b = el('button', null, q[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(Math.abs(pw - q[0]) < .01));
+        const b = el('button', null, q[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(Math.abs(pw - /** @type {number} */ (q[0])) < .01));
         b.addEventListener('click', () => mutate(() => { r.pw = q[0]; }));
         seg.appendChild(b);
       });

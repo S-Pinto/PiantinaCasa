@@ -1,5 +1,6 @@
 import { $, st } from './core.js';
-import { activeVar, mergePlans, normalize, planToJson } from './model.js';
+import { activeVar, mergePlans, normalize, planToJson, sconosciuto } from './model.js';
+import { storia } from './storia.js';
 import { rebuild } from './build.js';
 import { flash, pushUndo, validateSel } from './editor.js';
 import { refreshProps } from './props.js';
@@ -172,48 +173,31 @@ async function initStorage(){
 $('save').addEventListener('click', saveNow);
 
 /* ---------- salvataggio dentro il file (versione condivisa) ---------- */
-const HEAD_HTML = "<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<title>Appartamento di Via Verona, piantina in 3D</title>\n<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n<link href=\"https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap\" rel=\"stylesheet\">\n";
-/* Un unico file HTML con stile, codice e piantina dentro (three.js arriva dalla CDN).
-   Dal sito il codice è diviso in moduli: li scarico e li unisco (vedi bundleModules).
-   Da un file già unito riuso il suo stesso codice. */
+/* Un unico file HTML con stile, codice, three.js e piantina dentro: si apre anche senza internet.
+   Lo scheletro è il file unico costruito da Vite (dist/file/index.html, vedi vite.config.js): dal sito lo scarico,
+   da un file già scaricato riuso la pagina stessa. In tutti e due i casi tolgo l'interfaccia già montata e la
+   vecchia piantina e ci metto quella nuova. */
+const FILE_URL = 'file/index.html';
+async function fileSkeleton(){
+  if (document.getElementById('plan-data')) return '<!doctype html>\n' + document.documentElement.outerHTML;
+  return fetchText(new URL(FILE_URL, document.baseURI).href);
+}
 async function buildHtml(planObj, o){
   const json = JSON.stringify({ ts:Date.now(), plan:planObj, view:(o && o.view) ? 1 : undefined }).replace(/</g, '\\u003c');
-  const cssEl = $('appcss'), appEl = $('app'), mapEl = document.querySelector('script[type="importmap"]');
-  const css = cssEl.tagName === 'STYLE' ? cssEl.textContent : await fetchText(cssEl.href);
-  const js = (appEl && appEl.textContent.trim()) ? appEl.textContent : await bundleModules(new URL('./main.js', import.meta.url).href);
-  const markup = $('body-src').innerHTML;
-  const end = '<' + '/script>';
-  return '<!doctype html>\n<html lang="it">\n<head>\n' + HEAD_HTML + '<style id="appcss">' + css + '</style>\n' +
-    '<script type="importmap">' + mapEl.textContent.trim() + end + '\n</head>\n<body>\n' +
-    '<template id="body-src">' + markup + '</template>\n' +
-    '<script id="plan-data" type="application/json">' + json + end + '\n' +
-    '<script type="module" id="app">' + js.replace(/<\/script/gi, '<\\/script') + end + '\n</body>\n</html>\n';
+  const doc = new DOMParser().parseFromString(await fileSkeleton(), 'text/html');
+  if (!doc.getElementById('body-src') || !doc.querySelector('script[type="module"]')) throw new Error('scheletro del file non valido');
+  /* nel body resta solo il modello dell'interfaccia (template) e il codice */
+  [...doc.body.children].forEach(e => { if (e.id !== 'body-src' && e.tagName !== 'SCRIPT') e.remove(); });
+  [...doc.body.attributes].forEach(a => doc.body.removeAttribute(a.name));      /* stato della pagina (data-editing, data-card…) */
+  const old = doc.getElementById('plan-data'); if (old) old.remove();
+  const pd = doc.createElement('script'); pd.id = 'plan-data'; pd.type = 'application/json'; pd.textContent = json;
+  doc.body.appendChild(pd);
+  return '<!doctype html>\n' + doc.documentElement.outerHTML + '\n';
 }
 async function fetchText(url){
   const r = await fetch(url, { cache:'no-cache' });
   if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + url);
   return r.text();
-}
-/* Unisce i moduli in un solo script, nell’ordine in cui il browser li eseguirebbe.
-   Funziona perché i moduli seguono due regole: import ed export su una riga sola
-   ("import { a, b } from './x.js';" ed "export { a, b };" in fondo) e nomi globali tutti diversi. */
-async function bundleModules(entry){
-  const seen = new Set(), parts = [], external = [];
-  async function visit(url){
-    if (seen.has(url)) return;
-    seen.add(url);
-    const code = await fetchText(url);
-    const re = /^import\s.*?\sfrom\s+'([^']+)';[ \t]*$/gm;
-    let m;
-    while ((m = re.exec(code))){
-      if (m[1].startsWith('.')) await visit(new URL(m[1], url).href);
-      else if (external.indexOf(m[0]) < 0) external.push(m[0]);
-    }
-    const body = code.replace(/^import\s.*?\sfrom\s+'[^']+';[ \t]*$/gm, '').replace(/^export\s*\{[^}]*\};?[ \t]*$/gm, '');
-    parts.push('/* ---- ' + url.split('/').pop() + ' ---- */\n' + body.trim() + '\n');
-  }
-  await visit(entry);
-  return '\n' + external.join('\n') + '\n\n' + parts.join('\n');
 }
 async function saveToFile(){
   if (!st.artifactApi){
@@ -301,12 +285,25 @@ async function ghFetch(method, body, conditional){
   const r = await fetch(url, { method, cache:'no-store', headers, body:body ? JSON.stringify(body) : undefined });
   if (r.status === 304) return null;
   const data = await r.json().catch(() => ({}));
-  if (!r.ok){ const e = new Error(data.message || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+  if (!r.ok){ const e = Object.assign(new Error(data.message || ('HTTP ' + r.status)), { status:r.status }); throw e; }
   if (method === 'GET') ghEtag = r.headers.get('ETag') || '';
   return data;
 }
+/* La piantina su GitHub contiene cose che questa versione dell'app non conosce (un dispositivo rimasto aperto da prima
+   di un aggiornamento). Leggerla va bene, riscriverla le cancellerebbe per tutti: da qui non salvo più sul sito finché
+   la pagina non viene ricaricata. Le modifiche restano sul dispositivo e si uniscono da sole dopo l'aggiornamento. */
+let appVecchia = false, avvisato = false;
+const MSG_VECCHIA = 'Questa app non è aggiornata: chiudila e riaprila per salvare su tutti i dispositivi. Le tue modifiche restano qui.';
+function fermoVecchia(auto){
+  pushWanted = false; clearTimeout(pushTimer);
+  if (!ghToken()) return;                              /* dispositivo non collegato: tanto non scrive sul sito */
+  if (!avvisato || !auto) flash(MSG_VECCHIA, 7000);
+  avvisato = true; syncErr = MSG_VECCHIA;
+}
 function readRemote(cur){
-  const remote = normalize(JSON.parse(b64decode(cur.content || '')));
+  const grezza = JSON.parse(b64decode(cur.content || '')), remote = normalize(grezza), nuovo = sconosciuto(grezza);
+  if (nuovo && !appVecchia) console.warn('La piantina su GitHub è di una versione più nuova dell’app:', nuovo);
+  appVecchia = !!nuovo;
   if (!remote.walls.length) throw new Error('piantina vuota su GitHub');
   return remote;
 }
@@ -315,6 +312,7 @@ function adoptRemote(remote, remoteJson){
   const mine = JSON.stringify(st.plan);
   let n = remote, merged = false;
   if (mine !== st.publishedJson && mine !== remoteJson){ n = mergePlans(normalize(JSON.parse(st.publishedJson)), st.plan, remote); merged = true; }
+  storia.arrivo(st.publishedJson, remoteJson);
   st.publishedJson = remoteJson;
   const changed = JSON.stringify(n) !== mine;
   if (changed){ st.plan = n; rebuild(); validateSel(); st.overlayDirty = true; refreshProps(); }
@@ -330,9 +328,10 @@ async function pullRemote(){
   try {
     const cur = await ghFetch('GET', null, true);
     syncErr = ''; lastOk = Date.now();
-    if (!cur) return;                                   /* 304: niente di nuovo */
+    if (!cur){ if (appVecchia) fermoVecchia(true); else pushRimaste(); return; }      /* 304: niente di nuovo */
     const remote = readRemote(cur), remoteJson = JSON.stringify(remote);
-    if (remoteJson === st.publishedJson) return;
+    if (appVecchia) fermoVecchia(true);
+    if (remoteJson === st.publishedJson){ pushRimaste(); return; }
     if (busyEditing()){ ghEtag = ''; setTimeout(pullRemote, 3000); return; }
     const r = adoptRemote(remote, remoteJson);
     saveLocal(saveRecord(Date.now()));
@@ -346,8 +345,10 @@ async function pullRemote(){
     if (e && e.status !== 403 && navigator.onLine !== false) console.warn('Sincronizzazione: lettura non riuscita', e);
   } finally { pulling = false; updateFileNote(); }
 }
+/* modifiche rimaste solo qui (fatte senza rete, o con l'app da aggiornare, e poi chiusa): le salvo per tutti adesso */
+function pushRimaste(){ if (!pushWanted && JSON.stringify(st.plan) !== st.publishedJson) schedulePush(1500); }
 function schedulePush(ms){
-  if (!syncOn() || !ghToken()) return;
+  if (!syncOn() || !ghToken() || appVecchia) return;
   pushWanted = true; clearTimeout(pushTimer);
   pushTimer = setTimeout(() => { if (busyEditing() || ghBusy || pulling) schedulePush(3000); else saveToGitHub(true); }, ms == null ? PUSH_DELAY : ms);
   syncState();
@@ -361,18 +362,20 @@ async function saveToGitHub(auto){
     for (let attempt = 0; attempt < 3; attempt++){
       const cur = await ghFetch('GET');
       const remote = readRemote(cur), remoteJson = JSON.stringify(remote);
+      if (appVecchia){ fermoVecchia(auto); return; }
       let mine = st.plan, merged = false;
+      const inizio = JSON.stringify(st.plan);
       /* qualcuno (un altro dispositivo, o un aggiornamento del sito) ha cambiato la piantina da quando l'hai aperta */
       if (remoteJson !== st.publishedJson && remoteJson !== JSON.stringify(st.plan)){
         mine = mergePlans(normalize(JSON.parse(st.publishedJson)), st.plan, remote); merged = true;
       }
       const text = planToJson(mine);
-      if (JSON.stringify(normalize(JSON.parse(text))) === remoteJson){ finishGh(mine, remoteJson, merged, false, auto); return; }
+      if (JSON.stringify(normalize(JSON.parse(text))) === remoteJson){ finishGh(mine, remoteJson, merged, false, auto, inizio, remoteJson); return; }
       try {
         await ghFetch('PUT', { message:'Piantina: modifiche salvate dall’app (' + deviceName() + ')', content:b64encode(text), sha:cur.sha, branch:GH_BRANCH });
       } catch(e){ if ((e.status === 409 || e.status === 422) && attempt < 2) continue; throw e; }   /* scritta da un altro proprio ora: riprovo */
       ghEtag = '';
-      finishGh(mine, JSON.stringify(normalize(JSON.parse(text))), merged, true, auto);
+      finishGh(mine, JSON.stringify(normalize(JSON.parse(text))), merged, true, auto, inizio, remoteJson);
       return;
     }
   } catch(e){
@@ -396,8 +399,12 @@ async function saveToGitHub(auto){
     }
   } finally { ghBusy = false; b.disabled = false; updateFileNote(); }
 }
-function finishGh(plan, newPublished, merged, wrote, auto){
-  if (plan !== st.plan){ st.plan = plan; rebuild(); validateSel(); st.overlayDirty = true; refreshProps(); }
+/* inizio: com'era qui la piantina quando ho cominciato a salvare; arrivata: quella trovata su GitHub */
+function finishGh(plan, newPublished, merged, wrote, auto, inizio, arrivata){
+  if (merged) storia.arrivo(st.publishedJson, arrivata);
+  if (plan !== st.plan){
+    /* se hai modificato ancora mentre salvavo, anche quelle modifiche vanno tenute */
+    st.plan = JSON.stringify(st.plan) === inizio ? plan : mergePlans(normalize(JSON.parse(inizio)), st.plan, plan); rebuild(); validateSel(); st.overlayDirty = true; refreshProps(); }
   st.publishedJson = newPublished;
   pushWanted = JSON.stringify(st.plan) !== newPublished;   /* modificata ancora mentre salvavo: salvo di nuovo */
   if (pushWanted) schedulePush(2000);
@@ -441,7 +448,7 @@ async function showQr(){
   const box = $('qrbox'); if (!box.hidden){ box.hidden = true; return; }
   box.hidden = false; $('qrImg').textContent = 'Preparo il codice…';
   try {
-    const mod = await import('https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.mjs');
+    const mod = await import('qrcode-generator');
     const qr = mod.default(0, 'M'); qr.addData(linkUrl()); qr.make();
     const img = new Image(); img.alt = 'Codice QR per collegare un altro dispositivo'; img.src = qr.createDataURL(6, 2);
     $('qrImg').textContent = ''; $('qrImg').appendChild(img);

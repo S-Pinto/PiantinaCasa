@@ -19,19 +19,19 @@
     "_nota": "ditoPx: pulsante più piccolo comodo sul telefono (avviso); copertiAmmessi: selettori che possono coprire altri pulsanti; ammessi: [{el, tipo}] problemi accettati"
   },
   "prestazioni": {
-    "_nota": "Valori di main al 15/12/2026 più circa il 15%. Chiamate, triangoli, memoria e dati bloccano; avvio e fotogramma sono solo avvisi.",
+    "_nota": "Valori di main al 15/12/2026 più circa il 15%. Chiamate, triangoli, memoria e dati bloccano; avvio e fotogramma sono solo avvisi. 21/12/2026: dati e texture alzati per i materiali fotografici (textures/, misurati 3,65 MB e 85 texture al computer, 3,49 MB e 57 al telefono, più il 15%). 22/12/2026: passeggiata alzata per il pavimento che riflette, che ridisegna la stanza allo specchio (334 chiamate e 366 mila triangoli al computer, 207 e 243 al telefono, più il 15%).",
     "computer": {
       "avvioS": 20,
-      "scaricatiMB": 3.2,
+      "scaricatiMB": 4.2,
       "chiamate": {
         "prospettiva": 580,
         "pianta": 470,
-        "passeggiata": 330
+        "passeggiata": 385
       },
       "triangoliK": {
         "prospettiva": 270,
         "pianta": 270,
-        "passeggiata": 260
+        "passeggiata": 420
       },
       "fotogrammaMs": {
         "prospettiva": 2000,
@@ -39,21 +39,21 @@
         "passeggiata": 2000
       },
       "geometrie": 270,
-      "texture": 80,
+      "texture": 98,
       "heapMB": 35
     },
     "telefono": {
       "avvioS": 12,
-      "scaricatiMB": 3.2,
+      "scaricatiMB": 4,
       "chiamate": {
         "prospettiva": 210,
         "pianta": 200,
-        "passeggiata": 150
+        "passeggiata": 240
       },
       "triangoliK": {
         "prospettiva": 135,
         "pianta": 135,
-        "passeggiata": 130
+        "passeggiata": 280
       },
       "fotogrammaMs": {
         "prospettiva": 500,
@@ -61,7 +61,7 @@
         "passeggiata": 400
       },
       "geometrie": 235,
-      "texture": 55,
+      "texture": 66,
       "heapMB": 30
     },
     "perdite": {

@@ -2,7 +2,7 @@
 
 /* L’interfaccia vive in un <template> inerte: la copio nella pagina e tengo l’originale intatto,
    così posso rigenerare il documento quando salvo la piantina in un file HTML. */
-(function(){ const t = document.getElementById('body-src'); document.body.insertBefore(t.content.cloneNode(true), document.body.firstChild); })();
+(function(){ const t = /** @type {HTMLTemplateElement} */ (document.getElementById('body-src')); document.body.insertBefore(t.content.cloneNode(true), document.body.firstChild); })();
 
 /* Misure: tutto è espresso in pixel della piantina originale (x a destra, y in basso, nord in alto).
    1 px = 4 cm. */
@@ -13,6 +13,8 @@ const WELL = { x0:301, x1:340, y0:42, y1:132 };      /* altezza dei soffitti dal
 const X = px => (px - CX) * S;
 const Z = py => (py - CY) * S;
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+/** Elemento della pagina per id (any: ogni pannello usa le proprietà del suo tipo, input, canvas, dialog…)
+    @type {(id: string) => any} */
 const $ = id => document.getElementById(id);
 
 function pointInPoly(x, y, pts){
@@ -44,7 +46,7 @@ const st = {
   mode: 'orbit',         // 'orbit' | 'plan' | 'walk'
   editing: false,
   tool: 'select', sel: null, wset: null, stack: null, drag: null, draft: null, finishSide: 'both',
-  needRebuild: false, overlayDirty: false,
+  needRebuild: /** @type {boolean | 'furn'} */ (false), overlayDirty: false,
   cmpId: null,           // versione mostrata nel confronto affiancato
   tween: null,           // animazione della camera
   yaw: Math.PI, pitch: 0,
@@ -56,7 +58,8 @@ const st = {
   shadowDirty: true,     // le ombre vanno ricalcolate al prossimo fotogramma
   redraw: 12,            // fotogrammi ancora da disegnare: se la scena è ferma non ridisegno (all’avvio ne bastano pochi)
   fastMotion: false,     // su schede video lente, mentre la camera si muove salto l’occlusione ambientale
-  pano: false            // Panorama 3D attivo
+  pano: false,           // Panorama 3D attivo
+  foto: false            // Foto realistica aperta (foto.js disegna al posto del ciclo normale)
 };
 
 export { $, CX, CY, H, HEAD, S, SILL, WELL, X, Z, byId, clamp, clone, isRectPts, pointInPoly, polyArea, segDist, st };

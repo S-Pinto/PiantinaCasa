@@ -9,7 +9,8 @@ import { EYE } from './walk.js';
 import { amb } from './ambiente.js';
 import { OUTDOOR, SKIP, misFmtA, roomInfo, selectRoom, setMeasures } from './misure.js';
 import { roomTags } from './nomi.js';
-import { LAYERS, SYS, setLayer } from './impianti.js';
+import { LAYERS, SYS } from './catalogo-impianti.js';
+import { setLayer } from './impianti.js';
 
 /* Casa: la bussola che riporta la vista su tutta la casa, la scheda di una stanza quando la tocchi,
    e la pagina «Casa» con le stanze e gli impianti, primo passo verso l’app per la domotica. */
@@ -126,7 +127,7 @@ function fillCard(f){
 /* contorno della stanza sul pavimento e, se scelto un tipo di arredo, le sue scatole */
 const boxGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
 function drawHl(f, fl){
-  cardHl.children.slice().forEach(o => { cardHl.remove(o); if (o.geometry !== boxGeo) o.geometry.dispose(); });
+  cardHl.children.slice().forEach((/** @type {any} */ o) => { cardHl.remove(o); if (o.geometry !== boxGeo) o.geometry.dispose(); });
   const p = f.pts.map(q => new THREE.Vector3(X(q[0]), 0.14, Z(q[1]))); p.push(p[0].clone());
   const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(p), hlMat); ln.renderOrder = 12; cardHl.add(ln);
   if (cardPick) fl.filter(o => furnName(o) === cardPick).forEach(o => {
@@ -174,7 +175,7 @@ function openCard(f){
 function closeCard(back){
   const was = !!cardRoom;
   cardEl.hidden = true; cardRoom = null; cardPick = null; st.cardOpen = false; document.body.dataset.card = '0';
-  cardHl.children.slice().forEach(o => { cardHl.remove(o); if (o.geometry !== boxGeo) o.geometry.dispose(); });
+  cardHl.children.slice().forEach((/** @type {any} */ o) => { cardHl.remove(o); if (o.geometry !== boxGeo) o.geometry.dispose(); });
   if (st.roomFocus){ st.roomFocus = false; updateLow(); }
   /* la vista torna dov’era prima di entrare nella stanza */
   if (was && back !== false && cardBack && cardBack.mode === st.mode && !st.editing && !st.cmpId && st.mode !== 'walk')
@@ -247,7 +248,7 @@ function fillHome(){
   stat('Superficie interna', misFmtA(tin)); stat('Balconi e veranda', misFmtA(tout));
   stat('Stanze', String(tags.filter(t => !OUTDOOR.test(t.name)).length)); stat('Arredi', String(st.plan.furniture.length));
   const grid = $('hrooms'); grid.textContent = '';
-  tags.slice().sort((a, b) => OUTDOOR.test(a.name) - OUTDOOR.test(b.name) || b.area - a.area).forEach(t => {
+  tags.slice().sort((a, b) => Number(OUTDOOR.test(a.name)) - Number(OUTDOOR.test(b.name)) || b.area - a.area).forEach(t => {
     const f = st.plan.floors.find(q => q.name && !SKIP.test(q.name) && pointInPoly(t.x, t.y, q.pts)); if (!f) return;
     const b = el('button', 'hroom'); b.type = 'button';
     b.append(el('b', null, t.name), el('span', null, t.sub || ''));

@@ -7,6 +7,27 @@ function toTex(cv){
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+/* Rilievo ricavato da una trama disegnata: chiaro = più alto, scuro = più basso (le fughe scure fra i listelli
+   diventano solchi, le venature un leggero rilievo). Restituisce una normal map (convenzione GL) allineata
+   alla trama, così fughe e listelli combaciano esattamente. k = pendenza (più grande, più rilievo). */
+function normalFromCanvas(cv, k){
+  const w = cv.width, h = cv.height, src = cv.getContext('2d').getImageData(0, 0, w, h).data;
+  const L = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) L[i] = (src[4*i] * .2126 + src[4*i+1] * .7152 + src[4*i+2] * .0722) / 255;
+  const out = document.createElement('canvas'); out.width = w; out.height = h;
+  const og = out.getContext('2d'), img = og.createImageData(w, h), d = img.data;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){
+    const i = y * w + x;
+    const dx = (L[y * w + (x + 1) % w] - L[y * w + (x - 1 + w) % w]) * k;
+    const dy = (L[((y + 1) % h) * w + x] - L[((y - 1 + h) % h) * w + x]) * k;
+    const il = 1 / Math.hypot(dx, dy, 1);           /* la tela ha y in basso, la texture v in alto: dy cambia segno due volte */
+    d[4*i] = (-dx * il * .5 + .5) * 255; d[4*i+1] = (dy * il * .5 + .5) * 255; d[4*i+2] = (il * .5 + .5) * 255; d[4*i+3] = 255;
+  }
+  og.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(out);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace;
+  return t;
+}
 function drawPlank(g, x, y, w, h, color, r, grain){
   g.fillStyle = color; g.fillRect(x, y, w, h);
   for (let i=0; i<grain; i++){
@@ -298,4 +319,4 @@ const texCv = {}, texBaseCache = {};
 function texCanvas(k){ return texCv[k] || (texCv[k] = TEXDEF[k].mk()); }
 function baseTex(k){ return texBaseCache[k] || (texBaseCache[k] = toTex(texCanvas(k))); }
 
-export { TEXDEF, baseTex, cherryBase, gresBase, liftBase, makeHerringbone, makeMosaicParquet, makeTerracotta, texCanvas, toTex };
+export { TEXDEF, baseTex, cherryBase, gresBase, liftBase, makeHerringbone, makeMosaicParquet, makeTerracotta, normalFromCanvas, texCanvas, toTex };

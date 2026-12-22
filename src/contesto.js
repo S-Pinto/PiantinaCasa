@@ -245,6 +245,7 @@ function block(x0, x1, z0, z1, y0, y1, o){
   /* o.loggia: balconi incassati, il parapetto è a filo della facciata (la stecca di casa, sotto il terrazzo) */
   const zs = realBalc && o.loggia ? z1 - dep : z1;
   const c = o.casa ? 'c' : '';
+  /** @type {any[][]} */
   const faces = [
     [w, [ (x0+x1)/2, zs ], 0,            c + (o.south === false ? 'win' : realBalc ? 'loggia' : 'balc')],
     [w, [ (x0+x1)/2, z0 ], Math.PI,      c + (o.north ? 'balc' : 'win')],

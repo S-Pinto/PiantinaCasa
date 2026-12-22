@@ -1,8 +1,8 @@
-import { clamp, st } from './core.js';
+import { clamp, clone, st } from './core.js';
 import { TEXDEF } from './textures.js';
 import { FLOORS } from './materials.js';
 import { FURN } from './furniture.js';
-import { RUNK, SYS } from './impianti.js';
+import { RUNK, SYS } from './catalogo-impianti.js';
 
 /* ------------------------- Il modello dati -------------------------
    La piantina è un oggetto JSON (vedi data/plan.json): muri con aperture, colonne, pavimenti,
@@ -63,9 +63,68 @@ function snapWallEnds(walls, ids){
 const okCol = c => (typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c)) ? c.toLowerCase() : undefined;
 const okTex = t => (typeof t === 'string' && TEXDEF[t]) ? t : undefined;
 const normSide = o => (o && typeof o === 'object') ? { col:okCol(o.col), tx:okTex(o.tx), h:(typeof o.h === 'number' && isFinite(o.h) && o.h > 0) ? clamp(o.h, .1, 4) : undefined, tcol:okCol(o.tcol) } : undefined;
+/* ------------------------- Versioni del formato -------------------------
+   PLAN_V è la versione del formato di data/plan.json (il campo v). Quando il formato cambia, per esempio le
+   coordinate da pixel a metri, si alza PLAN_V e si aggiunge in MIGRAZIONI la funzione che porta una piantina
+   dalla versione n alla n+1: così una piantina salvata prima (sul telefono, in un file scaricato, su GitHub)
+   si apre sempre e viene aggiornata da sola. Le migrazioni lavorano su una copia e vanno provate in test/. */
+const PLAN_V = 1;
+/** @type {Record<number, (p: any) => any>} */
+const MIGRAZIONI = {
+  /* 1: p => { …; p.v = 2; return p; }, */
+};
+/** porta una piantina grezza (anche vecchia) all'ultima versione del formato, senza toccare l'originale */
+function migrate(p){
+  const v0 = (typeof p.v === 'number' && isFinite(p.v) && p.v >= 1) ? Math.floor(p.v) : 1;
+  if (v0 > PLAN_V){ console.warn('Piantina salvata da una versione più nuova dell’app (formato ' + v0 + ', questa legge fino al ' + PLAN_V + ')'); return p; }
+  if (v0 === PLAN_V) return p;
+  let q = clone(p);
+  for (let v = v0; v < PLAN_V; v++){
+    if (!MIGRAZIONI[v]) throw new Error('Manca la migrazione del formato ' + v + ' → ' + (v + 1));
+    q = MIGRAZIONI[v](q); q.v = v + 1;
+  }
+  return q;
+}
+
+/* Cosa sa leggere questa versione dell'app: normalize() butta via il resto. Chi aggiunge un campo al formato lo aggiunge
+   anche qui (il test «la piantina vera» se ne accorge se manca). */
+const CAMPI = {
+  piantina:['v','walls','columns','floors','rails','labels','furniture','sys','runs','groups','variants','active'],
+  walls:['id','x1','y1','x2','y2','k','col','tx','sa','sb','ops'], ops:['p','w','t','s','n','col','fc'],
+  columns:['id','x0','x1','y0','y1','col','tx'], floors:['id','name','m','col','pts'],
+  rails:['id','kind','h','col','tx','base','bcol','pw','fc','sa','sb','pts'], labels:['id','text','x','y','w','g'],
+  furniture:['id','type','x','y','rot','w','d','h','col','col2','o','pr','shop','url','own'],
+  sys:['id','t','x','y','z','rot','circ'], runs:['id','k','h','circ','pts'], groups:['id','name','m'], variants:['id','name','furniture','fin']
+};
+/** La piantina grezza contiene qualcosa che questa versione dell'app non conosce (l'ha salvata un'app più nuova)?
+    In quel caso non va riscritta: si perderebbe. Restituisce la prima cosa sconosciuta, o '' se si legge tutta. */
+function sconosciuto(p){
+  if (!p || typeof p !== 'object') return '';
+  if (typeof p.v === 'number' && p.v > PLAN_V) return 'formato ' + p.v;
+  const extra = (o, k) => Object.keys(o || {}).find(c => !CAMPI[k].includes(c));
+  const lista = (l, k, tipo) => {
+    for (const o of Array.isArray(l) ? l : []){
+      const c = extra(o, k); if (c) return k + '.' + c;
+      const t = tipo && tipo(o); if (t) return k + ' «' + t + '»';
+      const s = k === 'walls' ? lista(o.ops, 'ops') : k === 'variants' ? lista(o.furniture, 'furniture', arredo) : ''; if (s) return s;
+    }
+    return '';
+  };
+  const arredo = f => FURN[f.type] ? '' : String(f.type);
+  const c = extra(p, 'piantina'); if (c) return c;
+  return lista(p.walls, 'walls') || lista(p.columns, 'columns') || lista(p.rails, 'rails') || lista(p.labels, 'labels') || lista(p.groups, 'groups')
+    || lista(p.floors, 'floors', f => FLOORS[f.m] || f.m === 'colore' ? '' : String(f.m))
+    || lista(p.furniture, 'furniture', arredo) || lista(p.sys, 'sys', o => SYS[o.t] ? '' : String(o.t))
+    || lista(p.runs, 'runs', r => RUNK[r.k] ? '' : String(r.k)) || lista(p.variants, 'variants');
+}
+
+/** pulisce e completa una piantina grezza (JSON) dopo averla portata all'ultimo formato
+    @returns {import('./piantina').Piantina} */
 function normalize(p){
   const num = v => (typeof v === 'number' && isFinite(v));
-  const out = { v:1, walls:[], columns:[], floors:[], rails:[], labels:[], furniture:[], sys:[], runs:[], groups:[], variants:[], active:'' };
+  p = migrate(p);
+  /** @type {import('./piantina').Piantina} */
+  const out = { v:PLAN_V, walls:[], columns:[], floors:[], rails:[], labels:[], furniture:[], sys:[], runs:[], groups:[], variants:[], active:'' };
   (p.walls || []).forEach(w => {
     if (![w.x1,w.y1,w.x2,w.y2].every(num)) return;
     let x1 = w.x1, y1 = w.y1, x2 = w.x2, y2 = w.y2;
@@ -290,4 +349,4 @@ function planToJson(p){
   return out.join('\n') + '\n';
 }
 
-export { activeVar, isH, loadVariant, mergePlans, normalize, planToJson, snapWallEnds, storeActive, uid, variantPlan, wallJoin, wallRenderEnds, wallT };
+export { PLAN_V, activeVar, isH, loadVariant, mergePlans, migrate, normalize, planToJson, sconosciuto, snapWallEnds, storeActive, uid, variantPlan, wallJoin, wallRenderEnds, wallT };

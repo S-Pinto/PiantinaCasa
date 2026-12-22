@@ -265,6 +265,23 @@ body[data-pano="1"] .vpanel, body[data-pano="1"] .apanel, body[data-pano="1"] .m
 body[data-pano="1"] .dock, body[data-pano="1"] .walkui, body[data-pano="1"] .cmpui{ display:none !important; }
 body[data-pano="1"] #stage::after{ content:""; position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.38) 100%); }
 .panoui{ position:absolute; inset:0; z-index:6; pointer-events:none; }
+/* Foto realistica: solo la barra in basso, il resto dell'interfaccia sparisce */
+body[data-foto="1"] .topbar, body[data-foto="1"] .hint, body[data-foto="1"] .vtools, body[data-foto="1"] .menu,
+body[data-foto="1"] .vpanel, body[data-foto="1"] .apanel, body[data-foto="1"] .mpanel, body[data-foto="1"] .sheet,
+body[data-foto="1"] .dock, body[data-foto="1"] .walkui, body[data-foto="1"] .cmpui, body[data-foto="1"] .rcard, body[data-foto="1"] .panoui{ display:none !important; }
+.fotoui{ position:absolute; left:0; right:0; bottom:max(14px, env(safe-area-inset-bottom)); z-index:7; display:flex; justify-content:center; pointer-events:none; padding:0 10px; }
+.fbar{ display:flex; align-items:center; gap:12px; padding:8px 8px 8px 16px; border-radius:18px; pointer-events:auto; max-width:min(560px, 100%); width:100%; animation:pfade .4s ease both; }
+.ftxt{ display:flex; flex-direction:column; min-width:0; flex:1; font-size:12.5px; line-height:1.3; }
+.ftxt b{ font-size:14px; }
+.ftxt span{ color:var(--muted); font-variant-numeric:tabular-nums; }
+.fprog{ flex:1; height:6px; border-radius:3px; background:var(--line); overflow:hidden; min-width:60px; }
+.fprog i{ display:block; height:100%; background:var(--accent); transform-origin:left; transform:scaleX(0); transition:transform .3s linear; }
+@media (max-width:520px){ .fprog{ display:none; } }
+/* schermi bassi (telefono in orizzontale): gli strumenti a destra non ci stanno tutti; la Foto realistica
+   resta nel Panorama (pulsante Realistica) */
+@media (max-height:420px){ #btnFoto{ display:none; } }
+/* telefono stretto: nella barra del Panorama non c'è posto, la Foto realistica resta negli strumenti a destra */
+@media (max-width:400px){ #panoFoto{ display:none; } }
 .pbar{ position:absolute; top:10px; right:10px; display:flex; align-items:center; gap:6px; padding:6px; border-radius:16px; pointer-events:auto; animation:pfade .6s ease both; }
 .psep{ width:1px; height:28px; background:var(--line); margin:0 2px; }
 .ptitle{ position:absolute; left:22px; bottom:18px; margin:0; font-size:clamp(22px,4vw,40px); font-weight:700; color:#fff; letter-spacing:.01em; text-shadow:0 2px 18px rgba(0,0,0,.45); animation:pfade 1.2s .4s ease both; }
