@@ -119,6 +119,7 @@ tsconfig.json       controllo dei tipi
 | `pwa.js` | app installabile: registra il service worker, pulsante «Installa come app» nel menu |
 | `panorama.js` | Panorama 3D: vista cinematografica a tutto schermo, foto in PNG |
 | `pbr.js` | materiali fotografici: mette le foto di `textures/` sui materiali, secondo la qualità |
+| `riflessi.js` | passeggiata: pavimento che riflette, luce rimbalzata e riflessi presi dalla stanza, ombre sfumate |
 | `foto.js` | Foto realistica in path tracing |
 | `stile.js` | stile Realistico o Plastico |
 
