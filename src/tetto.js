@@ -22,7 +22,7 @@ try { roofOn = localStorage.getItem(ROOF_KEY) === '1'; } catch(_){}
 /* Sotto il soffitto il sole non arriva più: nella realtà la luce entra dalle finestre e rimbalza su muri e
    soffitti chiari. Qui la imito con una luce diffusa che segue quella del cielo e c'è solo quando il tetto è visibile. */
 const bounce = new THREE.AmbientLight('#fff2e2', 0);
-roofG.add(bounce);
+roofG.add(bounce); ambState.bounce = bounce;
 const ceilMat = new THREE.MeshStandardMaterial({ color:'#f4f2ee', roughness:.95, shadowSide:THREE.DoubleSide });
 const tileMat = (() => { const t = roofBase.clone(); t.needsUpdate = true; t.repeat.set(0.25, 0.25); return new THREE.MeshStandardMaterial({ map:t, roughness:.95 }); })();
 
