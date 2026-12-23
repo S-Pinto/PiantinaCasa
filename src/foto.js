@@ -63,6 +63,15 @@ function preparaScena(){
       nascosti.push(o);
     }
   });
+  /* Le luci spente: il path tracer le conta lo stesso (non guarda se il gruppo che le contiene è nascosto) e a ogni raggio ne
+     sceglie una a caso. Con una ventina di lampade spente di giorno il sole toccava a un raggio su venti: tanta grana,
+     e il quartiere usciva quasi nero. */
+  scene.traverse((/** @type {any} */ o) => {
+    if (!o.isLight || !o.visible) return;
+    let accesa = o.intensity > 0;
+    for (let p = o.parent; p && accesa; p = p.parent) accesa = p.visible;
+    if (!accesa) nascosti.push(o);
+  });
   nascosti.forEach(o => { o.userData.fotoVis = o.visible; o.visible = false; });
   prima = { env:scene.environment, bg:scene.background, envI:scene.environmentIntensity, fog:scene.fog };
   if (cielo) cielo.dispose();

@@ -189,7 +189,12 @@ let inUso = /** @type {any} */ (null);
 function vuotaSonde(tieni){
   scarta();
   sonde.forEach(s => { if (!tieni || s !== inUso) s.rt.dispose(); }); sonde.clear();
-  if (!tieni){ if (inUso) inUso.rt.dispose(); inUso = null; box.on.x = 0; }
+  if (!tieni){
+    if (inUso) inUso.rt.dispose(); inUso = null; box.on.x = 0;
+    /* anche le immagini di lavoro dello scatto graduale: fuori dalla passeggiata non servono */
+    if (cubo){ cubo.renderTarget.dispose(); cubo = null; }
+    if (pmremG._sourceTarget){ pmremG._sourceTarget.dispose(); pmremG._sourceTarget = null; }
+  }
 }
 /* punto libero più vicino al centro della stanza (non dentro un pilastro o un mobile alto) */
 function centro(b){
