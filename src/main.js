@@ -8,7 +8,7 @@ import { walk, walkPointerDown, walkPointerMove, walkPointerUp } from './walk.js
 import { buildDock, editorDown, editorMove, editorUp, histBtns } from './editor.js';
 import { drawOverlay } from './overlay.js';
 import { initArtifact, initFileUi, initStorage } from './storage.js';
-import { amb, ambFrame, initAmbiente, prewarm, renderView } from './ambiente.js';
+import { amb, ambFrame, densita, initAmbiente, prewarm, renderView, tempoFotogramma } from './ambiente.js';
 import { contextFrame } from './contesto.js';
 import { initRoof, roofFrame } from './tetto.js';
 import { measFrame } from './misure.js';
@@ -54,8 +54,8 @@ async function loadPlan(){
 /* finché la piantina non è caricata il puntatore non fa nulla (prima un mouse fermo sulla scena dava errore) */
 canvas.addEventListener('pointerdown', e => { if (!st.plan) return; if (st.mode === 'walk') walkPointerDown(e); else editorDown(e); });
 canvas.addEventListener('pointermove', e => { if (!st.plan) return; hoverSys(e); if (st.mode === 'walk') walkPointerMove(e); else editorMove(e); });
-canvas.addEventListener('pointerup', e => { if (!st.plan) return; walkPointerUp(); editorUp(e, false); });
-canvas.addEventListener('pointercancel', e => { if (!st.plan) return; walkPointerUp(); editorUp(e, true); });
+canvas.addEventListener('pointerup', e => { if (!st.plan) return; walkPointerUp(e); editorUp(e, false); });
+canvas.addEventListener('pointercancel', e => { if (!st.plan) return; walkPointerUp(e); editorUp(e, true); });
 
 /* ------------------------- Ciclo di render ------------------------- */
 
@@ -65,7 +65,7 @@ timer.connect(document);      /* niente salto di tempo quando la scheda torna vi
 function ease(t){ return t<.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2,3)/2; }
 function frame(time){
   timer.update(time);
-  const dt = Math.min(timer.getDelta(), .05);
+  const passato = timer.getDelta(), dt = Math.min(passato, .05);
   if (st.foto){ fotoFrame(); requestAnimationFrame(frame); return; }      /* Foto realistica: disegna lei */
   if (st.tween){
     st.tween.t += dt / st.tween.dur;
@@ -75,7 +75,7 @@ function frame(time){
     if (st.tween.tf && st.tween.ff !== st.tween.tf){ camera.fov = st.tween.ff + (st.tween.tf - st.tween.ff) * k; camera.updateProjectionMatrix(); }
     if (st.tween.t >= 1) st.tween = null;
   }
-  if (st.mode === 'walk') walk(dt); else controls.update();
+  if (st.mode === 'walk') walk(Math.min(passato, .12)); else controls.update();
   if (st.needRebuild){ if (st.needRebuild === 'furn') rebuildFurn(); else rebuild(); st.needRebuild = false; }
   if (st.overlayDirty){ drawOverlay(); st.overlayDirty = false; }
   updSysSprites();
@@ -107,18 +107,22 @@ function frame(time){
   if (moved || st.tween || wallsMoving || renderer.shadowMap.needsUpdate || st.editing) st.redraw = Math.max(st.redraw, 2);
   if (moved){
     /* se la scheda video fatica, mentre ci si muove salto l’occlusione ambientale; da fermi torna */
-    if (lastMoveT) moveDt = moveDt * 0.85 + (time - lastMoveT) * 0.15;
+    if (lastMoveT){ moveDt = moveDt * 0.85 + (time - lastMoveT) * 0.15; tempoFotogramma(time - lastMoveT); }
     lastMoveT = time;
     if (!slowGpu && moveDt > 30 && amb.quality === 'alta') slowGpu = true;
   } else { lastMoveT = 0; moveDt = 16; }
   st.fastMotion = slowGpu && moved;
   if (st.redraw > 0){
     st.redraw--;
+    if (moved || st.tween || wallsMoving){ densita(true); mossoT = time; }
+    if (st.cmpId) renderSplit(); else renderView();
+  } else if (time - mossoT > 200 && densita(false)){
+    /* fermi: un ultimo fotogramma a risoluzione piena */
     if (st.cmpId) renderSplit(); else renderView();
   }
   requestAnimationFrame(frame);
 }
-let lastMoveT = 0, moveDt = 16, slowGpu = false, lastQ = '';
+let mossoT = 0, lastMoveT = 0, moveDt = 16, slowGpu = false, lastQ = '';
 const camKey = new Float64Array(32);
 function cameraMoved(){
   camera.updateMatrixWorld();

@@ -36,6 +36,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 svg.i{ width:22px; height:22px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 
 /* ---------- barra in alto ---------- */
+/* sul telefono niente vetro smerigliato sui pannelli: sfocare la scena 3D sotto ogni pulsante costa a ogni fotogramma,
+   e i pannelli sono già quasi pieni */
+@media (pointer:coarse){ *, *::before, *::after{ backdrop-filter:none !important; -webkit-backdrop-filter:none !important; } }
 .glass{ background:var(--panel); border:1px solid var(--line); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
 .topbar{ position:absolute; top:8px; left:8px; right:8px; z-index:3; display:flex; align-items:center; gap:6px; padding:6px; border-radius:16px; }
 .brand{ display:none; font-weight:700; font-size:14px; padding:0 8px 0 6px; white-space:nowrap; }

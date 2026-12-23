@@ -4,7 +4,7 @@ import { $, H, X, Z, st } from './core.js';
 import { cssVar } from './dom.js';
 import { MAING, camera, canvas, cmpVertical, walkFov } from './scene.js';
 import { plate, road } from './build.js';
-import { EYE, vel } from './walk.js';
+import { EYE, fermati, vel } from './walk.js';
 import { LEVEL_TIPS, TIPS, setEditing } from './editor.js';
 
 /* Tema chiaro/scuro, camera, modalità di visualizzazione e opzioni di vista. */
@@ -35,7 +35,7 @@ const hints = {
   orbit:'Trascina per ruotare, rotella o pizzico per zoomare.',
   plan:'Vista dall’alto, con Via Mantova in basso. Rotella o pizzico per zoomare.',
   planTall:'Vista dall’alto, girata per lo schermo in verticale: Via Mantova è a destra. Pizzico per zoomare.',
-  walk: coarse ? 'Joystick per muoverti, trascina per guardare. Tocca la mappa per spostarti.'
+  walk: coarse ? 'Tocca dove vuoi andare o usa il joystick. Trascina per guardare.'
                : 'Clicca la scena per guardare col mouse (Esc per liberarlo), muoviti con W A S D, Maiusc per correre. Clicca la mappa per spostarti.',
   edit: coarse ? 'Tocca un elemento per modificarlo, oppure scegli uno strumento. Due dita per spostare e zoomare.'
                : 'Clicca un elemento per modificarlo, oppure scegli uno strumento. Tasto destro per spostare la vista.'
@@ -151,7 +151,7 @@ canvas.addEventListener('pointerdown', () => {
 
 function setMode(m){
   if (st.editing && m !== 'plan') setEditing(false);
-  st.mode = m;
+  st.mode = m; fermati();
   if (m !== 'walk' && document.pointerLockElement) document.exitPointerLock();
   document.querySelectorAll('.seg button').forEach((/** @type {HTMLElement} */ b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
   setHint();
