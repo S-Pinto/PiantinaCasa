@@ -64,8 +64,7 @@ function preparaScena(){
     }
   });
   /* Le luci spente: il path tracer le conta lo stesso (non guarda se il gruppo che le contiene è nascosto) e a ogni raggio ne
-     sceglie una a caso. Con una ventina di lampade spente di giorno il sole toccava a un raggio su venti: tanta grana,
-     e il quartiere usciva quasi nero. */
+     sceglie una a caso. Con una ventina di lampade spente, di giorno il sole toccava a un raggio su venti: tanta grana. */
   scene.traverse((/** @type {any} */ o) => {
     if (!o.isLight || !o.visible) return;
     let accesa = o.intensity > 0;
@@ -78,6 +77,20 @@ function preparaScena(){
   cielo = skyEquirect(512);
   scene.environment = cielo; scene.background = cielo; scene.fog = null;
   scene.backgroundIntensity = 1;
+}
+/* Il path tracer unisce tutte le forme in una. Se i colori dei vertici sono a volte a 3 e a volte a 4 numeri, la libreria
+   (0.0.28, mergeGeometries.js) li copia nel verso sbagliato: alberi, palazzi e mobili tinti uscivano neri, oppure no,
+   secondo quale forma capitava per prima. Glieli do tutti a 4, solo mentre li legge; la funzione restituita li rimette com'erano. */
+function coloriA4(){
+  const era = new Map();
+  scene.traverseVisible((/** @type {any} */ o) => {
+    const g = o.isMesh && o.geometry, c = g && g.attributes.color;
+    if (!c || c.itemSize === 4 || era.has(g)) return;
+    const a = new Float32Array(c.count * 4);
+    for (let i = 0; i < c.count; i++){ a[4*i] = c.getX(i); a[4*i+1] = c.getY(i); a[4*i+2] = c.getZ(i); a[4*i+3] = 1; }
+    era.set(g, c); g.setAttribute('color', new THREE.BufferAttribute(a, 4));
+  });
+  return () => era.forEach((c, g) => g.setAttribute('color', c));
 }
 function ripristinaScena(){
   nascosti.forEach(o => { o.visible = o.userData.fotoVis !== false; delete o.userData.fotoVis; });
@@ -112,7 +125,8 @@ async function apri(){
     preparaScena();
     stato('Calcolo la geometria…');
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-    pt.setScene(scene, camera);            /* qualche secondo di calcolo: la scritta sopra è già visibile */
+    const rimetti = coloriA4();
+    try { pt.setScene(scene, camera); } finally { rimetti(); }            /* qualche secondo di calcolo: la scritta sopra è già visibile */
     if (!attiva) return;
     stato('Calcolo la luce…');
   } catch(e){
