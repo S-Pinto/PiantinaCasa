@@ -146,7 +146,7 @@ const piano = new THREE.Plane(), clipP = new THREE.Vector4(), qv = new THREE.Vec
 const vN = new THREE.Vector3(0, 1, 0), vP = new THREE.Vector3(0, PIANO, 0), vT = new THREE.Vector3(), rot = new THREE.Matrix4();
 let mRT = null;
 const dim = new THREE.Vector2();
-function disegnaSpecchio(scala){
+function disegnaSpecchio(scala, nascosti){
   renderer.getDrawingBufferSize(dim);
   const w = Math.max(64, Math.round(dim.x * scala)), h = Math.max(64, Math.round(dim.y * scala));
   if (!mRT) mRT = new THREE.WebGLRenderTarget(w, h, { type:THREE.HalfFloatType, generateMipmaps:true, minFilter:THREE.LinearMipmapLinearFilter, magFilter:THREE.LinearFilter });
@@ -170,7 +170,7 @@ function disegnaSpecchio(scala){
   clipP.multiplyScalar(2 / clipP.dot(qv));
   e[2] = clipP.x; e[6] = clipP.y; e[10] = clipP.z + 1; e[14] = clipP.w;
   mCam.projectionMatrixInverse.copy(mCam.projectionMatrix).invert();
-  const era = renderer.getRenderTarget(), via = [labelsG, editG, MAING.f].filter(g => g.visible);
+  const era = renderer.getRenderTarget(), via = [labelsG, editG, MAING.f, ...nascosti].filter(g => g.visible);
   via.forEach(g => { g.visible = false; });
   U.rfForza.value = 0; U.rfTex.value = null;      /* non si legge l'immagine mentre la si disegna */
   try { renderer.setRenderTarget(mRT); renderer.clear(); renderer.render(scene, mCam); }
@@ -182,9 +182,20 @@ function disegnaSpecchio(scala){
 const pmrem = new THREE.PMREMGenerator(renderer);
 /** @type {Map<string, { rt:THREE.WebGLCubeRenderTarget, box:any }>} */
 const sonde = new Map();
-const MAX_SONDE = coarse ? 3 : 5;
-let sondaKey = '', luceKey = '', sondaT = 0;
-function vuotaSonde(){ sonde.forEach(s => s.rt.dispose()); sonde.clear(); sondaKey = ''; box.on.x = 0; }
+const MAX_SONDE = coarse ? 6 : 5;      /* sul telefono di più: rifarle è il lavoro più pesante della passeggiata */
+let luceKey = '', sondaT = 0;
+/* la sonda in uso resta viva finché non ce n'è un'altra pronta, anche se non è più fra quelle conservate */
+let inUso = /** @type {any} */ (null);
+function vuotaSonde(tieni){
+  scarta();
+  sonde.forEach(s => { if (!tieni || s !== inUso) s.rt.dispose(); }); sonde.clear();
+  if (!tieni){
+    if (inUso) inUso.rt.dispose(); inUso = null; box.on.x = 0;
+    /* anche le immagini di lavoro dello scatto graduale: fuori dalla passeggiata non servono */
+    if (cubo){ cubo.renderTarget.dispose(); cubo = null; }
+    if (pmremG._sourceTarget){ pmremG._sourceTarget.dispose(); pmremG._sourceTarget = null; }
+  }
+}
 /* punto libero più vicino al centro della stanza (non dentro un pilastro o un mobile alto) */
 function centro(b){
   const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, dx = (b.x1 - b.x0) / 2, dz = (b.z1 - b.z0) / 2;
@@ -193,10 +204,13 @@ function centro(b){
     if (libero(cx + i * k * dx, cz + j * k * dz)) return [cx + i * k * dx, cz + j * k * dz];
   return [cx, cz];
 }
-function scatta(f, passate, cattura){
+function inquadra(f){
   const xs = f.pts.map(p => X(p[0])), zs = f.pts.map(p => Z(p[1]));
   const b = { x0:Math.min(...xs), x1:Math.max(...xs), z0:Math.min(...zs), z1:Math.max(...zs) }, c = centro(b);
-  const pos = new THREE.Vector3(c[0], 1.5, c[1]);
+  return { pos:new THREE.Vector3(c[0], 1.5, c[1]), box:{ min:[b.x0, PIANO, b.z0], max:[b.x1, H, b.z1], pos:[c[0], 1.5, c[1]] } };
+}
+function scatta(f, passate, cattura){
+  const { pos, box:riquadro } = inquadra(f);
   const via = [labelsG, editG].filter(g => g.visible); via.forEach(g => { g.visible = false; });
   const env = scene.environment, envI = scene.environmentIntensity, gl = GLOSSY.map(m => [m, m.envMap, m.envMapIntensity]);
   U.rfForza.value = 0; box.on.x = 0;
@@ -216,7 +230,77 @@ function scatta(f, passate, cattura){
     scene.environment = env; scene.environmentIntensity = envI; gl.forEach(([m, e, k]) => { m.envMap = e; m.envMapIntensity = k; });
     via.forEach(g => { g.visible = true; });
   }
-  return { rt, box:{ min:[b.x0, PIANO, b.z0], max:[b.x1, H, b.z1], pos:[pos.x, pos.y, pos.z] } };
+  return { rt, box:riquadro };
+}
+
+/* Scatto graduale (telefono): una faccia del cubo per fotogramma, invece di 12 disegni della casa tutti nello stesso
+   fotogramma, che bloccavano la passeggiata a ogni porta. Nel frattempo si vede con la sonda della stanza di prima. */
+let lavoro = /** @type {any} */ (null), cubo = null;
+function scarta(){ if (lavoro){ if (lavoro.rt) lavoro.rt.dispose(); if (lavoro.filtro) lavoro.filtro.rt.dispose(); } lavoro = null; }
+/* Anche il filtro del PMREM (centinaia di campioni per punto) costa quanto vari fotogrammi: lo faccio a pezzi. three lo esegue
+   tutto di fila chiamando _renderCube per ogni livello di sfocatura; qui segno le chiamate e poi ne faccio una parte per volta.
+   Se in una versione futura _renderCube non c'è più, il filtro torna a farsi tutto insieme. */
+const pmremG = /** @type {any} */ (new THREE.PMREMGenerator(renderer));
+function preparaFiltro(tex){
+  const pezzi = [];
+  if (typeof pmremG._renderCube === 'function'){
+    pmremG._renderCube = (target, lod, mat) => {
+      const u = {}; for (const k in mat.uniforms) u[k] = mat.uniforms[k].value;
+      const usa = () => { for (const k in u) mat.uniforms[k].value = u[k]; };
+      if (target === pmremG._sourceTarget || lod !== 1){
+        const p = () => { usa(); pmremG._renderCube(target, lod, mat); };
+        if (lod > 2) pezzi[pezzi.length - 1].push(p); else pezzi.push([p]);      /* i livelli piccoli insieme */
+      } else for (let f = 0; f < 6; f += 2) pezzi.push([() => {      /* il livello più pesante, due facce per volta */
+        usa(); pmremG._boxMesh.material = mat;
+        const n = target.width >> lod; target.viewport.set(0, 0, n, n);
+        for (const g of [f, f + 1]){ renderer.setRenderTarget(target, g, lod); renderer.render(pmremG._boxMesh, pmremG._cubeCamera.children[g]); }
+        target.viewport.set(0, 0, target.width, target.height);
+      }]);
+    };
+  }
+  let rt;
+  try { rt = pmremG.fromCubemap(tex); } finally { delete pmremG._renderCube; }
+  return { rt, pezzi };
+}
+/** un pezzo di scatto; restituisce la sonda quando è pronta */
+function scattaUnPezzo(f, passate, cattura){
+  if (!lavoro || lavoro.id !== f.id){ scarta(); lavoro = { id:f.id, ...inquadra(f), giro:0, faccia:0, rt:null }; }
+  const L = lavoro;
+  if (L.faccia === 6){      /* le sei facce ci sono: le filtro */
+    if (!L.filtro) L.filtro = preparaFiltro(cubo.renderTarget.texture);
+    const era = renderer.getRenderTarget(), pezzo = L.filtro.pezzi.shift();
+    if (pezzo){ try { pezzo.forEach(p => p()); } finally { renderer.setRenderTarget(era); } }
+    if (L.filtro.pezzi.length) return null;
+    if (L.rt) L.rt.dispose();
+    L.rt = L.filtro.rt; L.filtro = null; L.giro++; L.faccia = 0;
+    if (L.giro < passate) return null;
+    lavoro = null; return { rt:L.rt, box:L.box };
+  }
+  if (!cubo){
+    cubo = new THREE.CubeCamera(.05, 200, new THREE.WebGLCubeRenderTarget(256, { type:THREE.HalfFloatType, generateMipmaps:true, minFilter:THREE.LinearMipmapLinearFilter }));
+    cubo.coordinateSystem = renderer.coordinateSystem; cubo.updateCoordinateSystem();
+  }
+  cubo.position.copy(L.pos); cubo.updateMatrixWorld();
+  const via = [labelsG, editG].filter(g => g.visible); via.forEach(g => { g.visible = false; });
+  const env = scene.environment, envI = scene.environmentIntensity, gl = GLOSSY.map(m => [m, m.envMap, m.envMapIntensity]), era = renderer.getRenderTarget(), tono = renderer.toneMapping;
+  const eraForza = U.rfForza.value, eraBox = box.on.x;
+  U.rfForza.value = 0; box.on.x = 0;
+  cattura(true, false);
+  try {
+    scene.environmentIntensity = L.giro ? .8 : 0; if (L.rt) scene.environment = L.rt.texture;
+    gl.forEach(([m]) => { m.envMap = scene.environment; m.envMapIntensity = L.giro ? .8 : 0; });
+    renderer.setRenderTarget(cubo.renderTarget, L.faccia); renderer.clear();
+    cubo.renderTarget.texture.generateMipmaps = L.faccia === 5;
+    renderer.render(scene, cubo.children[L.faccia]);
+    L.faccia++;
+  } finally {
+    cattura(false);
+    renderer.setRenderTarget(era); renderer.toneMapping = tono;
+    scene.environment = env; scene.environmentIntensity = envI; gl.forEach(([m, e, k]) => { m.envMap = e; m.envMapIntensity = k; });
+    U.rfForza.value = eraForza; box.on.x = eraBox;
+    via.forEach(g => { g.visible = true; });
+  }
+  return null;
 }
 
 /* pavimenti della piantina che riflettono: vanno segnati prima di compilare i materiali (prewarm in ambiente.js) */
@@ -226,31 +310,39 @@ function preparaPavimenti(){
 }
 
 /** Prima di disegnare un fotogramma. Restituisce true se la stanza illumina e si riflette da sola (altrimenti vale il cielo).
-    @param {{ stanza:any, luce:string, ferma:boolean, scala:number, passate:number, cattura:(on:boolean) => void }} o
+    @param {{ stanza:any, luce:string, ferma:boolean, scala:number, passate:number, cattura:(on:boolean, ombre?:boolean) => void, attiva:boolean, graduale:boolean, nascosti:THREE.Object3D[] }} o
       stanza: pavimento in cui sta la camera (null = fuori, o qualità Leggera); luce: tutto ciò che cambia la luce;
-      ferma: l'ora non sta cambiando; scala: misura dello specchio rispetto allo schermo; cattura: luci da usare durante lo scatto */
+      ferma: l'ora non sta cambiando; scala: misura dello specchio rispetto allo schermo; cattura: luci da usare durante lo scatto (ombre false: non ricalcolarle);
+      attiva: false = si può liberare la memoria; graduale: scatta un pezzo per fotogramma; nascosti: gruppi che lo specchio non disegna */
 function riflessi(o){
-  if (!o.stanza){ box.on.x = 0; if (!o.scala){ U.rfForza.value = 0; if (sonde.size) vuotaSonde(); if (mRT){ U.rfTex.value = null; mRT.dispose(); mRT = null; } return false; } }
+  if (!o.stanza){ box.on.x = 0; if (!o.scala) U.rfForza.value = 0; if (!o.attiva){ if (sonde.size || inUso) vuotaSonde(); if (mRT){ U.rfTex.value = null; mRT.dispose(); mRT = null; } return false; }
+    if (!o.scala) return false; }      /* sul balcone: le sonde delle stanze restano pronte per quando si rientra */
   preparaPavimenti();
   let dentro = false;
   if (o.stanza){
     const now = performance.now();
-    if (luceKey !== o.luce && o.ferma && now - sondaT > 250){ luceKey = o.luce; vuotaSonde(); }
+    if (luceKey !== o.luce && o.ferma && now - sondaT > 250){ luceKey = o.luce; vuotaSonde(o.graduale); }
     else if (luceKey !== o.luce) st.redraw = Math.max(st.redraw, 20);      /* appena la luce si ferma la rifaccio */
     const k = o.stanza.id;
     let s = sonde.get(k);
     if (!s){
-      s = scatta(o.stanza, o.passate, o.cattura); sondaT = performance.now(); sonde.set(k, s);
-      if (sonde.size > MAX_SONDE){ const [vk, v] = sonde.entries().next().value; v.rt.dispose(); sonde.delete(vk); }
-    }
-    if (sondaKey !== k){
-      sondaKey = k; sonde.delete(k); sonde.set(k, s);                       /* usata adesso: è l'ultima da buttare */
+      /* la prima volta non c'è una sonda da mostrare intanto: si scatta tutta insieme */
+      s = o.graduale && inUso ? scattaUnPezzo(o.stanza, o.passate, o.cattura) : scatta(o.stanza, o.passate, o.cattura);
+      if (s){
+        sondaT = performance.now(); sonde.set(k, s);
+        if (sonde.size > MAX_SONDE){ const [vk, v] = sonde.entries().next().value; if (v !== inUso) v.rt.dispose(); sonde.delete(vk); }
+      } else { s = inUso; st.redraw = Math.max(st.redraw, 3); }
+    } else if (lavoro) scarta();      /* tornati in una stanza già pronta */
+    if (s !== inUso){
+      if (inUso && ![...sonde.values()].includes(inUso)) inUso.rt.dispose();
+      inUso = s;
+      sonde.delete(k); sonde.set(k, s);                       /* usata adesso: è l'ultima da buttare */
       ['min', 'max', 'pos'].forEach(n => { [box[n].x, box[n].y, box[n].z] = s.box[n]; });
     }
     box.on.x = 1; dentro = true;
     scene.environment = s.rt.texture;
   }
-  if (o.scala) disegnaSpecchio(o.scala); else U.rfForza.value = 0;
+  if (o.scala) disegnaSpecchio(o.scala, o.nascosti); else U.rfForza.value = 0;
   return dentro;
 }
 

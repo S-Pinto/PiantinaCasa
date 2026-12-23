@@ -84,6 +84,8 @@ async function walkthrough(label, opts){
     await click(page, '#btnAmb'); await settle(page); });
   await click(page, '#btnAmb').then(() => page.waitForTimeout(300)).then(() => click(page, '#ambStile [data-stile=realistico]')).then(() => click(page, '#btnAmb')).catch(() => {});
   if (label === 'computer') await step('11-foto-realistica', async () => {
+    /* finestra piccola: il path tracing senza scheda video costa minuti, e per sapere se la foto è giusta bastano meno punti */
+    await page.setViewportSize({ width:640, height:400 }); await settle(page);
     await click(page, '#btnFoto');
     /* senza scheda video ogni passata è lenta: basta che la prima arrivi */
     await page.waitForFunction(() => /\d+ \/ \d+|pronta|non disponibile/.test(document.getElementById('fotoStato').textContent), null, { timeout:240000 });
@@ -91,7 +93,7 @@ async function walkthrough(label, opts){
     if (/non disponibile/.test(s)) throw new Error('la foto realistica non parte');
     /* il PNG salvato deve contenere l'immagine: una volta usciva tutto trasparente */
     await page.waitForFunction(() => !(/** @type {any} */ (document.getElementById('fotoSave')).disabled), null, { timeout:240000 });
-    const [png] = await Promise.all([page.waitForEvent('download', { timeout:60000 }), click(page, '#fotoSave')]);
+    const [png] = await Promise.all([page.waitForEvent('download', { timeout:240000 }), click(page, '#fotoSave')]);
     const pieni = await page.evaluate(async b64 => {
       const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode();
       const c = document.createElement('canvas'); c.width = 60; c.height = 40; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 60, 40);

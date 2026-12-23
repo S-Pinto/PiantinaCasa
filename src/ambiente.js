@@ -11,7 +11,9 @@ import { GLOSSY, glassMat } from './materials.js';
 import { FURN, GLOW } from './furniture.js';
 import { setPbr } from './pbr.js';
 import { preparaPavimenti, riflessi } from './riflessi.js';
+import { creaFluidita } from './fluidita.js';
 import { stileAttuale } from './stile.js';
+import { ctxG } from './contesto.js';
 
 /* Luce e resa: ora del giorno (sole, cielo, stelle, luci di casa), qualità grafica, post-produzione.
    Nord in alto nella piantina: x = est, z = sud. Il sole segue il percorso vero per la latitudine
@@ -261,7 +263,7 @@ function updateWinLights(day){
       l.target.position.set(X(r.cx) + r.nx * 2, 0, Z(r.cy) + r.ny * 2); l.target.updateMatrixWorld();
       l.userData.bounce.position.set(r.nx * 2.1, 1.6 - l.position.y, r.ny * 2.1);      /* 80 cm dentro la stanza */
     });
-    st.shadowDirty = true;
+    st.shadowDirty = st.shadowDirty || 'finestre';      /* il sole non si è mosso: la sua mappa, la più pesante, resta buona */
   }
   let lit = 0;
   winLights.forEach(l => { const r = l.userData.r; if (!l.visible){ l.visible = true; st.shadowDirty = true; }
@@ -338,6 +340,7 @@ function buildComposer(){
 function applyQuality(){
   const q = QUALITY[amb.quality];
   setPbr(amb.quality === 'bassa' ? false : amb.quality === 'media' ? 'media' : 'alta');    /* foto dei materiali (pbr.js) */
+  leggiFluidita(); scalaOra = 1;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pr));
   sun.shadow.mapSize.set(q.map, q.map);
   if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; }
@@ -503,8 +506,8 @@ function ambFrame(dt){
      non a ogni fotogramma: prima il sole e le luci con ombra ridisegnavano la casa 20 volte per fotogramma */
   if (ws !== wallsScale || st.editing !== wasEditing){ st.shadowDirty = true; wallsScale = ws; }
   wasEditing = st.editing;
-  if (st.cmpId) renderer.shadowMap.autoUpdate = true;
-  else { renderer.shadowMap.autoUpdate = false; if (st.shadowDirty){ renderer.shadowMap.needsUpdate = true; st.shadowDirty = false; } }
+  if (st.cmpId){ renderer.shadowMap.autoUpdate = true; sun.shadow.autoUpdate = true; }
+  else { renderer.shadowMap.autoUpdate = false; if (st.shadowDirty){ if (!renderer.shadowMap.needsUpdate || st.shadowDirty === true) sun.shadow.autoUpdate = st.shadowDirty === true || !sun.shadow.map; renderer.shadowMap.needsUpdate = true; st.shadowDirty = false; } }
 }
 /* In passeggiata, con il soffitto, la stanza si illumina e si riflette con la sua sonda (riflessi.js) e il pavimento
    lucido fa da specchio. Vale solo mentre disegno: subito dopo torna l'ambiente del cielo, quello che usano le altre viste
@@ -515,9 +518,12 @@ function preparaRiflessi(){
   const plastico = stileAttuale() === 'plastico', b = ambState.bounce;
   const f = walk && !plastico && b && b.parent.visible ? roomAtCamera() : null, stanza = f && !/balcon|terrazz/i.test(f.name) ? f : null;
   const piena = b ? b.intensity : 0;
-  const dentro = riflessi({ stanza, scala: walk && !plastico ? q.specchio * (st.fastMotion ? .6 : 1) : 0, passate:q.rimbalzi, ferma:hourT >= 1,
+  /* sul telefono la sonda si scatta un pezzo per fotogramma e lo specchio si disegna solo in casa e senza il quartiere */
+  const leggero = !q.post, sp = q.specchio * (leggero ? fluidita.valori.specchio : st.fastMotion ? .6 : 1);
+  const dentro = riflessi({ stanza, scala: walk && !plastico && !(leggero && !stanza) ? sp : 0, passate:q.rimbalzi, ferma:hourT >= 1, attiva:walk && !plastico, graduale:leggero,
+    nascosti:leggero ? [ctxG] : [],
     luce:[st.rev, st.matRev || 0, amb.hour.toFixed(2), amb.season, amb.north, amb.lights, amb.quality, st.showFurn, amb.context].join('|'),
-    cattura:on => { if (b) b.intensity = piena; if (on) renderer.shadowMap.needsUpdate = true; } });
+    cattura:(on, ombre) => { if (b) b.intensity = piena; if (on && ombre !== false) renderer.shadowMap.needsUpdate = true; } });
   if (!dentro) return null;
   const era = { e:envRT.texture, k:scene.environmentIntensity, h:hemi.intensity, g:GLOSSY.map(m => m.envMapIntensity) };
   scene.environmentIntensity = SONDA.ambiente;
@@ -525,6 +531,28 @@ function preparaRiflessi(){
   b.intensity = piena * SONDA.soffusa; hemi.intensity *= SONDA.cielo;
   return () => { scene.environment = era.e; scene.environmentIntensity = era.k; b.intensity = piena; hemi.intensity = era.h; GLOSSY.forEach((m, i) => { m.envMap = era.e; m.envMapIntensity = era.g[i]; }); };
 }
+/* ------------------------- Fluidità (fluidita.js) ------------------------- */
+const FL_KEY = 'piantina-fluidita';
+let fluidita = creaFluidita(null), scalaOra = 1;
+function leggiFluidita(){
+  let r = null; try { r = JSON.parse(localStorage.getItem(FL_KEY) || 'null'); } catch(_){}
+  fluidita = creaFluidita(r && r.q === amb.quality ? r : null);
+}
+/* densità di punti adesso: ridotta mentre ci si muove. Con la post-produzione (qualità Alta) cambiarla a ogni sosta costa
+   troppo (tutte le immagini intermedie da rifare): lì resta ridotta anche da fermi */
+function densita(inMoto){
+  const q = QUALITY[amb.quality], k = inMoto || q.post ? fluidita.valori.pixel : 1;
+  if (k === scalaOra) return false;
+  scalaOra = k;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pr) * k);
+  if (q.post) sizeComposer();
+  return true;
+}
+function tempoFotogramma(ms){
+  if (!coarsePointer || !fluidita.tempo(ms)) return;
+  try { localStorage.setItem(FL_KEY, JSON.stringify({ q:amb.quality, ...fluidita.ricordo() })); } catch(_){}
+}
+
 function renderView(){
   const torna = preparaRiflessi();
   if (composer && QUALITY[amb.quality].post && !st.editing){ aoPass.enabled = !st.fastMotion; composer.render(); }
@@ -573,4 +601,4 @@ function initAmbiente(){
   syncAmbUi();
 }
 
-export { SEASONS, amb, ambFrame, ambState, initAmbiente, prewarm, renderView, skyEquirect, sunAt, sunVec, sunsetHour };
+export { SEASONS, amb, ambFrame, ambState, densita, initAmbiente, prewarm, renderView, skyEquirect, sunAt, sunVec, sunsetHour, tempoFotogramma };

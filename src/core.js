@@ -55,7 +55,7 @@ const st = {
   planKey: '',           // identifica la piantina pubblicata (per i salvataggi locali)
   artifactApi: null,     // null = non ancora noto, false = non disponibile
   rev: 0,                // cresce a ogni ricostruzione della scena
-  shadowDirty: true,     // le ombre vanno ricalcolate al prossimo fotogramma
+  shadowDirty: /** @type {boolean | 'finestre'} */ (true),     // le ombre vanno ricalcolate al prossimo fotogramma ('finestre': solo quelle della luce dalle finestre)
   redraw: 12,            // fotogrammi ancora da disegnare: se la scena è ferma non ridisegno (all’avvio ne bastano pochi)
   fastMotion: false,     // su schede video lente, mentre la camera si muove salto l’occlusione ambientale
   pano: false,           // Panorama 3D attivo

@@ -8,6 +8,7 @@ import { isH, variantPlan, wallRenderEnds, wallT } from './model.js';
 import { syncVariants } from './variants.js';
 import { mergeDeep, mergeStatic } from './prestazioni.js';
 import { rebuildSys } from './impianti.js';
+import { raggioArredo } from './cammino.js';
 
 /* ------------------------- Utilità di costruzione ------------------------- */
 const colliders = [], staticColliders = [];
@@ -41,7 +42,8 @@ function box(x0,x1,y0,y1,h0,h1,m,parent,cast,recv,uvTile){
   parent.add(mesh);
   return mesh;
 }
-function collide(x0,x1,y0,y1,arr){ (arr || colliders).push({ x0:X(x0), x1:X(x1), z0:Z(y0), z1:Z(y1) }); }
+/* r: quanto ci si può avvicinare in passeggiata (0 = non ferma), h: altezza; vedi cammino.js */
+function collide(x0,x1,y0,y1,arr,r,h){ (arr || colliders).push({ x0:X(x0), x1:X(x1), z0:Z(y0), z1:Z(y1), r, h }); }
 function clearGroup(g, disposeMats){
   for (let i = g.children.length - 1; i >= 0; i--){
     const c = g.children[i];
@@ -390,7 +392,7 @@ function buildFurn(f, noCollide){
   if (!noCollide && f.h >= 0.1 && !(d.z && d.z >= 0.9)){
     const th = f.rot * Math.PI / 180, c = Math.abs(Math.cos(th)), s = Math.abs(Math.sin(th));
     const hx = (f.w * c + f.d * s) / 2 / S, hy = (f.w * s + f.d * c) / 2 / S;
-    collide(f.x - hx, f.x + hx, f.y - hy, f.y + hy);
+    collide(f.x - hx, f.x + hx, f.y - hy, f.y + hy, null, raggioArredo(f.type, f.h), f.h);
   }
 }
 
