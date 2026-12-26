@@ -184,10 +184,9 @@ function disegnaSpecchio(scala, piena, forza, nascosti){
 }
 
 /* ------------------------- Sonda della stanza ------------------------- */
-const pmrem = new THREE.PMREMGenerator(renderer);
 /** @type {Map<string, { rt:THREE.WebGLCubeRenderTarget, box:any }>} */
 const sonde = new Map();
-const MAX_SONDE = coarse ? 6 : 5;      /* sul telefono di più: rifarle è il lavoro più pesante della passeggiata */
+const MAX_SONDE = 14;      /* tutte le stanze di casa: circa 4 MB l'una, e rifarle era il lavoro più pesante della passeggiata */
 let luceKey = '', sondaT = 0;
 /* la sonda in uso resta viva finché non ce n'è un'altra pronta, anche se non è più fra quelle conservate */
 let inUso = /** @type {any} */ (null);
@@ -215,47 +214,28 @@ function inquadra(f){
   const b = { x0:Math.min(...xs), x1:Math.max(...xs), z0:Math.min(...zs), z1:Math.max(...zs) }, c = centro(b);
   return { pos:new THREE.Vector3(c[0], 1.5, c[1]), box:{ min:[b.x0, PIANO, b.z0], max:[b.x1, H, b.z1], pos:[c[0], 1.5, c[1]] } };
 }
-function scatta(f, passate, cattura){
-  const { pos, box:riquadro } = inquadra(f);
-  const via = [labelsG, editG].filter(g => g.visible); via.forEach(g => { g.visible = false; });
-  const env = scene.environment, envI = scene.environmentIntensity, gl = GLOSSY.map(m => [m, m.envMap, m.envMapIntensity]);
-  U.rfForza.value = 0; box.on.x = 0;
-  let rt = null;
-  cattura(true);
-  try {
-    for (let i = 0; i < passate; i++){
-      /* prima passata: solo luce diretta e diffusa; seconda: con i rimbalzi della prima */
-      scene.environmentIntensity = i ? .8 : 0; if (rt) scene.environment = rt.texture;
-      gl.forEach(([m]) => { m.envMap = scene.environment; m.envMapIntensity = i ? .8 : 0; });
-      const nuovo = pmrem.fromScene(scene, 0, .05, 200, { position:pos });
-      if (rt) rt.dispose();
-      rt = nuovo;
-    }
-  } finally {
-    cattura(false);
-    scene.environment = env; scene.environmentIntensity = envI; gl.forEach(([m, e, k]) => { m.envMap = e; m.envMapIntensity = k; });
-    via.forEach(g => { g.visible = true; });
-  }
-  return { rt, box:riquadro };
-}
 
-/* Scatto graduale (telefono): una faccia del cubo per fotogramma, invece di 12 disegni della casa tutti nello stesso
-   fotogramma, che bloccavano la passeggiata a ogni porta. Nel frattempo si vede con la sonda della stanza di prima. */
+/* Scatto graduale: una faccia del cubo per fotogramma, invece di 12 disegni della casa tutti nello stesso
+   fotogramma, che bloccavano la passeggiata a ogni porta. Nel frattempo si vede con la sonda della stanza di prima
+   (o, appena si entra in passeggiata, con la luce del cielo). */
 let lavoro = /** @type {any} */ (null), cubo = null;
 function scarta(){ if (lavoro){ if (lavoro.rt) lavoro.rt.dispose(); if (lavoro.filtro) lavoro.filtro.rt.dispose(); } lavoro = null; }
 /* Anche il filtro del PMREM (centinaia di campioni per punto) costa quanto vari fotogrammi: lo faccio a pezzi. three lo esegue
    tutto di fila chiamando _renderCube per ogni livello di sfocatura; qui segno le chiamate e poi ne faccio una parte per volta.
    Se in una versione futura _renderCube non c'è più, il filtro torna a farsi tutto insieme. */
 const pmremG = /** @type {any} */ (new THREE.PMREMGenerator(renderer));
+const TANTI = 'GGX_SAMPLES 256u';
 function preparaFiltro(tex){
   const pezzi = [];
   if (typeof pmremG._renderCube === 'function'){
     pmremG._renderCube = (target, lod, mat) => {
+      /* 64 campioni invece di 256, presi da livelli un po' più sfocati: l'immagine è la stessa e il filtro costa un quarto */
+      if (mat.uniforms.lodBias && mat.fragmentShader.includes(TANTI)){ mat.fragmentShader = mat.fragmentShader.replace(TANTI, 'GGX_SAMPLES 64u'); mat.needsUpdate = true; mat.userData.pochi = true; }
       const u = {}; for (const k in mat.uniforms) u[k] = mat.uniforms[k].value;
+      if (mat.userData.pochi && u.roughness > 0) u.lodBias += 1;
       const usa = () => { for (const k in u) mat.uniforms[k].value = u[k]; };
       if (target === pmremG._sourceTarget || lod !== 1){
-        const p = () => { usa(); pmremG._renderCube(target, lod, mat); };
-        if (lod > 2) pezzi[pezzi.length - 1].push(p); else pezzi.push([p]);      /* i livelli piccoli insieme */
+        pezzi.push([() => { usa(); pmremG._renderCube(target, lod, mat); }]);
       } else for (let f = 0; f < 6; f += 2) pezzi.push([() => {      /* il livello più pesante, due facce per volta */
         usa(); pmremG._boxMesh.material = mat;
         const n = target.width >> lod; target.viewport.set(0, 0, n, n);
@@ -269,9 +249,9 @@ function preparaFiltro(tex){
   return { rt, pezzi };
 }
 /** un pezzo di scatto; restituisce la sonda quando è pronta */
-function scattaUnPezzo(f, passate, cattura){
+function scattaUnPezzo(f, passate, cattura, vicina = false){
   if (!lavoro || lavoro.id !== f.id){ scarta(); lavoro = { id:f.id, ...inquadra(f), giro:0, faccia:0, rt:null }; }
-  const L = lavoro;
+  const L = lavoro; L.vicina = vicina;
   if (L.faccia === 6){      /* le sei facce ci sono: le filtro */
     if (!L.filtro) L.filtro = preparaFiltro(cubo.renderTarget.texture);
     const era = renderer.getRenderTarget(), pezzo = L.filtro.pezzi.shift();
@@ -313,7 +293,7 @@ function scattaUnPezzo(f, passate, cattura){
 /* L'ambiente usato in passeggiata è sempre un'immagine sola, "misti[0]", in cui il cielo o la sonda della stanza nuova prendono
    piano il posto di quello che si vedeva prima (copiato in "misti[1]", così va bene anche se si cambia di nuovo a metà).
    Mescolo le immagini già filtrate, tutte della stessa misura: i materiali non se ne accorgono e non costa niente in più. */
-const DISSOLVE = 1.1;      /* secondi */
+const DISSOLVE = 1.4;      /* secondi */
 /** @type {THREE.WebGLCubeRenderTarget[]} */
 let misti = [];
 /* verso cosa si va (chi: oggetto o nome; k: intensità; dentro: 1 = sonda di una stanza, 0 = cielo) e da dove si è partiti */
@@ -333,13 +313,19 @@ function nuovoMisto(tex){
   const t = /** @type {any} */ (r.texture); tex.mipmaps.forEach(l => t.mipmaps.push({ width:l.width, height:l.height })); t.isPMREMTexture = true;
   return r;
 }
-function mescolaIn(rt, da, m, t){
+/* Rifare tutto a ogni fotogramma costava un terzo in più per tutta la dissolvenza: i livelli sfocati, che sono la luce diffusa,
+   si aggiornano un fotogramma sì e uno no; quelli nitidi, più grandi e visibili solo negli specchi, a turno negli altri. */
+const TURNI = [[2, 9, 0, 6], [1, 1, 0, 6], [2, 9, 0, 6], [0, 0, 0, 3], [2, 9, 0, 6], [0, 0, 3, 6]];      /* livelli da, a; facce da, a (escluse) */
+let turno = 0;
+function mescolaIn(rt, da, m, t, tutto){
   if (!occhi){ occhi = new THREE.CubeCamera(1, 10, rt); occhi.coordinateSystem = renderer.coordinateSystem; occhi.updateCoordinateSystem(); occhi.updateMatrixWorld(); }
   const u = mescola.uniforms, era = renderer.getRenderTarget();
   u.da.value = da; u.a.value = m.tex; u.k.value = m.k; u.t.value = t;
+  const [l0, l1, f0, f1] = tutto ? [0, 9, 0, 6] : TURNI[turno++ % TURNI.length];
   m.tex.mipmaps.forEach((l, lod) => {
+    if (lod < l0 || lod > l1) return;
     u.lod.value = lod; rt.viewport.set(0, 0, l.width, l.height);
-    for (let f = 0; f < 6; f++){ renderer.setRenderTarget(rt, f, lod); renderer.render(/** @type {any} */ (scatola), occhi.children[f]); }
+    for (let f = f0; f < f1; f++){ renderer.setRenderTarget(rt, f, lod); renderer.render(/** @type {any} */ (scatola), occhi.children[f]); }
   });
   rt.viewport.set(0, 0, rt.width, rt.height); renderer.setRenderTarget(era);
 }
@@ -348,14 +334,14 @@ const morbido = t => t * t * (3 - 2 * t);
 function dissolvi(m, dt){
   if (!misti.length) misti = [nuovoMisto(m.tex), nuovoMisto(m.tex)];      /* cielo e stanze hanno la stessa misura (256) */
   const adesso = { dentro:box.on.x, min:{ ...box.min }, max:{ ...box.max }, pos:{ ...box.pos } };
-  let rifai = false;
+  let rifai = false, tutto = true;
   if (!meta){ avanti = 1; fonte = null; rifai = true; }
   else if (meta.chi !== m.chi){ misti.reverse(); fonte = adesso; avanti = 0; rifai = true; }
   else if (meta.tex !== m.tex || meta.k !== m.k) rifai = true;      /* il cielo che cambia con l'ora si segue subito */
   meta = m;
-  if (avanti < 1){ avanti = Math.min(1, avanti + dt / DISSOLVE); rifai = true; st.redraw = Math.max(st.redraw, 3); }
+  if (avanti < 1){ avanti = Math.min(1, avanti + dt / DISSOLVE); tutto = rifai || avanti === 1; rifai = true; st.redraw = Math.max(st.redraw, 3); }
   const t = morbido(avanti);
-  if (rifai) mescolaIn(misti[0], misti[1].texture, m, t);
+  if (rifai) mescolaIn(misti[0], misti[1].texture, m, t, tutto);
   /* anche le misure della stanza passano piano da una all'altra; verso il cielo restano quelle di prima */
   box.on.x = fonte ? fonte.dentro + (m.dentro - fonte.dentro) * t : m.dentro;
   if (m.box) ['min', 'max', 'pos'].forEach(n => ['x', 'y', 'z'].forEach((c, i) => {
@@ -368,6 +354,22 @@ function dissolvi(m, dt){
 function preparaPavimenti(){
   st.plan.floors.forEach(f => { const m = /** @type {any} */ (floorMatFor(f));
     if (GLOSSY.includes(m)) lucida(m, 1.3, .012); else if (f.m === 'gres') lucida(m, 3.2, .01); else if (f.m === 'marmo') lucida(m, 1, 0); });
+}
+
+function conserva(k, s){
+  sonde.set(k, s);
+  if (sonde.size > MAX_SONDE){ const [vk, v] = [...sonde].find(([, v]) => v !== inUso); v.rt.dispose(); sonde.delete(vk); }
+}
+/** Mentre si sta fermi: un pezzo della sonda di una stanza vicina, così quando ci si entra è già pronta e camminando non si
+    prepara niente. stanze: dalla più vicina; luce: quella di adesso, come in riflessi. true finché c'è da fare.
+    @param {{ stanze:any[], luce:string, passate:number, cattura:(f:any) => (on:boolean) => void }} o */
+function preparaVicine(o){
+  if (!inUso || luceKey !== o.luce || avanti < 1 || (lavoro && !lavoro.vicina)) return false;
+  const f = o.stanze.slice(0, MAX_SONDE).find(f => !sonde.has(f.id));
+  if (!f) return false;
+  const s = scattaUnPezzo(f, o.passate, o.cattura(f), true);
+  if (s) conserva(f.id, s);
+  return true;
 }
 
 /** Prima di disegnare un fotogramma. Restituisce quanto la luce e i riflessi vengono dalla stanza (1) invece che dal cielo (0),
@@ -393,19 +395,15 @@ function riflessi(o){
     const k = o.stanza.id;
     s = sonde.get(k);
     if (!s){
-      /* la prima volta non c'è niente da mostrare intanto: si scatta tutta insieme */
-      if (o.pronta) s = meta ? scattaUnPezzo(o.stanza, o.passate, o.cattura) : scatta(o.stanza, o.passate, o.cattura);
-      if (s){
-        sondaT = performance.now(); sonde.set(k, s);
-        if (sonde.size > MAX_SONDE){ const [vk, v] = sonde.entries().next().value; if (v !== inUso) v.rt.dispose(); sonde.delete(vk); }
-      } else st.redraw = Math.max(st.redraw, 3);
-    } else if (lavoro) scarta();      /* tornati in una stanza già pronta */
+      if (o.pronta) s = scattaUnPezzo(o.stanza, o.passate, o.cattura);
+      if (s){ sondaT = performance.now(); conserva(k, s); } else st.redraw = Math.max(st.redraw, 3);
+    } else if (lavoro && !lavoro.vicina) scarta();      /* tornati in una stanza già pronta */
     if (s && s !== inUso){
       if (inUso && ![...sonde.values()].includes(inUso)) inUso.rt.dispose();
       inUso = s;
       sonde.delete(k); sonde.set(k, s);                       /* usata adesso: è l'ultima da buttare */
     }
-  } else if (lavoro) scarta();
+  } else if (lavoro && !lavoro.vicina) scarta();
   /* finché la sonda nuova non è pronta resta quello che si vedeva */
   const m = s ? { chi:s, tex:s.rt.texture, k:1, dentro:1, box:s.box } : !o.stanza || !meta || meta.chi === 'cielo' ? { chi:'cielo', tex:o.cielo.tex, k:o.cielo.k, dentro:0, box:null } : meta;
   const dentro = dissolvi(m, dt);
@@ -419,4 +417,7 @@ function riflessi(o){
   return dentro;
 }
 
-export { preparaPavimenti, riflessi };
+/* per il collaudo: di quante stanze i riflessi sono già pronti, e se se ne sta preparando una e se la stanza in cui si è ha già la sua luce */
+const statoRiflessi = () => ({ pronte:sonde.size, inCorso:!!lavoro, assestata:!!inUso && avanti >= 1 });
+
+export { preparaPavimenti, preparaVicine, riflessi, statoRiflessi };

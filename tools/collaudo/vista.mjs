@@ -1,8 +1,10 @@
 // Quello che si vede camminando: la luce non deve saltare passando da una stanza all'altra, e niente deve sfarfallare.
 //  luce         attraverso ogni porta un passo di 4 cm e poi resto fermo 2 secondi: fra un fotogramma e il successivo la
-//               luminosità media può cambiare solo di poco (il passaggio si scioglie in quasi un secondo)
+//               luminosità media può cambiare solo di poco (il passaggio si scioglie in poco più di un secondo)
 //  sfarfallio   da dentro ogni stanza, nelle quattro direzioni, mi sposto di mezzo millimetro per volta: conto i pixel che si
 //               accendono e si spengono (chiaro, scuro, chiaro). Una riga larga una frazione di pixel si riconosce così.
+//  riflessi     stando fermi i riflessi di tutte le stanze si preparano da soli, così attraversando le porte non si prepara più
+//               niente: è il lavoro che bloccava la passeggiata a ogni cambio di stanza
 // I fotogrammi li fa partire questo controllo, uno alla volta, con un orologio finto: il risultato non dipende dalla velocità della macchina.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,6 +34,14 @@ async function prepara(){
   };
   window.__fermaTempo();
 }
+/* fermo finché le stanze sono pronte: serve anche a non doverle aspettare una per una nei controlli dopo */
+async function preparaStanze(){
+  const { statoRiflessi } = await import('./src/riflessi.js'), { st } = window.__vista.core;
+  window.__vista.stato = statoRiflessi;
+  let n = 0, quiete = 0, prima = -1;
+  while (n < 900 && quiete < 30){ window.__fotogramma(33); n++; const s = statoRiflessi(); quiete = s.inCorso || s.pronte !== prima || st.redraw ? 0 : quiete + 1; prima = s.pronte; }
+  return { pronte:statoRiflessi().pronte, stanze:st.plan.floors.filter(f => !/ascensore|scale|balcon|terrazz/i.test(f.name)).length, fotogrammi:n };
+}
 function porte(){
   const { st } = window.__vista.core, out = [];
   st.plan.walls.forEach(w => (w.ops || []).forEach((o, i) => { if (o.t === 'door' || o.t === 'pf') out.push([w.id, i]); }));
@@ -44,16 +54,16 @@ function attraversa([id, i]){
   const cx = X(h ? o.p + lato : w.x1), cz = Z(h ? w.y1 : o.p + lato);
   const nome = (x, z) => (st.plan.floors.find(f => pointInPoly(x / S + CX, z / S + CY, f.pts)) || {}).name || 'fuori';
   const media = f => f.L.reduce((a, b) => a + b, 0) / f.L.length;
-  let peggio = 0;
+  let peggio = 0, preparati = 0;
   for (const v of [1, -1]){
     const yaw = h ? (v > 0 ? Math.PI : 0) : (v > 0 ? -Math.PI / 2 : Math.PI / 2), a = t => h ? [cx, cz + t * v] : [cx + t * v, cz];
-    vai(...a(-.02), yaw, 0); foto(v > 0 ? 60 : 4, 33);      /* tornando indietro la stanza è già quella di adesso */
+    vai(...a(-.02), yaw, 0); foto(v > 0 ? 48 : 4, 33);      /* tornando indietro la stanza è già quella di adesso */
     let prima = media(foto(1, 33));
     vai(...a(.02), yaw, 0);
-    for (let k = 0; k < 66; k++){ const m = media(foto(1, 33)); peggio = Math.max(peggio, Math.abs(m - prima)); prima = m; }
+    for (let k = 0; k < 50; k++){ preparati += window.__vista.stato().inCorso; const m = media(foto(1, 33)); peggio = Math.max(peggio, Math.abs(m - prima)); prima = m; }
   }
   const [x0, z0] = h ? [cx, cz - .5] : [cx - .5, cz], [x1, z1] = h ? [cx, cz + .5] : [cx + .5, cz];
-  return { nome:nome(x0, z0) + ' ↔ ' + nome(x1, z1), salto:+peggio.toFixed(1) };
+  return { nome:nome(x0, z0) + ' ↔ ' + nome(x1, z1), salto:+peggio.toFixed(1), preparati };
 }
 function stanze(){
   const { st, S, X, Z, polyArea, pointInPoly } = window.__vista.core;
@@ -69,7 +79,7 @@ function sfarfallio({ x, z, salto }){
   const { vai, foto } = window.__vista;
   let peggio = { n:-1 };
   for (let k = 0; k < 4; k++){
-    const yaw = k * Math.PI / 2; vai(x, z, yaw, -.1); foto(k ? 3 : 55, k ? 16 : 40);
+    const yaw = k * Math.PI / 2; vai(x, z, yaw, -.1); foto(k ? 3 : 40, k ? 16 : 40);
     const F = []; for (let i = 0; i < 6; i++){ vai(x + i * .0006, z + i * .0006, yaw + i * .0002, -.1); F.push(foto()); }
     const { w, h, p } = F[2], segna = new Uint8Array(w * h); let n = 0;
     for (let i = 0; i < w * h; i++) for (let j = 1; j < 5; j++){ const a = F[j - 1].L[i] - F[j].L[i], b = F[j + 1].L[i] - F[j].L[i];
@@ -93,13 +103,14 @@ export async function controlloVista(_, soglie){
     try {
       await page.addInitScript(orologioFinto);
       await page.goto(suo.base, { waitUntil:'load' }); await pronta(page); await clic(page, '[data-mode=walk]'); await ferma(page);
-      await page.evaluate(prepara); await fai(page);
+      await page.evaluate(prepara); await fai(page, await page.evaluate(preparaStanze));
     } catch(e){ r.problemi.push('controllo interrotto: ' + e.message.split('\n')[0]); }
     errori.forEach(e => r.problemi.push(e));
     await suo.chiudi();
   };
-  const salti = [];
-  const luce = parte => pagina({ viewport:{ width:120, height:200 }, deviceScaleFactor:1 }, async page => {
+  const salti = []; let pronte = /** @type {any} */ (null);
+  const luce = parte => pagina({ viewport:{ width:120, height:200 }, deviceScaleFactor:1 }, async (page, pr) => {
+    pronte = pr;
     for (const p of (await page.evaluate(porte)).filter((p, i) => i % 2 === parte)) salti.push(await page.evaluate(attraversa, p));
   });
   await Promise.all([
@@ -107,6 +118,11 @@ export async function controlloVista(_, soglie){
       if (!salti.length) return;
       salti.sort((a, b) => b.salto - a.salto); r.dettagli.luce = salti;
       r.misure.push({ nome:'salto di luce attraversando una porta, caso peggiore', valore:salti[0].salto + ' (' + salti[0].nome + ')', soglia:s.saltoLuce, ok:salti[0].salto <= s.saltoLuce });
+      const incamm = salti.filter(x => x.preparati);
+      r.dettagli.riflessi = pronte;
+      r.misure.push({ nome:'stanze con i riflessi pronti dopo una sosta', valore:pronte.pronte + ' su ' + pronte.stanze, soglia:'tutte', ok:pronte.pronte >= pronte.stanze });
+      if (pronte.pronte < pronte.stanze) r.problemi.push(`stando fermi si preparano i riflessi di ${pronte.pronte} stanze su ${pronte.stanze}: le altre pesano mentre si cammina`);
+      if (incamm.length) r.problemi.push('riflessi preparati camminando, con la casa già pronta: ' + incamm.map(x => x.nome).join(', '));
       salti.filter(x => x.salto > s.saltoLuce).forEach(x => r.problemi.push(`${x.nome}: la luce salta di ${x.salto} su 255 da un fotogramma all'altro (massimo ${s.saltoLuce})`));
     }),
     pagina({ viewport:{ width:390, height:640 }, deviceScaleFactor:1 }, async page => {

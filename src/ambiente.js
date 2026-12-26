@@ -10,7 +10,7 @@ import { MAING, camera, hemi, renderer, resize, scene, stage, sun } from './scen
 import { GLOSSY, glassMat } from './materials.js';
 import { FURN, GLOW } from './furniture.js';
 import { setPbr } from './pbr.js';
-import { preparaPavimenti, riflessi } from './riflessi.js';
+import { preparaPavimenti, preparaVicine, riflessi } from './riflessi.js';
 import { creaFluidita } from './fluidita.js';
 import { stileAttuale } from './stile.js';
 import { ctxG } from './contesto.js';
@@ -263,6 +263,24 @@ function roomWindows(f){
 }
 /* quanto si schiarisce di suo una stanza (tetto.js): di giorno con la luce delle finestre un po' meno, così si vede da dove entra */
 const rimbalzo = (indoor, lit) => hemi.intensity * (1.1 + .7 * indoor * ambState.day - .3 * lit);
+/* mette le due luci sulle finestre della stanza f. ombreDi: la stanza per cui valgono le loro ombre già disegnate */
+let ombreDi = '';
+function puntaFinestre(f){
+  const finestre = f && !fuoriCasa(f) ? roomWindows(f) : [];      /* sul balcone c'è già la luce del cielo */
+  winLights.forEach((l, i) => {
+    const r = finestre[i]; l.userData.r = r;
+    if (!r) return;
+    /* il faro sta 1,3 m fuori dalla finestra, poco sopra l'architrave, e guarda il pavimento 2 m dentro */
+    l.position.set(X(r.cx) - r.nx * 1.3, HEAD + .5, Z(r.cy) - r.ny * 1.3);
+    l.target.position.set(X(r.cx) + r.nx * 2, 0, Z(r.cy) + r.ny * 2); l.target.updateMatrixWorld();
+    l.userData.bounce.position.set(r.nx * 2.1, 1.6 - l.position.y, r.ny * 2.1);      /* 80 cm dentro la stanza */
+  });
+}
+function forzaFinestre(day){
+  winLights.forEach(l => { const r = l.userData.r;
+    l.userData.piena = r ? day * 90 * clamp(r.w / 1.2, .6, 1.8) * (r.pf ? 1.25 : 1) : 0;
+    l.userData.pienaB = r ? day * 1.5 * clamp(r.w / 1.2, .6, 1.5) : 0; });
+}
 function updateWinLights(day, dt){
   const q = QUALITY[amb.quality], on = st.mode === 'walk' && !st.editing && q.winShadow > 0 && day > 0.02;
   if (!on){ if (winLights[0].visible){ winLights.forEach(l => { l.visible = false; l.intensity = l.userData.bounce.intensity = 0; }); winKey = ''; } winF = 0; ambState.winLit = 0; return; }
@@ -271,22 +289,15 @@ function updateWinLights(day, dt){
   if (key !== winKey && winKey && winF > 0 && winLights.some(l => l.userData.r)) winF = Math.max(0, winF - dt / .3);
   else if (key !== winKey){
     winF = winKey ? 0 : 1;
-    winKey = key; const finestre = f && !fuoriCasa(f) ? roomWindows(f) : [];      /* sul balcone c'è già la luce del cielo */
-    winLights.forEach((l, i) => {
-      const r = finestre[i]; l.userData.r = r;
-      if (l.shadow.mapSize.x !== q.winShadow){ l.shadow.mapSize.set(q.winShadow, q.winShadow); if (l.shadow.map){ l.shadow.map.dispose(); l.shadow.map = null; } }
-      if (!r) return;
-      /* il faro sta 1,3 m fuori dalla finestra, poco sopra l'architrave, e guarda il pavimento 2 m dentro */
-      l.position.set(X(r.cx) - r.nx * 1.3, HEAD + .5, Z(r.cy) - r.ny * 1.3);
-      l.target.position.set(X(r.cx) + r.nx * 2, 0, Z(r.cy) + r.ny * 2); l.target.updateMatrixWorld();
-      l.userData.bounce.position.set(r.nx * 2.1, 1.6 - l.position.y, r.ny * 2.1);      /* 80 cm dentro la stanza */
-    });
-    st.shadowDirty = st.shadowDirty || 'finestre';      /* il sole non si è mosso: la sua mappa, la più pesante, resta buona */
+    winKey = key; puntaFinestre(f); ombreDi = '';
+    winLights.forEach(l => { if (l.shadow.mapSize.x !== q.winShadow){ l.shadow.mapSize.set(q.winShadow, q.winShadow); if (l.shadow.map){ l.shadow.map.dispose(); l.shadow.map = null; } } });
+    /* senza finestre (corridoi, balcone) le due luci sono spente e le ombre restano quelle; altrimenti si rifanno solo le loro:
+       il sole non si è mosso e la sua mappa, la più pesante, resta buona */
+    if (winLights.some(l => l.userData.r)) st.shadowDirty = st.shadowDirty || 'finestre';
   } else if (winF < 1) winF = Math.min(1, winF + dt / .9);
   if (winF < 1) st.redraw = Math.max(st.redraw, 3);
-  winLights.forEach(l => { const r = l.userData.r; if (!l.visible){ l.visible = true; st.shadowDirty = true; }
-    l.userData.piena = r ? day * 90 * clamp(r.w / 1.2, .6, 1.8) * (r.pf ? 1.25 : 1) : 0;
-    l.userData.pienaB = r ? day * 1.5 * clamp(r.w / 1.2, .6, 1.5) : 0; });
+  winLights.forEach(l => { if (!l.visible){ l.visible = true; st.shadowDirty = true; } });
+  forzaFinestre(day);
   accendiFinestre(winF);
   ambState.winLit = winLights.some(l => l.userData.r) ? day * winF : 0;
 }
@@ -544,7 +555,32 @@ function ambFrame(dt){
    lucido fa da specchio. Vale solo mentre disegno: subito dopo torna l'ambiente del cielo, quello che usano le altre viste
    e la Foto realistica. */
 const SONDA = { soffusa:.1, cielo:.45 };      /* quanta luce diffusa finta resta in casa (del soffitto e del cielo): il resto lo dà la sonda */
+const chiaveLuce = () => [st.rev, st.matRev || 0, amb.hour.toFixed(2), amb.season, amb.north, amb.lights, amb.quality, st.showFurn, amb.context].join('|');
+/* Fermi in passeggiata, senza niente da ridisegnare: preparo un pezzo per volta i riflessi delle stanze vicine. Le luci delle
+   finestre vanno un momento in quella stanza, con le loro ombre, e tornano subito dove erano; le ombre della stanza in cui si
+   sta si rifanno solo se serve disegnare di nuovo (renderView). true finché c'è da fare. */
+function preparaIntanto(){
+  const q = QUALITY[amb.quality], b = ambState.bounce;
+  if (st.mode !== 'walk' || st.editing || st.cmpId || !q.specchio || stileAttuale() === 'plastico' || !envRT || !b || !b.parent.visible || !dove.f || hourT < 1 || st.shadowDirty || renderer.shadowMap.needsUpdate) return false;
+  const diGiorno = winLights[0].visible;
+  if (diGiorno ? winF < 1 : q.pointShadows > 0) return false;      /* di sera in Alta le ombre delle lampade seguono la stanza in cui si è */
+  const d2 = f => { let m = Infinity; f.pts.forEach(p => { m = Math.min(m, Math.hypot(X(p[0]) - camera.position.x, Z(p[1]) - camera.position.z)); }); return m; };
+  const stanze = st.plan.floors.filter(f => !/ascensore|scale/i.test(f.name) && !fuoriCasa(f)).map(f => ({ f, d:d2(f) })).sort((a, c) => a.d - c.d).map(o => o.f);
+  return preparaVicine({ stanze, luce:chiaveLuce(), passate:q.rimbalzi, cattura:f => on => {
+    if (diGiorno){
+      puntaFinestre(on ? f : dove.f); forzaFinestre(ambState.day); accendiFinestre(on ? 1 : winF);
+      const accese = winLights.some(l => l.userData.r);
+      if (on && accese && ombreDi !== f.id){ sun.shadow.autoUpdate = false; renderer.shadowMap.needsUpdate = true; ombreDi = f.id; }
+    }
+    if (on){ preparaIntanto.b = b.intensity; b.intensity = rimbalzo(1, diGiorno && winLights.some(l => l.userData.r) ? ambState.day : 0); } else b.intensity = preparaIntanto.b;
+  } });
+}
+preparaIntanto.b = 0;
 function preparaRiflessi(){
+  if (ombreDi && ombreDi !== (dove.f && dove.f.id)){      /* le ombre delle finestre sono rimaste a una stanza vicina */
+    if (!renderer.shadowMap.needsUpdate) sun.shadow.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true; ombreDi = '';
+  }
   const q = QUALITY[amb.quality], b = ambState.bounce, attiva = st.mode === 'walk' && !st.editing && !st.cmpId && q.specchio > 0 && stileAttuale() !== 'plastico' && !!envRT;
   const f = attiva && b && b.parent.visible ? dove.f : null, stanza = f && !fuoriCasa(f) ? f : null;
   const era = { e:scene.environment, k:scene.environmentIntensity, b:b ? b.intensity : 0, h:hemi.intensity, g:GLOSSY.map(m => m.envMapIntensity) };
@@ -554,7 +590,7 @@ function preparaRiflessi(){
   const dentro = riflessi({ stanza, cielo:{ tex:envRT && envRT.texture, k:era.k }, scala:attiva && !(leggero && !stanza) ? sp : 0, scalaPiena:q.specchio / piena, passate:q.rimbalzi, ferma:hourT >= 1, attiva,
     pronta:!winLights[0].visible || winKey.split('|')[0] === (stanza ? stanza.id : ''),
     nascosti:leggero ? [ctxG] : [],
-    luce:[st.rev, st.matRev || 0, amb.hour.toFixed(2), amb.season, amb.north, amb.lights, amb.quality, st.showFurn, amb.context].join('|'),
+    luce:chiaveLuce(),
     /* lo scatto si fa con la luce che la stanza avrà a regime, non con quella a metà di un passaggio */
     cattura:(on, ombre) => {
       scene.environmentIntensity = era.k; hemi.intensity = era.h; b.intensity = on ? rimbalzo(1, winLights.some(l => l.visible && l.userData.r) ? ambState.day : 0) : era.b;
@@ -637,4 +673,4 @@ function initAmbiente(){
   syncAmbUi();
 }
 
-export { SEASONS, amb, ambFrame, ambState, densita, initAmbiente, prewarm, renderView, rimbalzo, skyEquirect, sunAt, sunVec, sunsetHour, tempoFotogramma };
+export { SEASONS, amb, ambFrame, ambState, densita, initAmbiente, preparaIntanto, prewarm, renderView, rimbalzo, skyEquirect, sunAt, sunVec, sunsetHour, tempoFotogramma };
