@@ -15,7 +15,9 @@ function orologioFinto(){
   let coda = [], amano = false, t = 0;
   window.requestAnimationFrame = f => amano ? coda.push(f) : vero(f);
   performance.now = () => amano ? t : ora();
-  window.__fermaTempo = () => { t = ora(); amano = true; };
+  /* l'ultimo fotogramma chiesto al browser arriva ancora da lui: finché non è passato (su una macchina lenta ci vuole) il ciclo
+     dell'app non è in mano nostra e i fotogrammi finti andrebbero a vuoto */
+  window.__fermaTempo = async () => { t = ora(); amano = true; while (!coda.length) await new Promise(f => setTimeout(f, 20)); };
   window.__fotogramma = (ms = 16) => { t += ms; const c = coda; coda = []; c.forEach(f => f(t)); };
 }
 /* attrezzi comuni, dentro la pagina */
@@ -32,7 +34,7 @@ async function prepara(){
       for (let i = 0; i < L.length; i++) L[i] = p[i * 4] * .3 + p[i * 4 + 1] * .59 + p[i * 4 + 2] * .11;
       return { w, h, p, L }; }
   };
-  window.__fermaTempo();
+  await window.__fermaTempo();
 }
 /* fermo finché le stanze sono pronte: serve anche a non doverle aspettare una per una nei controlli dopo */
 async function preparaStanze(){
