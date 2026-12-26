@@ -41,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [dati, salvataggi, grafica, interfaccia, passeggiata, vista luce, vista sfarfallio, prestazioni]
+        parte: [dati, salvataggi, telefono, grafica, interfaccia, passeggiata, vista luce, vista sfarfallio, prestazioni]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

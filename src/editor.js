@@ -13,6 +13,7 @@ import { storia } from './storia.js';
 import { RUNK, SYS } from './catalogo-impianti.js';
 import { fmtM, layerOn, placeSys, runKind, runLen, setLayer, sysHit, sysType, wallSnap } from './impianti.js';
 import { pickFaces } from './gruppi.js';
+import { corsaMuro, dilloScontri, limitiMuro, postoApertura, scontri, trattoDi } from './spazio.js';
 
 /* =========================================================================
    EDITOR
@@ -37,7 +38,7 @@ const levelOf = type => Object.keys(LEVELS).find(k => LEVELS[k].types.indexOf(ty
 const LEVEL_TIPS = {
   pareti:'Livello Pareti: muri, porte, finestre e vetrate. Gli arredi sono nascosti (pulsante Arredi per vederli).',
   pavimenti:'Livello Pavimenti: stanze e nomi. Muri e arredi sono bloccati.',
-  arredi:'Livello Arredi: muri e pavimenti sono bloccati. Tocca un arredo per spostarlo, oppure Aggiungi.',
+  arredi:'Livello Arredi: muri e pavimenti sono bloccati. Tocca un arredo per sceglierlo, poi trascinalo; oppure Aggiungi.',
   impianti:'Livello Impianti: prese, luci, tubi e sensori. Il resto della casa è bloccato.'
 };
 const TIPS = {
@@ -267,9 +268,15 @@ function selItem(){
 }
 function setSel(h){
   if (!st.sel || !h || st.sel.id !== h.id || st.sel.type !== h.type) st.finishSide = 'both';
-  st.sel = h ? { type:h.type, id:h.id, i:h.i } : null; st.overlayDirty = true; refreshProps();
+  st.sel = h ? { type:h.type, id:h.id, i:h.i } : null;
+  if (h && h.type === 'op'){ const w = byId(st.plan.walls, h.id); st.sel.op = w && w.ops[h.i] ? w.ops[h.i].id : undefined; }
+  st.overlayDirty = true; refreshProps();
 }
-function validateSel(){ if (st.sel && !selItem()) st.sel = null; }
+function validateSel(){
+  /* un'apertura si ritrova col suo codice: dopo un'unione può aver cambiato posto nell'elenco */
+  if (st.sel && st.sel.type === 'op' && st.sel.op){ const w = byId(st.plan.walls, st.sel.id); st.sel.i = w ? w.ops.findIndex(o => o.id === st.sel.op) : -1; }
+  if (st.sel && !selItem()) st.sel = null;
+}
 
 /* Arredi sotto il dito, dal primo da scegliere all'ultimo. Prima un oggetto piccolo toccato sopra, poi i mobili
    grandi (pergola, tappeti, letti...) di cui tocchi il bordo e gli oggetti piccoli toccati lì vicino, poi il resto
@@ -373,6 +380,24 @@ $('redo').addEventListener('click', redo);
 let flashT = 0;
 function flash(msg, ms){ hintEl.textContent = msg; hintEl.hidden = false; clearTimeout(flashT); flashT = setTimeout(setHint, ms || 2400); }
 
+/* dopo aver messo, spostato, girato o ingrandito un arredo: se non ci sta lo dico subito (resta scritto anche nella scheda) */
+function controllaPosto(){
+  const it = selItem(); if (!it || it.type !== 'furn') return;
+  const s = scontri(st.plan, it.obj);
+  if (s.length) flash('Attenzione: ' + FURN[it.obj.type].n + ' ' + dilloScontri(s) + '.', 4500);
+}
+/* cambia una misura di un arredo; la profondità cresce verso la stanza, lo schienale resta dov'è */
+function misuraArredo(f, k, v){
+  mutate(() => {
+    if (k === 'd' && WALLBACK.has(f.type)){
+      const t = f.rot * Math.PI / 180, q = (v - f.d) / S / 2;
+      f.x -= Math.sin(t) * q; f.y += Math.cos(t) * q;
+    }
+    f[k] = v;
+  });
+  controllaPosto();
+}
+
 /* ---------- modifiche sugli elementi ---------- */
 function shiftItem(type, obj, dx, dy){
   if (type === 'wall'){
@@ -387,11 +412,10 @@ function shiftItem(type, obj, dx, dy){
 function nudge(dx, dy){
   const it = selItem(); if (!it) return;
   mutate(() => {
-    if (it.type === 'op'){ const h = isH(it.wall); const a = h ? it.wall.x1 : it.wall.y1, b = h ? it.wall.x2 : it.wall.y2;
-      it.op.p = clamp(it.op.p + (h ? dx : dy), a + it.op.w/2, b - it.op.w/2); }
+    if (it.type === 'op'){ const q = postoApertura(it.wall, it.op, it.op.w, it.op.p + (isH(it.wall) ? dx : dy)); if (q !== null) it.op.p = q; }
     else if (it.type === 'wall'){
       /* il muro scorre di traverso e si porta dietro i muri collegati */
-      const w = it.obj, h = isH(w), att = attachedFor(w), m = h ? dy : dx;
+      const w = it.obj, h = isH(w), att = attachedFor(w), corsa = corsaMuro(st.plan, att), m = clamp(h ? dy : dx, corsa[0], corsa[1]);
       if (!m && att.length) return;
       shiftItem('wall', w, h ? (att.length ? 0 : dx) : m, h ? m : (att.length ? 0 : dy));
       att.forEach(a => { const b = byId(st.plan.walls, a.id); if (b) b[a.key] = a.orig + m; });
@@ -422,14 +446,16 @@ function duplicateSel(){
     const c = clone(it.obj); c.id = uid(); nid = c.id;
     if (it.type === 'sys' && SYS[c.t].m === 'w'){ const v = c.rot === 90 || c.rot === 270; shiftItem('sys', c, v ? 0 : 5, v ? 5 : 0); }
     else if (it.type === 'furn' && rightAngle(c.rot)){
-      /* la copia va accanto all’originale, lungo il muro */
-      const h = furnHalf(c, c.rot), q = ((c.rot % 180) + 180) % 180 === 90;
-      shiftItem('furn', c, q ? 0 : h[0]*2, q ? h[1]*2 : 0);
+      /* la copia va accanto all’originale, lungo il muro: dal primo lato in cui ci sta (altrimenti dove capita, con l'avviso) */
+      const h = furnHalf(c, c.rot), q = ((c.rot % 180) + 180) % 180 === 90, a = [q ? 0 : h[0]*2, q ? h[1]*2 : 0], b = [q ? h[0]*2 : 0, q ? 0 : h[1]*2];
+      const lati = [a, [-a[0], -a[1]], b, [-b[0], -b[1]]];
+      const ok = lati.find(l => { const p = Object.assign({}, c, { x:c.x + l[0], y:c.y + l[1] }); return !scontri(st.plan, p).length; }) || a;
+      shiftItem('furn', c, ok[0], ok[1]);
     }
     else shiftItem(it.type, c, 10, 10);
     st.plan[key].push(c);
   });
-  if (nid){ st.sel = { type:it.type, id:nid }; st.overlayDirty = true; refreshProps(); }
+  if (nid){ st.sel = { type:it.type, id:nid }; st.overlayDirty = true; refreshProps(); controllaPosto(); }
 }
 
 /* muri che finiscono contro w (anche con un piccolo buco, vedi wallJoin): quando w si sposta li allungo o accorcio */
@@ -604,7 +630,60 @@ function buildDock(){
 $('optSnap').addEventListener('change', e => setSnap(e.target.checked));
 $('optLink').addEventListener('change', e => { opt.link = e.target.checked; });
 
-/* ---------- interazione col puntatore ---------- */
+/* ---------- interazione col puntatore ----------
+   Col mouse: clic e trascina, anche in un colpo solo. Col dito lo stesso gesto serve anche a spostare la vista, quindi:
+   un tocco sceglie, si trascina solo quello che è già scelto (o le sue maniglie), da ogni altro punto il dito sposta la vista. */
+const DISEGNA = ['wallE','wallI','rail','glazed','fence','run','floor'];
+/* la maniglia dell'elemento scelto sotto il punto p */
+function manigliaIn(p, tol){
+  /* toccando l'arredo scelto (o vicino, se è piccolo) lo si sposta: si ruota solo dal cerchio, che sta più in là */
+  const it = selItem(), onSel = it && it.type === 'furn' && furnAt(p[0], p[1], tol).indexOf(st.sel.id) >= 0;
+  return getHandles().find(h => !(h.k === 'rot' && onSel) && Math.hypot(h.x - p[0], h.y - p[1]) <= tol * (h.k === 'rot' ? 1.1 : 1.3));
+}
+/* l'elemento scelto è sotto il punto p? */
+function sceltoIn(p, tol){
+  const it = selItem(); if (!it) return false;
+  if (it.type === 'furn') return furnAt(p[0], p[1], tol).indexOf(st.sel.id) >= 0;
+  const h = hitTest(p[0], p[1], LEVELS[st.level].types);
+  return !!h && h.type === st.sel.type && h.id === st.sel.id && h.i === st.sel.i;
+}
+/* chiamata prima dei comandi della vista (main.js) */
+function ditoSposta(e){
+  if (e.pointerType !== 'touch') return;
+  let vista = false;
+  if (st.editing && !pointers.size && !DISEGNA.includes(st.tool)){
+    touchPtr = true;
+    const p = ground(e), tol = hitTol();
+    vista = !p || st.tool !== 'select' || !manigliaIn(p, tol) && !sceltoIn(p, tol);
+  }
+  controls.touches.ONE = vista ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;      /* in modifica la rotazione è spenta */
+}
+/* sceglie l'elemento sotto il punto p e si prepara a trascinarlo; se non c'è niente toglie la scelta */
+function afferra(p, tol, before, e){
+  const allowed = LEVELS[st.level].types;
+  let hit = hitTest(p[0], p[1], allowed), wasSel = false;
+  /* arredi uno sopra l'altro: se sotto il dito c'è quello già scelto, resta lui (si trascina la pergola anche
+     toccandola sopra il tavolo); un tocco senza trascinare passa a quello sotto */
+  const stack = (hit && hit.type === 'furn') ? furnAt(p[0], p[1], tol) : [];
+  if (stack.length > 1 && st.sel && st.sel.type === 'furn' && stack.indexOf(st.sel.id) >= 0){ hit = { type:'furn', id:st.sel.id }; wasSel = true; }
+  st.stack = stack.length > 1 ? stack : null;
+  if (!hit){
+    setSel(null);
+    const other = hitTest(p[0], p[1], null);
+    const lv = other && levelOf(other.type);
+    if (lv && lv !== st.level) flash('È ' + NAMES[other.type] + ': per modificarlo passa al livello ' + LEVELS[lv].n + ' (in alto).', 3200);
+    return;
+  }
+  setSel(hit);
+  if (st.stack && !wasSel) flash('Qui ci sono ' + st.stack.length + ' arredi uno sopra l’altro: tocca di nuovo per scegliere quello sotto, o usa l’elenco nella scheda.', 3600);
+  const it = selItem();
+  const base = it.type === 'op' ? it.wall : it.obj;
+  const attached = it.type === 'wall' ? attachedFor(it.obj) : [];
+  st.drag = { kind:'move', before:before, start:p, cx:e.clientX, cy:e.clientY, armed:false, orig:clone(base),
+           g:guides(it.type === 'op' ? null : base.id),
+           F:(it.type === 'furn' || it.type === 'op') ? obstacleFaces() : null,
+           attached:attached, corsa:corsaMuro(st.plan, attached), wasSel:wasSel };
+}
 function editorDown(e){
   if (!st.editing) return;
   pointers.add(e.pointerId);
@@ -619,39 +698,16 @@ function editorDown(e){
   const before = JSON.stringify(st.plan), tol = hitTol();
 
   if (st.tool === 'select'){
-    /* toccando l'arredo scelto (o vicino, se è piccolo) lo si sposta: si ruota solo dal cerchio, che sta più in là */
-    const onSel = selItem() && selItem().type === 'furn' && furnAt(p[0], p[1], tol).indexOf(st.sel.id) >= 0;
-    for (const h of getHandles()){
-      if (h.k === 'rot' && onSel) continue;
-      if (Math.hypot(h.x - p[0], h.y - p[1]) <= tol * (h.k === 'rot' ? 1.1 : 1.3)){
-        const it = selItem();
-        st.drag = { kind:'handle', h:h, before:before, start:p, cx:e.clientX, cy:e.clientY, armed:false, orig:clone(it.type === 'op' ? it.wall : it.obj),
-                 g:guides(it.type === 'op' ? null : it.obj.id), rect:it.type === 'floor' && isRectPts(it.obj.pts) };
-        return;
-      }
-    }
-    const allowed = LEVELS[st.level].types;
-    let hit = hitTest(p[0], p[1], allowed), wasSel = false;
-    /* arredi uno sopra l'altro: se sotto il dito c'è quello già scelto, resta lui (si trascina la pergola anche
-       toccandola sopra il tavolo); un tocco senza trascinare passa a quello sotto */
-    const stack = (hit && hit.type === 'furn') ? furnAt(p[0], p[1], tol) : [];
-    if (stack.length > 1 && st.sel && st.sel.type === 'furn' && stack.indexOf(st.sel.id) >= 0){ hit = { type:'furn', id:st.sel.id }; wasSel = true; }
-    st.stack = stack.length > 1 ? stack : null;
-    if (!hit){
-      setSel(null);
-      const other = hitTest(p[0], p[1], null);
-      const lv = other && levelOf(other.type);
-      if (lv && lv !== st.level) flash('È ' + NAMES[other.type] + ': per modificarlo passa al livello ' + LEVELS[lv].n + ' (in alto).', 3200);
+    const h = manigliaIn(p, tol);
+    if (h){
+      const it = selItem();
+      st.drag = { kind:'handle', h:h, before:before, start:p, cx:e.clientX, cy:e.clientY, armed:false, orig:clone(it.type === 'op' ? it.wall : it.obj),
+               g:guides(it.type === 'op' ? null : it.obj.id), rect:it.type === 'floor' && isRectPts(it.obj.pts) };
       return;
     }
-    setSel(hit);
-    if (st.stack && !wasSel) flash('Qui ci sono ' + st.stack.length + ' arredi uno sopra l’altro: tocca di nuovo per scegliere quello sotto, o usa l’elenco nella scheda.', 3600);
-    const it = selItem();
-    const base = it.type === 'op' ? it.wall : it.obj;
-    st.drag = { kind:'move', before:before, start:p, cx:e.clientX, cy:e.clientY, armed:false, orig:clone(base),
-             g:guides(it.type === 'op' ? null : base.id),
-             F:(it.type === 'furn' || it.type === 'op') ? obstacleFaces() : null,
-             attached:it.type === 'wall' ? attachedFor(it.obj) : [], wasSel:wasSel };
+    /* col dito, su qualcosa che non è ancora scelto: se resta un tocco lo scelgo (editorUp), se diventa un trascinamento è la vista */
+    if (e.pointerType === 'touch' && !sceltoIn(p, tol)){ st.drag = { kind:'tocco', p:p, cx:e.clientX, cy:e.clientY, moved:false }; return; }
+    afferra(p, tol, before, e);
     return;
   }
   if (st.tool === 'wallE' || st.tool === 'wallI' || st.tool === 'rail' || st.tool === 'glazed' || st.tool === 'fence' || st.tool === 'run'){
@@ -675,7 +731,7 @@ function editorDown(e){
 function editorMove(e){
   if (!st.editing || !st.drag) return;
   lastPtr = [e.clientX, e.clientY]; freeMove = e.altKey;
-  if (st.drag.kind === 'place' || st.drag.kind === 'pick'){ if (Math.hypot(e.clientX - st.drag.cx, e.clientY - st.drag.cy) > 8) st.drag.moved = true; return; }
+  if (st.drag.kind === 'place' || st.drag.kind === 'pick' || st.drag.kind === 'tocco'){ if (Math.hypot(e.clientX - st.drag.cx, e.clientY - st.drag.cy) > 8) st.drag.moved = true; return; }
   /* un piccolo tremolio del clic non sposta niente: serve un vero trascinamento */
   if (st.drag.armed === false){
     if (Math.hypot(e.clientX - st.drag.cx, e.clientY - st.drag.cy) < DRAG_PX) return;
@@ -710,15 +766,15 @@ function editorMove(e){
          per allungarlo si trascinano i pallini alle estremità, per spostarlo in lungo si usano le frecce */
       const w = it.obj, h = isH(o), att = st.drag.attached, lockAlong = true;
       const ext = h ? [o.x1, o.x2] : [o.y1, o.y2];
-      const ddx = (h && lockAlong) ? 0 : snapDelta([o.x1,o.x2], dx, g, 'x', tol, h ? null : ext);
-      const ddy = (!h && lockAlong) ? 0 : snapDelta([o.y1,o.y2], dy, g, 'y', tol, h ? ext : null);
+      /* i muri collegati non si accorciano oltre le loro porte */
+      const corsa = st.drag.corsa, ddx = (h && lockAlong) ? 0 : clamp(snapDelta([o.x1,o.x2], dx, g, 'x', tol, h ? null : ext), corsa[0], corsa[1]);
+      const ddy = (!h && lockAlong) ? 0 : clamp(snapDelta([o.y1,o.y2], dy, g, 'y', tol, h ? ext : null), corsa[0], corsa[1]);
       w.x1 = o.x1 + ddx; w.x2 = o.x2 + ddx; w.y1 = o.y1 + ddy; w.y2 = o.y2 + ddy;
       w.ops.forEach((op,i) => { op.p = o.ops[i].p + (h ? ddx : ddy); });
       att.forEach(a => { const b = byId(st.plan.walls, a.id); if (b) b[a.key] = a.orig + (h ? ddy : ddx); });
       readout(clearTxt(wallGaps(w), h ? ['n','s'] : ['w','e']));
     } else if (it.type === 'op'){
       const w = it.wall, h = isH(o), oo = o.ops[st.sel.i];
-      const a = h ? o.x1 : o.y1, b = h ? o.x2 : o.y2;
       /* aggancio al centro dello spazio libero fra i muri, o alla griglia */
       let np = oo.p + (h ? dx : dy);
       const gp = opGaps(w, it.op), mid = (gp.a + gp.b)/2;
@@ -727,7 +783,8 @@ function editorMove(e){
           snapLines.push(h ? { ax:'x', v:mid, a:c - 14, b:c + 14 } : { ax:'y', v:mid, a:c - 14, b:c + 14 }); }
         else np = Math.round(np/GRID)*GRID;
       }
-      it.op.p = clamp(np, a + oo.w/2, b - oo.w/2);
+      /* sempre dentro il muro e mai sopra un'altra apertura */
+      const posto = postoApertura(w, it.op, oo.w, np); if (posto !== null) it.op.p = posto;
       const g2 = opGaps(w, it.op);
       readout((h ? '← ' : '↑ ') + fmtLen(it.op.p - it.op.w/2 - g2.a) + '   ' + (h ? '→ ' : '↓ ') + fmtLen(g2.b - it.op.p - it.op.w/2));
     } else if (it.type === 'column'){
@@ -752,14 +809,15 @@ function editorMove(e){
     const k = st.drag.h.k;
     if (it.type === 'wall'){
       const w = it.obj;
-      if (isH(o)){ const sx = snap1(p[0], g, 'x', tol, [o.y1, o.y1]); if (k === 'a') w.x1 = Math.min(sx, o.x2 - 4); else w.x2 = Math.max(sx, o.x1 + 4); readout(fmtLen(w.x2 - w.x1)); }
-      else      { const sy = snap1(p[1], g, 'y', tol, [o.x1, o.x1]); if (k === 'a') w.y1 = Math.min(sy, o.y2 - 4); else w.y2 = Math.max(sy, o.y1 + 4); readout(fmtLen(w.y2 - w.y1)); }
+      const lim = limitiMuro(o);
+      if (isH(o)){ const sx = snap1(p[0], g, 'x', tol, [o.y1, o.y1]); if (k === 'a') w.x1 = Math.min(sx, o.x2 - 4, lim[0]); else w.x2 = Math.max(sx, o.x1 + 4, lim[1]); readout(fmtLen(w.x2 - w.x1)); }
+      else      { const sy = snap1(p[1], g, 'y', tol, [o.x1, o.x1]); if (k === 'a') w.y1 = Math.min(sy, o.y2 - 4, lim[0]); else w.y2 = Math.max(sy, o.y1 + 4, lim[1]); readout(fmtLen(w.y2 - w.y1)); }
     } else if (it.type === 'op'){
       const w = it.wall, h = isH(w), oo = o.ops[st.sel.i];
       const v = snap1(h ? p[0] : p[1], NOG, h ? 'x' : 'y', tol);
       let lo = oo.p - oo.w/2, hi = oo.p + oo.w/2;
       if (k === 'lo') lo = Math.min(v, hi - 8); else hi = Math.max(v, lo + 8);
-      lo = Math.max(lo, h ? w.x1 : w.y1); hi = Math.min(hi, h ? w.x2 : w.y2);
+      const tratto = trattoDi(o, oo); lo = Math.max(lo, tratto[0]); hi = Math.min(hi, tratto[1]);
       if (hi - lo >= 6){ it.op.p = (lo+hi)/2; it.op.w = hi - lo; }
       readout(fmtLen(it.op.w));
     } else if (it.type === 'column'){
@@ -796,6 +854,10 @@ function editorUp(e, cancelled){
   if (cancelled){ cancelInteraction(true); return; }
   const d = st.drag; st.drag = null; snapLines.length = 0; readout('');
   if (d.kind === 'move' && d.wasSel && !d.armed && st.stack){ pickInStack(1); return; }
+  if (d.kind === 'tocco'){
+    if (d.moved) return;
+    afferra(d.p, hitTol(), null, e); st.drag = null; st.overlayDirty = true; refreshProps(); revealSel(); return;
+  }
   if (d.kind === 'draw') return finishDraw(d);
   if (d.kind === 'place'){ if (!d.moved) doPlace(d); return; }
   if (d.kind === 'pick'){ if (!d.moved) pickFaces(d.p); return; }
@@ -806,6 +868,7 @@ function editorUp(e, cancelled){
     pushUndo(d.before); rebuild(); st.needRebuild = false;
   }
   st.overlayDirty = true; refreshProps();
+  if (d.armed) controllaPosto();
   if (d.kind === 'move') revealSel();
 }
 
@@ -931,7 +994,7 @@ function doPlace(d){
     /* anche appena messo si appoggia al muro vicino, come quando lo trascini */
     moveFurn(f, { x:p[0], y:p[1], rot:0 }, 0, 0, tol*.8, obstacleFaces());
     snapLines.length = 0; readout('');
-    st.plan.furniture.push(f); pushUndo(before); rebuild(); setTool('select'); setSel({ type:'furn', id:f.id }); return;
+    st.plan.furniture.push(f); pushUndo(before); rebuild(); setTool('select'); setSel({ type:'furn', id:f.id }); controllaPosto(); return;
   }
   if (st.tool === 'label'){
     const l = { id:uid(), text:'Stanza', x:p[0], y:p[1], w:1.4, g:0 };
@@ -948,7 +1011,7 @@ function doPlace(d){
   pos = clamp(pos, a + w/2 + 1, b - w/2 - 1);
   if (best.ops.some(o => Math.abs(o.p - pos) < (o.w + w)/2)){ flash('C’è già un’apertura in questo punto.'); return; }
   const s = h ? (p[1] < c ? 1 : -1) : (p[0] > c ? 1 : -1);
-  best.ops.push({ p:pos, w:w, t:st.tool, s:s });
+  best.ops.push({ id:uid(), p:pos, w:w, t:st.tool, s:s });
   pushUndo(before); rebuild(); setSel({ type:'op', id:best.id, i:best.ops.length - 1 });
 }
 
@@ -962,7 +1025,7 @@ window.addEventListener('keydown', e => {
   if (k === 'Delete' || k === 'Backspace'){ if (st.sel){ e.preventDefault(); deleteSel(); } return; }
   if (k === 'Escape'){ cancelInteraction(true); if (st.tool !== 'select') setTool('select'); else setSel(null); return; }
   if (!mod && !e.altKey && k >= '1' && k <= '4'){ setLevel(Object.keys(LEVELS)[+k - 1]); return; }
-  if (!mod && (k === 'r' || k === 'R')){ const it = selItem(); if (it && it.type === 'furn'){ mutate(() => { it.obj.rot = (it.obj.rot + 90) % 360; }); } return; }
+  if (!mod && (k === 'r' || k === 'R')){ const it = selItem(); if (it && it.type === 'furn'){ mutate(() => { it.obj.rot = (it.obj.rot + 90) % 360; }); controllaPosto(); } return; }
   if (k.indexOf('Arrow') === 0 && st.sel){
     e.preventDefault();
     const step = (e.shiftKey ? 4 : 1) * GRID;
@@ -994,4 +1057,4 @@ function setEditing(on){
 }
 $('btnEdit').addEventListener('click', () => setEditing(!st.editing));
 
-export { GRID, LEVEL_TIPS, TIPS, buildDock, clearTxt, clearances, deleteSel, duplicateSel, editorDown, editorMove, editorUp, flash, fmtLen, furnHalf, getHandles, ground, histBtns, hitTestWall, mutate, obstacleFaces, opt, pushUndo, revealSel, rightAngle, selItem, selectStacked, setEditing, setSel, setTool, snapLines, splitRail, tolPx, validateSel, wallGaps };
+export { GRID, LEVEL_TIPS, TIPS, buildDock, clearTxt, clearances, controllaPosto, deleteSel, duplicateSel, ditoSposta, editorDown, editorMove, editorUp, flash, fmtLen, furnHalf, getHandles, ground, histBtns, hitTestWall, misuraArredo, mutate, obstacleFaces, opt, pushUndo, revealSel, rightAngle, selItem, selectStacked, setEditing, setSel, setTool, snapLines, splitRail, tolPx, validateSel, wallGaps };

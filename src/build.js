@@ -5,6 +5,7 @@ import { TEXDEF, toTex } from './textures.js';
 import { FLOORS, doorColorMat, doorMat, finishMat, finishMatD, flatMat, floorMatFor, frameMatFor, glassMat, mat, parSide, parTop, stairMat, tileOf, wallMatsFor, wallTop } from './materials.js';
 import { FURN, furnOptions, separateFaces } from './furniture.js';
 import { isH, variantPlan, wallRenderEnds, wallT } from './model.js';
+import { railThick } from './stanze.js';
 import { syncVariants } from './variants.js';
 import { mergeDeep, mergeStatic } from './prestazioni.js';
 import { rebuildSys } from './impianti.js';
@@ -206,7 +207,6 @@ function buildColumn(c){
 /* Incroci fra parapetti e vetrate: dove due tratti si toccano ad angolo, quello orizzontale arriva
    fino alla faccia esterna dell’altro e quello verticale si ferma sulla sua faccia interna.
    Così l’angolo è pieno, senza fessure né facce sovrapposte. */
-const railThick = r => r.kind === 'glazed' ? 5 : r.kind === 'fence' ? 6 : 8;
 function railJoinAt(r, p){
   for (const o of st.plan.rails){
     if (o === r || o.pts.length < 2 || o.kind === 'fence') continue;
@@ -559,4 +559,4 @@ const wellMat = mat('#e6e2da'), railMat = mat('#4a5058', { roughness:.45, metaln
 plate.userData.keep = road.userData.keep = true;     /* si accendono e spengono col contesto */
 mergeStatic(staticG);
 
-export { buildCmp, clearGroup, colliders, floorElev, holedPlane, holedSlab, labelTexture, labelWpx, plate, railThick, rebuild, rebuildFurn, road };
+export { buildCmp, clearGroup, colliders, floorElev, holedPlane, holedSlab, labelTexture, labelWpx, plate, rebuild, rebuildFurn, road };

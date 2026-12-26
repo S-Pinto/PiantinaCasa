@@ -29,6 +29,7 @@ body{
   overflow:hidden; -webkit-font-smoothing:antialiased;
 }
 #stage{ position:relative; width:100%; height:100%; }
+#stage{ touch-action:pan-x pan-y; }      /* pizzicando sopra un pannello non si ingrandisce la pagina */
 canvas#c{ display:block; width:100%; height:100%; touch-action:none; outline:none; }
 canvas#c:focus-visible{ outline:2px solid var(--accent); outline-offset:-2px; }
 button,input,select,textarea{ font:inherit; color:inherit; }
@@ -154,6 +155,7 @@ body[data-dragging="1"] .sheet{ opacity:.08; pointer-events:none; }
 .fld input,.fld select{ width:100%; min-height:40px; padding:6px 10px; border:1px solid var(--line); border-radius:10px; background:transparent; }
 .fld select option{ color:#1c2630; background:#fff; }
 .sl{ margin:16px 0 7px; font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.attento{ color:#b3261e; font-weight:600; }
 .dims{ display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
 .dim span{ display:block; margin:0 0 4px 2px; font-size:12px; color:var(--muted); }
 .dim input{ width:100%; min-height:40px; padding:6px 10px; border:1px solid var(--line); border-radius:10px; background:transparent; font-variant-numeric:tabular-nums; }
@@ -219,7 +221,7 @@ body[data-dragging="1"] .sheet{ opacity:.08; pointer-events:none; }
 .cmpui[data-dir="v"] .tag{ left:50%; max-width:80%; }
 .cmpui[data-dir="v"] .ta{ top:66px; } .cmpui[data-dir="v"] .tb{ top:calc(50% + 10px); }
 
-#dlg{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.35); padding:16px; z-index:8; }
+#velor,#dlg{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.35); padding:16px; z-index:8; }
 #chiedi{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.35); padding:16px; z-index:30; }
 #chiedi .box{ width:min(420px,100%); max-height:100%; overflow:auto; border-radius:16px; padding:16px; }
 #chiedi h2{ margin:0 0 8px; font-size:16px; } #chiedi p{ margin:0 0 14px; font-size:14px; line-height:1.45; white-space:pre-line; }
@@ -228,10 +230,10 @@ body[data-dragging="1"] .sheet{ opacity:.08; pointer-events:none; }
 .avviso p{ flex:1 1 100%; margin:0; font-size:13.5px; line-height:1.4; }
 #btnMenu{ position:relative; }
 #btnMenu[data-err="1"]::after{ content:''; position:absolute; top:5px; right:5px; width:9px; height:9px; border-radius:50%; background:#d04a3a; }
-#dlg .box{ width:min(560px,100%); border-radius:16px; padding:14px; }
-#dlg h2{ margin:0 0 6px; font-size:15px; }
-#dlg textarea{ width:100%; height:220px; resize:vertical; border:1px solid var(--line); border-radius:10px; background:transparent; padding:8px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; }
-#dlg .acts .btn{ flex:1; }
+:is(#velor,#dlg) .box{ width:min(560px,100%); border-radius:16px; padding:14px; }
+:is(#velor,#dlg) h2{ margin:0 0 6px; font-size:15px; }
+:is(#velor,#dlg) textarea{ width:100%; height:220px; resize:vertical; border:1px solid var(--line); border-radius:10px; background:transparent; padding:8px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; }
+:is(#velor,#dlg) .acts .btn{ flex:1; }
 
 /* ---------- luce, misure, panorama ---------- */
 .vtools{ position:absolute; z-index:3; right:8px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:4px; padding:6px; border-radius:16px; }
@@ -468,3 +470,15 @@ body[data-pano="1"] .bussola{ display:none; }
 /* in modifica la barra in alto ha anche annulla/ripeti: sui portatili piccoli le viste restano solo icone,
    così «Passeggiata» e il nome della versione non vengono tagliati */
 @media (max-width:1180px){ body[data-editing="1"] .topbar .seg .lbl{ display:none; } }
+
+/* Prova velocità: durante il giro la scena non si tocca */
+#velo{ position:absolute; inset:0; z-index:20; display:flex; align-items:flex-end; justify-content:center; padding:16px 16px calc(24px + env(safe-area-inset-bottom)); }
+.velob{ width:min(360px,100%); border-radius:16px; padding:12px 14px; }
+.velob p{ margin:0 0 8px; font-size:14px; font-weight:700; }
+.velob .btn{ width:100%; }
+.velop{ height:6px; border-radius:3px; background:var(--line); overflow:hidden; margin-bottom:10px; }
+.velop i{ display:block; height:100%; width:0; background:var(--accent); }
+#velor table{ width:100%; border-collapse:collapse; font-size:14px; }
+#velor td{ padding:7px 0; border-bottom:1px solid var(--line); }
+#velor td.n{ text-align:right; font-weight:700; white-space:nowrap; padding-left:8px; }
+#velor textarea{ height:130px; margin-bottom:10px; }

@@ -7,9 +7,30 @@ function note(t){ return el('p','note',t); }
 function section(t){ return el('p','sl',t); }
 function fld(label, node){ const d = el('label','fld'); d.append(el('span', null, label), node); return d; }
 function numIn(val, step, min, fn){
-  const i = document.createElement('input'); i.type = 'number'; i.step = step; i.min = min; i.inputMode = 'decimal'; i.value = (+val).toFixed(step >= 1 ? 0 : 2);
-  i.addEventListener('change', () => { const v = parseFloat(i.value); if (isFinite(v)) fn(v); });
+  const i = document.createElement('input'), cifre = step >= 1 ? 0 : 2;
+  const scrivi = v => { i.value = v.toFixed(cifre).replace('.', ','); };
+  numerico(i); scrivi(+val);
+  const dato = () => { const v = numero(i.value); if (isFinite(v)) fn(Math.max(+min, v)); else scrivi(+val); };
+  i.addEventListener('change', dato);
+  /* frecce su e giù, come nei campi numerici del browser */
+  i.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    const v = numero(i.value); if (!isFinite(v)) return;
+    e.preventDefault(); scrivi(Math.max(+min, v + (e.key === 'ArrowUp' ? step : -step)));
+  });
   return i;
+}
+/* Campi per i numeri: si scrive con la virgola o col punto (un campo «number» accetta solo quello della lingua del browser:
+   «0,83» poteva diventare 83), e toccandoli il valore è già selezionato, così scrivendo si sostituisce. */
+function numerico(i){
+  i.type = 'text'; i.inputMode = 'decimal'; i.autocomplete = 'off'; i.maxLength = 12; i.classList.add('num');
+  i.addEventListener('focus', () => setTimeout(() => { if (document.activeElement === i) i.select(); }, 0));
+  i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); });
+}
+function numero(t){
+  let v = String(t).trim().replace(/\s|€|m$/g, '');
+  if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.');      /* 1.299,90 */
+  return /^-?(\d+\.?\d*|\.\d+)$/.test(v) ? parseFloat(v) : NaN;
 }
 function selIn(options, val, fn){
   const s = document.createElement('select');
@@ -57,4 +78,4 @@ function chiedi(titolo, testo, ok, pericolo){
 window.addEventListener('keydown', e => { if (rispondi && e.key === 'Escape'){ e.stopImmediatePropagation(); rispondi(false); } }, true);
 const annullaDomanda = () => { if (rispondi) rispondi(false); };
 
-export { annullaDomanda, avviso, btn, chiedi, cssVar, el, fld, note, numIn, section, selIn, txtIn, typing };
+export { annullaDomanda, avviso, btn, chiedi, cssVar, el, fld, note, numIn, numerico, numero, section, selIn, txtIn, typing };

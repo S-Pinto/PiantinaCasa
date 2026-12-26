@@ -115,6 +115,7 @@ function spesaCsv(){
 }
 $('spesaclose').addEventListener('click', () => { $('spesa').hidden = true; });
 $('spesa').addEventListener('click', e => { if (e.target === $('spesa')) $('spesa').hidden = true; });
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('spesa').hidden){ e.stopImmediatePropagation(); $('spesa').hidden = true; } }, true);
 $('spesacopy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(spesaText()); flash('Lista copiata.'); }
   catch(e){ flash('Non riesco a copiare da qui.'); }

@@ -7,7 +7,7 @@ import { floorElev } from './build.js';
 import { controls, fitShot, insets, setMode, updateLow } from './views.js';
 import { EYE } from './walk.js';
 import { amb } from './ambiente.js';
-import { OUTDOOR, SKIP, misFmtA, roomInfo, selectRoom, setMeasures } from './misure.js';
+import { OUTDOOR, SKIP, misFmtA, nomeStanza, roomInfo, selectRoom, setMeasures } from './misure.js';
 import { roomTags } from './nomi.js';
 import { LAYERS, SYS } from './catalogo-impianti.js';
 import { setLayer } from './impianti.js';
@@ -42,11 +42,10 @@ const cardEl = $('rcard'), cardHl = new THREE.Group(); scene.add(cardHl);
 const hlMat = new THREE.LineBasicMaterial({ color:'#1f5f8b', depthTest:false, transparent:true, opacity:.6, toneMapped:false });
 const pickMat = new THREE.LineBasicMaterial({ color:'#e0457b', depthTest:false, transparent:true, toneMapped:false });
 let cardRoom = null, cardRev = -1, cardPick = null, cardBack = null;
-/* il nome che si legge in pianta (es. «Letto» al posto di «Camera 1») */
+/* il nome che si legge sul cartellino */
 function roomLabel(f){
   const l = st.plan.labels.find(q => !q.g && q.text && pointInPoly(q.x, q.y, f.pts));
-  const t = l ? l.text.trim() : '';
-  return t && !/\.$/.test(t) ? t : f.name;
+  return nomeStanza(l, f);
 }
 const inRoom = (f, x, y) => pointInPoly(x, y, f.pts);
 function furnIn(f, list){ return (list || st.plan.furniture).filter(o => inRoom(f, o.x, o.y)); }

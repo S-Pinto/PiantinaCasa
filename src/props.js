@@ -1,5 +1,5 @@
 import { $, S, clamp, st } from './core.js';
-import { btn, el, fld, note, numIn, section, selIn, txtIn } from './dom.js';
+import { btn, el, fld, note, numIn, numerico, numero, section, selIn, txtIn } from './dom.js';
 import { fotoUrl } from './pbr.js';
 import { TEXDEF, cherryBase, gresBase, makeHerringbone, makeMosaicParquet, makeTerracotta, texCanvas } from './textures.js';
 import { FLOORS } from './materials.js';
@@ -7,7 +7,8 @@ import { CATS, FURN, furnOptions } from './furniture.js';
 import { activeVar, isH } from './model.js';
 import { labelWpx } from './build.js';
 import { setHint } from './views.js';
-import { clearTxt, clearances, deleteSel, duplicateSel, fmtLen, furnHalf, mutate, obstacleFaces, revealSel, rightAngle, selItem, selectStacked, setSel, splitRail, wallGaps } from './editor.js';
+import { dilloScontri, limitiMuro, scontri, trattoDi } from './spazio.js';
+import { clearTxt, clearances, controllaPosto, deleteSel, flash, misuraArredo, duplicateSel, fmtLen, furnHalf, mutate, obstacleFaces, revealSel, rightAngle, selItem, selectStacked, setSel, splitRail, wallGaps } from './editor.js';
 import { RUNK, SYS } from './catalogo-impianti.js';
 import { buildRunCatalog, buildSysCatalog, runKind, setCatLayer, sysProps, sysType } from './impianti.js';
 import { buildGroupPanel, wallGroupLinks } from './gruppi.js';
@@ -211,7 +212,8 @@ function refreshProps(){
     const w = it.obj, h = isH(w), len = (h ? w.x2 - w.x1 : w.y2 - w.y1) * S;
     title.textContent = w.k === 'e' ? 'Muro esterno' : 'Muro interno';
     add(fld('Tipo', selIn([['e','Muro esterno'],['i','Muro interno']], w.k, v => mutate(() => { w.k = v; }))));
-    add(fld('Lunghezza (m)', numIn(len, .05, .2, v => mutate(() => { const L = Math.max(4, v/S); if (h) w.x2 = w.x1 + L; else w.y2 = w.y1 + L; }))));
+    add(fld('Lunghezza (m)', numIn(len, .05, .2, v => mutate(() => { const L = Math.max(4, v/S), k = h ? 'x2' : 'y2', fine = (h ? w.x1 : w.y1) + L, min = limitiMuro(w)[1];
+      w[k] = Math.max(fine, min); if (min > fine) flash('Più corto di così lascerebbe fuori una porta o una finestra: prima spostala.', 4000); }))));
     const gp = clearTxt(wallGaps(w), h ? ['n','s'] : ['w','e']);
     if (gp) add(note('Spazio libero fino ai muri paralleli: ' + gp + '. Trascina il muro per spostarlo: i muri collegati si allungano con lui.'));
     wallGroupLinks(w, add);
@@ -222,8 +224,8 @@ function refreshProps(){
     title.textContent = { door:'Porta', win:'Finestra', pf:'Porta-finestra', open:'Varco' }[o.t];
     add(fld('Tipo', selIn([['door','Porta'],['win','Finestra'],['pf','Porta-finestra'],['open','Varco'],['lift','Porta ascensore']], o.t, v => mutate(() => { o.t = v; }))));
     add(fld('Larghezza (m)', numIn(o.w * S, .05, .2, v => mutate(() => {
-      const a = h ? w.x1 : w.y1, b = h ? w.x2 : w.y2, nw = clamp(v/S, 6, b - a);
-      o.w = nw; o.p = clamp(o.p, a + nw/2, b - nw/2);
+      const t = trattoDi(w, o), nw = clamp(v/S, 6, t[1] - t[0]);
+      o.w = nw; o.p = clamp(o.p, t[0] + nw/2, t[1] - nw/2);
     }))));
     if (o.t === 'win' || o.t === 'pf'){
       const n = Math.round(o.n || 2), wm = o.w * S;
@@ -295,16 +297,18 @@ function refreshProps(){
   } else if (it.type === 'furn'){
     const f = it.obj; title.textContent = FURN[f.type].n;
     stackPicker(f);
+    const nonSta = scontri(st.plan, f);
+    if (nonSta.length) add(el('p', 'note attento', 'Così non ci sta: ' + dilloScontri(nonSta) + '.'));
     add(section('Misure (m)'));
-    add(dims([['Larghezza', f.w, .1, v => mutate(() => { f.w = clamp(v, .1, 8); })],
-              ['Profondità', f.d, .1, v => mutate(() => { f.d = clamp(v, .1, 8); })],
-              ['Altezza', f.h, .01, v => mutate(() => { f.h = clamp(v, .01, 4); })]]));
+    add(dims([['Larghezza', f.w, .1, v => misuraArredo(f, 'w', clamp(v, .1, 8))],
+              ['Profondità', f.d, .1, v => misuraArredo(f, 'd', clamp(v, .1, 8))],
+              ['Altezza', f.h, .01, v => misuraArredo(f, 'h', clamp(v, .01, 4))]]));
     /* rotazione: i quattro versi con un tocco; gli angoli storti (dal cerchio) si correggono a mano */
     add(section('Rotazione'));
     const rs = el('div','segs');
     [0, 90, 180, 270].forEach(a => {
       const b = el('button', null, a + '°'); b.type = 'button'; b.setAttribute('aria-pressed', String(f.rot === a));
-      b.addEventListener('click', () => mutate(() => { f.rot = a; })); rs.appendChild(b);
+      b.addEventListener('click', () => { mutate(() => { f.rot = a; }); controllaPosto(); }); rs.appendChild(b);
     });
     add(rs);
     if (!rightAngle(f.rot)) add(fld('Angolo (°)', numIn(f.rot, 5, 0, v => mutate(() => { f.rot = ((v % 360) + 360) % 360; }))));
@@ -321,7 +325,7 @@ function refreshProps(){
       add(colorRow(f.col2, v => mutate(() => { f.col2 = v || undefined; }), true));
     }
     buyFields(f, add);
-    acts.append(btn('Ruota 90°', () => mutate(() => { f.rot = (f.rot + 90) % 360; })), btn('Duplica', duplicateSel), btn('Elimina', deleteSel, 'danger'));
+    acts.append(btn('Ruota 90°', () => { mutate(() => { f.rot = (f.rot + 90) % 360; }); controllaPosto(); }), btn('Duplica', duplicateSel), btn('Elimina', deleteSel, 'danger'));
   } else if (it.type === 'sys' || it.type === 'run'){
     sysProps(it, add, acts, title);
   } else if (it.type === 'label'){
@@ -347,9 +351,9 @@ function furnOptFields(f, d, add){
 /* Acquisto: prezzo, negozio e link del prodotto, per la lista della spesa di ogni versione */
 function buyFields(f, add){
   add(section('Acquisto'));
-  const pr = document.createElement('input'); pr.type = 'number'; pr.step = '1'; pr.min = '0'; pr.inputMode = 'decimal';
-  pr.placeholder = 'da trovare'; pr.value = f.pr > 0 ? String(f.pr) : '';
-  pr.addEventListener('change', () => { const v = parseFloat(String(pr.value).replace(',', '.')); mutate(() => { f.pr = isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : undefined; }); });
+  const pr = document.createElement('input'); numerico(pr);
+  pr.placeholder = 'da trovare'; pr.value = f.pr > 0 ? String(f.pr).replace('.', ',') : '';
+  pr.addEventListener('change', () => { const v = numero(pr.value); if (pr.value.trim() && !isFinite(v)){ pr.value = f.pr > 0 ? String(f.pr).replace('.', ',') : ''; return; } mutate(() => { f.pr = isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : undefined; }); });
   add(fld('Prezzo (€)', pr));
   const sh = txtIn(f.shop || '', v => mutate(() => { f.shop = v || undefined; }));
   sh.placeholder = 'es. IKEA, Maisons du Monde…';

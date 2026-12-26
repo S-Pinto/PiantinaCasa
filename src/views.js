@@ -37,7 +37,7 @@ const hints = {
   planTall:'Vista dall’alto, girata per lo schermo in verticale: Via Mantova è a destra. Pizzico per zoomare.',
   walk: coarse ? 'Tocca dove vuoi andare o usa il joystick. Trascina per guardare.'
                : 'Clicca la scena per guardare col mouse (Esc per liberarlo), muoviti con W A S D, Maiusc per correre. Clicca la mappa per spostarti.',
-  edit: coarse ? 'Tocca un elemento per modificarlo, oppure scegli uno strumento. Due dita per spostare e zoomare.'
+  edit: coarse ? 'Tocca un elemento per sceglierlo, poi trascinalo. Un dito sposta la vista, due dita ingrandiscono.'
                : 'Clicca un elemento per modificarlo, oppure scegli uno strumento. Tasto destro per spostare la vista.'
 };
 const hintEl = $('hint'), padEl = $('walkui');
@@ -185,6 +185,10 @@ function updateLow(){
 }
 function setEditLow(on){ st.editLow = on; try { localStorage.setItem(EDIT_LOW_KEY, on ? 'bassi' : 'alti'); } catch(_){} updateLow(); }
 $('optLow').addEventListener('change', updateLow);
+const CTX_KEY = 'piantina-quartiere';
+try { st.quartiere = localStorage.getItem(CTX_KEY) !== '0'; } catch(_){}
+$('optCtx').checked = st.quartiere;
+$('optCtx').addEventListener('change', e => { st.quartiere = e.target.checked; st.redraw = 30; try { localStorage.setItem(CTX_KEY, st.quartiere ? '1' : '0'); } catch(_){} });
 $('optFurn').addEventListener('change', e => { st.showFurn = e.target.checked; updateLow(); });
 
 /* Sul telefono la colonna degli strumenti parte chiusa: il pulsante ⋮ la apre e la richiude (ricordato) */

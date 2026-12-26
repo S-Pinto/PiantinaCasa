@@ -625,6 +625,8 @@ function tempoFotogramma(ms){
   try { localStorage.setItem(FL_KEY, JSON.stringify({ q:amb.quality, ...fluidita.ricordo() })); } catch(_){}
 }
 
+const livelloFluidita = () => fluidita.livello;
+
 function renderView(){
   const torna = preparaRiflessi();
   if (composer && QUALITY[amb.quality].post && !st.editing){ aoPass.enabled = !st.fastMotion; composer.render(); }
@@ -673,4 +675,4 @@ function initAmbiente(){
   syncAmbUi();
 }
 
-export { SEASONS, amb, ambFrame, ambState, densita, initAmbiente, preparaIntanto, prewarm, renderView, rimbalzo, skyEquirect, sunAt, sunVec, sunsetHour, tempoFotogramma };
+export { SEASONS, amb, ambFrame, ambState, densita, initAmbiente, livelloFluidita, preparaIntanto, prewarm, renderView, rimbalzo, setHour, skyEquirect, sunAt, sunVec, sunsetHour, tempoFotogramma };

@@ -64,6 +64,7 @@
     <label class="mrow"><span>Nomi delle stanze</span><input type="checkbox" id="optLabels" checked=""></label>
     <label class="mrow"><span>Pareti basse</span><input type="checkbox" id="optLow"></label>
     <label class="mrow"><span>Mostra gli arredi</span><input type="checkbox" id="optFurn" checked=""></label>
+    <label class="mrow"><span>Quartiere in Prospettiva</span><input type="checkbox" id="optCtx" checked=""></label>
     <div id="syncbox" style="padding:12px 0 6px;border-bottom:1px solid var(--line)">
       <p class="syncst" id="syncState"><span class="syncdot" id="syncDot"></span><span id="syncText">Sincronizzazione</span></p>
       <button type="button" class="btn primary" id="saveFile" style="width:100%">Collega questo dispositivo</button>
@@ -93,6 +94,10 @@
     <div id="pwabox" hidden="" style="padding:12px 0 6px;border-bottom:1px solid var(--line)">
       <button type="button" class="btn primary" id="pwaInstall" style="width:100%" hidden="">Installa come app</button>
       <p class="note" id="pwaNote" style="margin-top:8px"></p>
+    </div>
+    <div id="velobox" style="padding:12px 0 6px;border-bottom:1px solid var(--line)">
+      <button type="button" class="btn" id="btnVelo" style="width:100%">Prova velocità</button>
+      <p class="note" style="margin-top:8px">Un giro automatico di un minuto che misura quanto è fluida l’app su questo dispositivo.</p>
     </div>
     <div id="dlbox" style="padding:12px 0 6px;border-bottom:1px solid var(--line)">
       <button type="button" class="btn primary" id="dlfile" style="width:100%">Scarica il file HTML</button>
@@ -325,6 +330,22 @@
       <h2 id="chiedit"></h2>
       <p id="chieditesto"></p>
       <div class="acts" id="chiediacts"></div>
+    </div>
+  </div>
+
+  <div id="velo" hidden="">
+    <div class="velob glass" role="status"><p id="velot"></p><div class="velop"><i id="velob"></i></div><button type="button" class="btn" id="velostop">Ferma</button></div>
+  </div>
+  <div id="velor" hidden="">
+    <div class="box glass" role="dialog" aria-modal="true" aria-labelledby="velorth">
+      <h2 id="velorth">Prova velocità</h2>
+      <table><tbody id="velorr"></tbody></table>
+      <p class="note">Per farla valutare copia il risultato e incollalo nella chat del progetto. Contiene solo misure e modello di schermo e browser.</p>
+      <textarea id="velotesto" readonly="" spellcheck="false" aria-label="Risultato completo"></textarea>
+      <div class="acts">
+        <button type="button" class="btn primary" id="velocopia">Copia risultato</button>
+        <button type="button" class="btn" id="velochiudi">Chiudi</button>
+      </div>
     </div>
   </div>
 
