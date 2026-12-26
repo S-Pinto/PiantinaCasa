@@ -15,6 +15,9 @@ const frameMat = mat('#39414a', {roughness:.5, metalness:.3});
 const frameCols = {};
 const frameMatFor = c => c ? (frameCols[c] || (frameCols[c] = mat(c, { roughness:.5, metalness:.2 }))) : frameMat;
 const glassMat = new THREE.MeshStandardMaterial({ color:0x9ec3d6, transparent:true, opacity:.28, roughness:.1, metalness:.1, depthWrite:false });
+/* Il vetro sfuma negli ultimi 80 cm davanti agli occhi: attraversando una portafinestra spariva di colpo, e con lui il velo
+   azzurro su tutta la vista */
+glassMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'diffuseColor.a *= smoothstep( .22, .8, length( vViewPosition ) );\n#include <opaque_fragment>'); };
 const doorMat = mat('#b99d7b', {roughness:.7});
 const doorCols = {};
 const doorColorMat = c => doorCols[c] || (doorCols[c] = mat(c, { roughness:.6 }));

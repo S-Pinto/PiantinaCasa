@@ -8,11 +8,13 @@
 import { SCHERMI, apri, pronta, clic, ferma, esito } from './comune.mjs';
 
 /* disegna la vista attuale n volte e misura (readPixels aspetta che la scheda video abbia finito davvero) */
-async function misuraVista(n){
+async function misuraVista([n, walk]){
   const { renderer } = await import('./src/scene.js');
   const { renderView } = await import('./src/ambiente.js');
   const gl = renderer.getContext(), px = new Uint8Array(4);
   const info = renderer.info; info.autoReset = false;
+  /* in passeggiata prima lascio finire i riflessi della stanza: qui conta il fotogramma normale (i passaggi li guarda "vista") */
+  if (walk){ const { statoRiflessi } = await import('./src/riflessi.js'); for (let i = 0; i < 90 && !statoRiflessi().assestata; i++){ renderView(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } }
   renderView(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
   info.reset(); renderView();
   const calls = info.render.calls, tris = info.render.triangles;
@@ -50,7 +52,7 @@ export async function controlloPrestazioni(env, soglie){
       confronta(`${nome}: dati scaricati`, +(peso.byte / 1048576).toFixed(2), s.scaricatiMB, ' MB');
       for (const [vista, sel] of [['prospettiva', 'orbit'], ['pianta', 'plan'], ['passeggiata', 'walk']]){
         await clic(page, `[data-mode=${sel}]`); await ferma(page, 800);
-        const m = await page.evaluate(misuraVista, 5);
+        const m = await page.evaluate(misuraVista, [5, sel === 'walk']);
         confronta(`${nome} › ${vista}: chiamate di disegno`, m.calls, s.chiamate[vista]);
         confronta(`${nome} › ${vista}: triangoli (migliaia)`, Math.round(m.tris / 1000), s.triangoliK[vista]);
         confronta(`${nome} › ${vista}: un fotogramma`, m.ms, s.fotogrammaMs[vista], ' ms', false);

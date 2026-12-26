@@ -70,8 +70,17 @@ function buildFloor(f){
   floorsG.add(mesh);
 }
 
-function buildWall(w, wi){
-  const t = wallT(w), horiz = isH(w), eps = ((wi || 0) % 6 + 1) * 0.06;   // spessore leggermente diverso per muro: niente facce sovrapposte (sfarfallio)
+/* Spessore leggermente diverso per muro, così dove due muri si incrociano le facce non coincidono (sfarfallio).
+   I tratti sulla stessa linea hanno invece lo stesso: con spessori diversi fra l'uno e l'altro restava un gradino di
+   un millimetro, che da lontano diventava una riga chiara che lampeggiava sulla parete. */
+function wallEps(ws){
+  const linee = new Map();
+  return ws.map(w => { const k = (isH(w) ? 'h' + w.y1 : 'v' + w.x1) + '|' + wallT(w);
+    if (!linee.has(k)) linee.set(k, (linee.size % 6 + 1) * 0.06 + 0.1); return linee.get(k); });
+}
+function buildWalls(){ const ws = mergedWalls(st.plan.walls), eps = wallEps(ws); ws.forEach((w, i) => buildWall(w, eps[i])); }
+function buildWall(w, eps){
+  const t = wallT(w), horiz = isH(w);
   const c = horiz ? w.y1 : w.x1;
   const a = horiz ? w.x1 : w.y1, b = horiz ? w.x2 : w.y2;
   if (b - a < 0.5) return;
@@ -93,30 +102,55 @@ function buildWall(w, wi){
   const iv = []; let last = -Infinity;
   ops.forEach(o => { if (o.lo >= last - 0.01){ iv.push(o); last = o.hi; } });
 
-  const part = (lo,hi,h0,h1,th,m,solid) => {
+  /* teste: quali estremità disegnare (inizio, fine) e se solo quelle. Le teste nascoste dentro il muro vanno tolte: il loro bordo
+     sta esattamente sul filo della parete, e lì spuntava una riga tratteggiata che lampeggiava muovendosi */
+  const teste = (mesh, cfg) => { if (!cfg) return; const [i0, i1] = horiz ? [1, 0] : [5, 4];
+    mesh.geometry.groups = mesh.geometry.groups.filter(g => g.materialIndex === i0 ? cfg.a : g.materialIndex === i1 ? cfg.b : !cfg.sole && !(g.materialIndex === 2 && cfg.sopra) && !(g.materialIndex === 3 && cfg.sotto)); };
+  const part = (lo,hi,h0,h1,th,m,solid,cfg) => {
     const tt = (th === t) ? th + eps : th;
-    const emit = (a0,a1,mm,uv) => horiz
+    const emit = (a0,a1,mm,uv,giunta) => teste(horiz
       ? box(lo,hi,c-tt/2,c+tt/2,a0,a1,mm,wallsG, solid !== false, true, uv)
-      : box(c-tt/2,c+tt/2,lo,hi,a0,a1,mm,wallsG, solid !== false, true, uv);
+      : box(c-tt/2,c+tt/2,lo,hi,a0,a1,mm,wallsG, solid !== false, true, uv), giunta ? { a:true, b:true, ...cfg, ...giunta } : cfg);
     if (m === wm && (hA || hB)){
       const cuts = [h0, h1];
       [hA, hB].forEach(x => { if (x > h0 + 0.001 && x < h1 - 0.001 && cuts.indexOf(x) < 0) cuts.push(x); });
       cuts.sort((p,q) => p - q);
-      for (let i=0; i<cuts.length-1; i++) emit(cuts[i], cuts[i+1], bandM(cuts[i+1]), bandU(cuts[i+1]));
+      for (let i=0; i<cuts.length-1; i++) emit(cuts[i], cuts[i+1], bandM(cuts[i+1]), bandU(cuts[i+1]), { sopra:i < cuts.length - 2, sotto:i > 0 });      /* fra una fascia e l'altra niente facce nascoste */
     } else emit(h0, h1, m, m === wm ? uvT : 0);
     if (solid === true && h0 === 0){ if (horiz) collide(lo,hi,c-th/2,c+th/2); else collide(c-th/2,c+th/2,lo,hi); }
   };
-  const solidPiece = (lo,hi,h0,h1) => { if (hi - lo > 0.01) part(lo,hi,h0,h1,t,wm,true); };
-  const lintel = (lo,hi,h0,h1) => part(lo,hi,h0,h1,t,wm,'nocol');
+  /* le estremità chiudono sempre l'incrocio con il muro a cui si agganciano (vedi wallRenderEnds) */
+  const intere = wallRenderEnds(st.plan.walls, w), ends = intere.slice(), libera = [true, true];
+  /* Dove prosegue un altro muro sulla stessa linea (con altri colori) i due si dividono a metà il tratto in comune, senza testa:
+     sovrapposti si contendevano la parete. Nessuno dei due sporge nel vano di una porta dell'altro. */
+  st.plan.walls.forEach(v => {
+    if (v.id === w.id || isH(v) !== horiz || Math.abs((horiz ? v.y1 : v.x1) - c) > .01 || Math.abs(wallT(v) - t) > .01) return;
+    const va = horiz ? v.x1 : v.y1, vb = horiz ? v.x2 : v.y2;
+    if (va >= a - .01 && vb <= b + .01) return;      /* è un pezzo di questo stesso muro (vedi mergedWalls) */
+    const [p, q] = wallRenderEnds(st.plan.walls, v);
+    [0, 1].forEach(i => {
+      if (intere[i] < p - .01 || intere[i] > q + .01) return;
+      if (i ? p > intere[0] : q < intere[1]) ends[i] = (intere[i] + (i ? p : q)) / 2;
+      const o = (v.ops || []).find(o => ends[i] > o.p - o.w/2 - .3 && ends[i] < o.p + o.w/2 + .3);
+      if (o){ const bordo = i ? o.p - o.w/2 - .3 : o.p + o.w/2 + .3; if (i ? bordo > b - 4 : bordo < a + 4) ends[i] = bordo; else return; }
+      libera[i] = false;
+    });
+  });
+  const solidPiece = (lo,hi,h0,h1,cfg) => { if (hi - lo > 0.01) part(lo,hi,h0,h1,t,wm,true,cfg); };
+  const NESSUNA = { a:false, b:false };
+  /* sopra (e sotto) le aperture il muro entra di 1 cm nei tratti pieni accanto, così non resta una fessura */
+  const dentro = (lo,hi) => [Math.max(ends[0], lo - .25), Math.min(ends[1], hi + .25)];
+  const lintel = (lo,hi,h0,h1) => { const [p,q] = dentro(lo,hi); part(p,q,h0,h1,t,wm,'nocol',NESSUNA); };
 
   /* telaio con n ante: un montante fra un’anta e l’altra */
   const frame = (lo,hi,h0,h1,n,frameMat) => {
-    const ft = 3, fw = 1.6;
-    part(lo,lo+fw,h0,h1,ft,frameMat,false);
-    part(hi-fw,hi,h0,h1,ft,frameMat,false);
+    /* montanti 2 mm dentro la faccia dei traversi: alla pari, negli angoli in alto e in basso si contendevano gli stessi pixel */
+    const ft = 3, fm = 2.9, fw = 1.6;
+    part(lo,lo+fw,h0,h1,fm,frameMat,false);
+    part(hi-fw,hi,h0,h1,fm,frameMat,false);
     part(lo,hi,h1-0.05,h1,ft,frameMat,false);
     if (h0 > 0) part(lo,hi,h0,h0+0.05,ft,frameMat,false);
-    for (let k=1; k<n; k++){ const q = lo + k*(hi-lo)/n; part(q-fw/2,q+fw/2,h0,h1,ft,frameMat,false); }
+    for (let k=1; k<n; k++){ const q = lo + k*(hi-lo)/n; part(q-fw/2,q+fw/2,h0,h1,fm,frameMat,false); }
     if (horiz) box(lo+fw,hi-fw,c-0.35,c+0.35,h0,h1,glassMat,wallsG,false,false);
     else box(c-0.35,c+0.35,lo+fw,hi-fw,h0,h1,glassMat,wallsG,false,false);
   };
@@ -132,13 +166,17 @@ function buildWall(w, wi){
     wallsG.add(grp);
   };
 
-  /* le estremità chiudono sempre l'incrocio con il muro a cui si agganciano (vedi wallRenderEnds) */
-  const ends = wallRenderEnds(st.plan.walls, w);
-  let cur = ends[0];
+  /* tratto pieno fra due aperture (o le estremità): la testa verso un'apertura si vede solo dove c'è il vano */
+  const vano = o => o.t === 'win' ? [SILL, HEAD] : [0, HEAD];
+  const pieno = (lo,hi,prima,dopo) => {
+    solidPiece(lo, hi, 0, H, { a:!prima && (lo > ends[0] || libera[0]), b:!dopo && (hi < ends[1] || libera[1]) });
+    if (hi - lo > 0.01) [prima, dopo].forEach((o, i) => { if (o) part(lo, hi, ...vano(o), t, wm, 'nocol', { a:!i, b:!!i, sole:true }); });
+  };
+  let cur = ends[0], prima = null;
   iv.forEach(o => {
-    solidPiece(cur, o.lo, 0, H);
-    cur = o.hi;
-    if (o.t === 'win'){ solidPiece(o.lo, o.hi, 0, SILL); lintel(o.lo, o.hi, HEAD, H); frame(o.lo, o.hi, SILL, HEAD, paneCount(o), frameMatFor(o.fc)); }
+    pieno(cur, o.lo, prima, o);
+    cur = o.hi; prima = o;
+    if (o.t === 'win'){ const [p,q] = dentro(o.lo, o.hi); solidPiece(p, q, 0, SILL, NESSUNA); lintel(o.lo, o.hi, HEAD, H); frame(o.lo, o.hi, SILL, HEAD, paneCount(o), frameMatFor(o.fc)); }
     else if (o.t === 'pf'){ lintel(o.lo, o.hi, HEAD, H); frame(o.lo, o.hi, 0, HEAD, paneCount(o), frameMatFor(o.fc)); }
     else if (o.t === 'door'){ lintel(o.lo, o.hi, HEAD, H); leaf(o); }
     else if (o.t === 'lift'){
@@ -154,7 +192,7 @@ function buildWall(w, wi){
     }
     else { lintel(o.lo, o.hi, HEAD, H); }
   });
-  solidPiece(cur, ends[1], 0, H);
+  pieno(cur, ends[1], prima, null);
 }
 
 /* Numero di ante di una finestra o porta-finestra: o.n se scelto, altrimenti 2 (come prima) */
@@ -271,7 +309,7 @@ function buildRail(r){
         const q = ul + k*(uh-ul)/n;
         /* i montanti si tagliano solo verso il montante d'angolo; agli altri estremi sporgono come prima
            (tagliati a filo, la loro testa coincideva con quella del vetro e sfarfallava) */
-        put(u.cLo !== null ? Math.max(ul, q-0.8) : q-0.8, u.cHi !== null ? Math.min(uh, q+0.8) : q+0.8, sill, H, 3, frameMat, false, true);
+        put(u.cLo !== null ? Math.max(ul, q-0.8) : q-0.8, u.cHi !== null ? Math.min(uh, q+0.8) : q+0.8, sill, H, 2.9, frameMat, false, true);      /* 2 mm dentro i traversi, come in frame() */
       }
     } else {
       const [lo, hi] = railSpan(r, i, horiz);
@@ -296,7 +334,7 @@ function barMat(c){
     const g = cv.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(6, 0, 3, 16);
     barTexture = toTex(cv);
   }
-  return barMatCache[c] || (barMatCache[c] = new THREE.MeshStandardMaterial({ color:c, map:barTexture, alphaTest:.5, side:THREE.DoubleSide, roughness:.5, metalness:.15 }));
+  return barMatCache[c] || (barMatCache[c] = new THREE.MeshStandardMaterial({ color:c, map:barTexture, alphaTest:.5, alphaToCoverage:true, side:THREE.DoubleSide, roughness:.5, metalness:.15 }));
 }
 function buildFence(r, a, b, horiz){
   const h = clamp(r.h || 1.0, .4, 1.6), col = r.col || '#3b4048', base = clamp(r.base || 0, 0, h - 0.3);
@@ -400,7 +438,7 @@ function rebuild(){
   clearGroup(floorsG); clearGroup(wallsG); clearGroup(labelsG, true); clearGroup(furnG);
   colliders.length = 0; staticColliders.forEach(c => colliders.push(c));
   st.plan.floors.forEach(buildFloor);
-  mergedWalls(st.plan.walls).forEach(buildWall);
+  buildWalls();
   st.plan.columns.forEach(buildColumn);
   st.plan.rails.forEach(buildRail);
   st.plan.labels.forEach(buildLabel);
@@ -425,7 +463,7 @@ function buildCmp(){
   try {
     st.plan = variantPlan(st.cmpId);
     floorsG = CMPG.f; wallsG = CMPG.w; furnG = CMPG.u;
-    st.plan.floors.forEach(buildFloor); mergedWalls(st.plan.walls).forEach(buildWall); st.plan.columns.forEach(buildColumn);
+    st.plan.floors.forEach(buildFloor); buildWalls(); st.plan.columns.forEach(buildColumn);
     st.plan.rails.forEach(buildRail); st.plan.furniture.forEach(buildFurn);
     mergeStatic(CMPG.f); mergeStatic(CMPG.w); mergeDeep(CMPG.u);
   } finally {

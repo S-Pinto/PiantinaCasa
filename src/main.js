@@ -8,7 +8,7 @@ import { walk, walkPointerDown, walkPointerMove, walkPointerUp } from './walk.js
 import { buildDock, editorDown, editorMove, editorUp, histBtns } from './editor.js';
 import { drawOverlay } from './overlay.js';
 import { initArtifact, initFileUi, initStorage } from './storage.js';
-import { amb, ambFrame, densita, initAmbiente, prewarm, renderView, tempoFotogramma } from './ambiente.js';
+import { amb, ambFrame, densita, initAmbiente, preparaIntanto, prewarm, renderView, tempoFotogramma } from './ambiente.js';
 import { contextFrame } from './contesto.js';
 import { initRoof, roofFrame } from './tetto.js';
 import { measFrame } from './misure.js';
@@ -119,7 +119,7 @@ function frame(time){
   } else if (time - mossoT > 200 && densita(false)){
     /* fermi: un ultimo fotogramma a risoluzione piena */
     if (st.cmpId) renderSplit(); else renderView();
-  }
+  } else if (time - mossoT > 350) preparaIntanto();
   requestAnimationFrame(frame);
 }
 let mossoT = 0, lastMoveT = 0, moveDt = 16, slowGpu = false, lastQ = '';
