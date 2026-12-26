@@ -20,13 +20,13 @@ import { controlloPrestazioni } from './collaudo/prestazioni.mjs';
 
 const soglie = JSON.parse(fs.readFileSync(new URL('./collaudo/soglie.json', import.meta.url), 'utf8'));
 const args = process.argv.slice(2).filter(a => !a.startsWith('--'));
-const solo = args[0], schermo = args[1];        /* es. «npm run collaudo -- interfaccia telefono» */
+const solo = args[0], schermo = args[1];        /* es. «npm run collaudo -- interfaccia telefono» o «-- vista luce» */
 const CONTROLLI = {
   dati: env => controlloDati(env),
   grafica: env => controlloGrafica(env, soglie),
   interfaccia: env => controlloInterfaccia(env, soglie, schermo),
   passeggiata: env => controlloPasseggiata(env, soglie),
-  vista: env => controlloVista(env, soglie),
+  vista: env => controlloVista(env, soglie, schermo),
   prestazioni: env => controlloPrestazioni(env, soglie)
 };
 if (solo && !CONTROLLI[solo]){ console.error('Controlli disponibili: ' + Object.keys(CONTROLLI).join(', ')); process.exit(2); }
@@ -42,6 +42,7 @@ for (const [nome, fn] of Object.entries(CONTROLLI)){
   try { r = await fn(env); } catch(e){ r = { nome, problemi:['controllo interrotto: ' + e.message], avvisi:[], misure:[], foto:[], dettagli:{} }; }
   r.secondi = Math.round((Date.now() - t0) / 1000);
   console.log(r.problemi.length ? `${r.problemi.length} problemi` : 'ok', r.avvisi.length ? `(${r.avvisi.length} avvisi)` : '', `· ${r.secondi} s`);
+  r.problemi.forEach(p => console.log('  - ' + p));      /* subito: se il collaudo viene interrotto si sa già cosa non va */
   esiti.push(r);
 }
 await env.chiudi();

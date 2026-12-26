@@ -33,9 +33,15 @@ jobs:
 
   # Collaudo prima del rilascio: dati della piantina, farfallio, testi troncati e pulsanti coperti su 5 schermi, salti di luce in passeggiata,
   # prestazioni (chiamate di disegno, memoria, perdite). Soglie in tools/collaudo/soglie.json.
-  collaudo:
+  # Ogni parte gira su una macchina sua, tutte insieme: di fila superavano i 40 minuti.
+  collaudo-parti:
+    name: collaudo ${{ matrix.parte }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [dati, grafica, interfaccia, passeggiata, vista luce, vista sfarfallio, prestazioni]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,10 +49,17 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - run: npm run collaudo
+      - run: npm run collaudo -- ${{ matrix.parte }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: collaudo-resoconto
+          name: collaudo-resoconto ${{ matrix.parte }}
           path: prova-risultati/collaudo/
           retention-days: 14
+  # Il controllo richiesto per unire su main: verde solo se lo sono tutte le parti.
+  collaudo:
+    runs-on: ubuntu-latest
+    needs: collaudo-parti
+    if: always()
+    steps:
+      - run: test "${{ needs.collaudo-parti.result }}" = success

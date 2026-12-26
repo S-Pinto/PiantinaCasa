@@ -8,7 +8,7 @@
 // I fotogrammi li fa partire questo controllo, uno alla volta, con un orologio finto: il risultato non dipende dalla velocità della macchina.
 import fs from 'node:fs';
 import path from 'node:path';
-import { OUT, avvia, apri, pronta, clic, ferma, esito } from './comune.mjs';
+import { OUT, avvia, apri, pronta, esito } from './comune.mjs';
 
 function orologioFinto(){
   const vero = window.requestAnimationFrame.bind(window), ora = performance.now.bind(performance);
@@ -95,15 +95,17 @@ function sfarfallio({ x, z, salto }){
   return peggio;
 }
 
-export async function controlloVista(_, soglie){
+export async function controlloVista(_, soglie, parte){      /* parte: 'luce' o 'sfarfallio'; senza, tutte e due */
   const r = esito('Vista in passeggiata'), s = soglie.vista;
   /* tre browser insieme (un browser disegna una pagina per volta): luce e sfarfallio non dipendono l'una dall'altro */
   const pagina = async (schermo, fai) => {
     const suo = await avvia(), errori = [], { page } = await apri(suo, { ...schermo, hasTouch:true, isMobile:true }, { qualita:'media', errori });
     try {
       await page.addInitScript(orologioFinto);
-      await page.goto(suo.base, { waitUntil:'load' }); await pronta(page); await clic(page, '[data-mode=walk]'); await ferma(page);
-      await page.evaluate(prepara); await fai(page, await page.evaluate(preparaStanze));
+      await page.goto(suo.base, { waitUntil:'load' }); await pronta(page);
+      /* l'orologio finto parte prima di entrare in passeggiata: su una macchina lenta l'app avrebbe abbassato la risoluzione e
+         spento il pavimento lucido, e il risultato sarebbe cambiato da una macchina all'altra */
+      await page.evaluate(prepara); await page.evaluate(() => { document.querySelector('[data-mode=walk]').click(); for (let i = 0; i < 90; i++) window.__fotogramma(16); }); await fai(page, await page.evaluate(preparaStanze));
     } catch(e){ r.problemi.push('controllo interrotto: ' + e.message.split('\n')[0]); }
     errori.forEach(e => r.problemi.push(e));
     await suo.chiudi();
@@ -114,7 +116,7 @@ export async function controlloVista(_, soglie){
     for (const p of (await page.evaluate(porte)).filter((p, i) => i % 2 === parte)) salti.push(await page.evaluate(attraversa, p));
   });
   await Promise.all([
-    Promise.all([luce(0), luce(1)]).then(() => {
+    parte !== 'sfarfallio' && Promise.all([luce(0), luce(1)]).then(() => {
       if (!salti.length) return;
       salti.sort((a, b) => b.salto - a.salto); r.dettagli.luce = salti;
       r.misure.push({ nome:'salto di luce attraversando una porta, caso peggiore', valore:salti[0].salto + ' (' + salti[0].nome + ')', soglia:s.saltoLuce, ok:salti[0].salto <= s.saltoLuce });
@@ -125,7 +127,7 @@ export async function controlloVista(_, soglie){
       if (incamm.length) r.problemi.push('riflessi preparati camminando, con la casa già pronta: ' + incamm.map(x => x.nome).join(', '));
       salti.filter(x => x.salto > s.saltoLuce).forEach(x => r.problemi.push(`${x.nome}: la luce salta di ${x.salto} su 255 da un fotogramma all'altro (massimo ${s.saltoLuce})`));
     }),
-    pagina({ viewport:{ width:390, height:640 }, deviceScaleFactor:1 }, async page => {
+    parte !== 'luce' && pagina({ viewport:{ width:390, height:640 }, deviceScaleFactor:1 }, async page => {
       const tutte = [];
       for (const q of await page.evaluate(stanze)){
         const x = await page.evaluate(sfarfallio, { ...q, salto:s.saltoPixel }); tutte.push({ nome:q.nome, ...x });
