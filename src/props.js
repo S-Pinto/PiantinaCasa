@@ -192,6 +192,7 @@ function buildCatalog(){
   propsEl.appendChild(note('Scegli un arredo e tocca la pianta per metterlo. Poi lo sposti trascinandolo, lo ruoti col cerchio o dalla scheda, e puoi cambiarne misure e colore.'));
 }
 function refreshProps(){
+  delete $('stitle').dataset.nonsta;
   propsEl.textContent = ''; actsEl.textContent = ''; stackEl.textContent = ''; stackEl.hidden = true;
   const it = (st.editing && st.tool === 'select') ? selItem() : null;
   const cat = st.editing && st.tool === 'furn', gcat = st.editing && st.tool === 'groups' && !!st.wset, scat = st.editing && st.tool === 'sys', rcat = st.editing && st.tool === 'run';
@@ -298,6 +299,7 @@ function refreshProps(){
     const f = it.obj; title.textContent = FURN[f.type].n;
     stackPicker(f);
     const nonSta = scontri(st.plan, f);
+    if (nonSta.length) title.dataset.nonsta = '1';      /* con la scheda ridotta (telefono) resta scritto nel titolo */
     if (nonSta.length) add(el('p', 'note attento', 'Così non ci sta: ' + dilloScontri(nonSta) + '.'));
     add(section('Misure (m)'));
     add(dims([['Larghezza', f.w, .1, v => misuraArredo(f, 'w', clamp(v, .1, 8))],

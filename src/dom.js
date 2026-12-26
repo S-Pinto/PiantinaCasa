@@ -69,9 +69,9 @@ function chiedi(titolo, testo, ok, pericolo){
   acts.textContent = '';
   return new Promise(fatto => {
     const prima = /** @type {HTMLElement} */ (document.activeElement);
-    rispondi = si => { rispondi = null; d.hidden = true; if (prima && prima.focus) prima.focus(); fatto(si); };
-    const no = btn('Annulla', () => rispondi(false));
-    acts.append(no, btn(ok, () => rispondi(true), pericolo ? 'danger' : 'primary'));
+    rispondi = si => { rispondi = null; d.hidden = true; acts.textContent = ''; if (prima && prima.focus) prima.focus(); fatto(si); };
+    const no = btn('Annulla', annullaDomanda);
+    acts.append(no, btn(ok, () => { if (rispondi) rispondi(true); }, pericolo ? 'danger' : 'primary'));
     d.hidden = false; no.focus();
   });
 }

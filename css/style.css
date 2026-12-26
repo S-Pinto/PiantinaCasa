@@ -155,7 +155,7 @@ body[data-dragging="1"] .sheet{ opacity:.08; pointer-events:none; }
 .fld input,.fld select{ width:100%; min-height:40px; padding:6px 10px; border:1px solid var(--line); border-radius:10px; background:transparent; }
 .fld select option{ color:#1c2630; background:#fff; }
 .sl{ margin:16px 0 7px; font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
-.attento{ color:#b3261e; font-weight:600; }
+.attento{ color:var(--danger); font-weight:600; }
 .dims{ display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
 .dim span{ display:block; margin:0 0 4px 2px; font-size:12px; color:var(--muted); }
 .dim input{ width:100%; min-height:40px; padding:6px 10px; border:1px solid var(--line); border-radius:10px; background:transparent; font-variant-numeric:tabular-nums; }
@@ -482,3 +482,4 @@ body[data-pano="1"] .bussola{ display:none; }
 #velor td{ padding:7px 0; border-bottom:1px solid var(--line); }
 #velor td.n{ text-align:right; font-weight:700; white-space:nowrap; padding-left:8px; }
 #velor textarea{ height:130px; margin-bottom:10px; }
+#sheet[data-collapsed="1"] #stitle[data-nonsta]::after{ content:'\2002non ci sta'; color:var(--danger); }

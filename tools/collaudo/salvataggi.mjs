@@ -21,6 +21,7 @@ function githubFinto(testo){
     if (m === 'OPTIONS') return dai(204);
     g.richieste.push(m);
     if (g.ritardo) await attendi(g.ritardo);
+    if (g.fermo) await finche(() => !g.fermo, 60000);
     if (g.modo === 'giu') return route.abort('failed').catch(() => {});
     if (g.modo === 'scaduta' && chiave) return dai(401, { message:'Bad credentials' });
     if (g.modo === 'limite') return dai(403, { message:'API rate limit exceeded' }, { 'X-RateLimit-Remaining':'0' });
@@ -72,7 +73,7 @@ export async function controlloSalvataggi(env, soglie, solo){
   });
   prova('arrivo mentre trascino', CHIAVE, async ({ g, page, ok, ids:[a, b] }) => {
     await sposta(page, b, 1); g.altrove(p => p.furniture.push({ id:'tel', type:'poltrona', x:200, y:200, rot:0 }));
-    g.ritardo = 1500; ok(await finche(() => g.richieste.includes('GET') && g.richieste.length > 1), 'non parte il salvataggio');
+    g.fermo = true; ok(await finche(() => g.richieste.includes('GET') && g.richieste.length > 1), 'non parte il salvataggio');
     /* un trascinamento vero: tengo premuto sul mobile a finché arriva la risposta */
     const pt = await page.evaluate(async id => {
       const [{ X, Z }, { camera }, THREE] = await Promise.all([import('./src/core.js'), import('./src/scene.js'), import('three')]);
@@ -82,9 +83,10 @@ export async function controlloSalvataggi(env, soglie, solo){
     }, a);
     const x0 = await x(page, a);
     await page.mouse.move(pt[0], pt[1]); await page.mouse.down(); await page.mouse.move(pt[0] + 15, pt[1]); await page.mouse.move(pt[0] + 40, pt[1]);
-    await finche(() => g.scritture > 0, 8000); await attendi(1500);
+    g.fermo = false;      /* la risposta arriva solo ora, a dito giù, anche su una macchina lenta */
+    ok(await finche(() => g.scritture > 0), 'il salvataggio non parte'); await attendi(1500);
     ok(await x(page, 'tel') === null, 'la piantina cambia sotto il dito');
-    await page.mouse.up(); g.ritardo = 0;
+    await page.mouse.up();
     ok(await finche(async () => await x(page, 'tel') !== null, 8000), 'la novità non arriva a gesto finito');
     ok(await x(page, a) !== x0, 'il trascinamento non ha spostato il mobile');
     await premi(page, '#undo'); await attendi(300);
@@ -149,14 +151,15 @@ export async function controlloSalvataggi(env, soglie, solo){
     const copia = fs.readFileSync(await d.path(), 'utf8'), q = JSON.parse(copia);
     ok(/\.json$/.test(d.suggestedFilename()) && q.furniture.find(f => f.id === a).x === x0 + 10, 'il file scaricato non contiene le modifiche');
     const importa = async t => { await page.setInputFiles('#file', { name:'p.json', mimeType:'application/json', buffer:Buffer.from(t) }); await attendi(700); };
+    const domanda = () => finche(() => page.evaluate(() => !document.getElementById('chiedi').hidden), 10000);
     const conta = () => page.evaluate(() => { const p = window.__piantina.plan; return [p.walls.length, p.floors.length, p.furniture.length, p.variants.length].join(); });
     const prima = await conta();
-    await importa('{"walls":[{"x1":0,"y1":0,"x2":100,"y2":0}]}');
+    await importa('{"walls":[{"x1":0,"y1":0,"x2":100,"y2":0}]}'); await domanda();
     ok(/1 muro/.test(await testo(page, '#chieditesto')), 'importa senza chiedere conferma'); await premi(page, '#chiediacts button');
     await attendi(300); ok(await conta() === prima, 'Annulla non ferma l’importazione');
     await importa('{"walls":[{'); ok(await conta() === prima && !await testo(page, '#chieditesto'), 'un file rovinato non viene rifiutato');
-    await premi(page, '#undo'); await importa(copia); await premi(page, '#chiediacts button:last-child'); await attendi(600);
-    ok(await conta() === prima && await x(page, a) === x0 + 10, 'la copia reimportata non è uguale');
+    await premi(page, '#undo'); await importa(copia); await domanda(); await premi(page, '#chiediacts button:last-child');
+    ok(await finche(async () => await conta() === prima && await x(page, a) === x0 + 10, 10000), 'la copia reimportata non è uguale');
   });
   /* tre alla volta: ogni prova ha il suo browser e il suo GitHub */
   await Promise.all([0, 1, 2].map(async () => { while (coda.length) await coda.shift()(); }));
