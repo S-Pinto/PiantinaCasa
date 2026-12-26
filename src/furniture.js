@@ -56,6 +56,12 @@ function rod(g, r, a, b, c, o){
   const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 6), fm(c, o));
   m.position.copy(A).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(UP, d.normalize()); g.add(m); return m;
 }
+/* telo di tenda: largo w, alto h, con n pieghe profonde a (normali calcolate dalla curva, così la luce scorre senza spigoli) */
+function telo(w, h, n, a, m){
+  const q = n * 10, geo = new THREE.PlaneGeometry(w, h, q, 1), p = geo.attributes.position, nn = geo.attributes.normal, k = 2 * Math.PI * n / w;
+  for (let i = 0; i < p.count; i++){ const x = p.getX(i), d = -a * k * Math.sin(k * x), l = Math.hypot(1, d); p.setZ(i, a * Math.cos(k * x)); nn.setXYZ(i, -d / l, 0, 1 / l); }
+  const t = new THREE.Mesh(geo, m); t.castShadow = t.receiveShadow = true; return t;
+}
 const INOX = { metalness:.6, roughness:.32 };
 const LEGS4 = [[-1,-1],[1,-1],[-1,1],[1,1]];
 /* Opzioni del modello (d.opts = { chiave:{ n:'Etichetta', v:[[valore,'Nome'],…] } }, il primo è il predefinito):
@@ -86,7 +92,7 @@ const FURN = {
     /* fianchi, schienale, ripiani e qualche fila di libri e oggetti */
     const t = .025;
     fbox(g,t,H,D,-W/2+t/2,0,0,C); fbox(g,t,H,D,W/2-t/2,0,0,C); fbox(g,W-2*t,.06,D,0,0,0,C); fbox(g,W-2*t,t,D,0,H-t,0,C);
-    fbox(g,W-2*t,H-.06-t,.012,0,.06,-D/2+.006,shade(C,.7));
+    fbox(g,W-t,H-.03,.012,0,.015,-D/2+.006,shade(C,.7));      /* entra nei fianchi: a filo restava una fessura da cui si vedeva il muro */
     const BK = ['#7a2e2a','#2f4f6b','#c9b48a','#3f5b3f','#e7e1d6','#8a5a2b','#2b2b2e','#b3473a'];
     for (let k=1;k<5;k++){
       const y = .06 + k*(H-.1)/5; fbox(g,W-2*t,t,D-.02,0,y-t,.005,shade(C,1.15));
@@ -264,7 +270,7 @@ const FURN = {
     sh.position.y = H*.15 + H*.85/2; sh.castShadow = true; g.add(sh);
     fcyl(g,.045,H*.12,0,H*.88,0,C);
     const b = new THREE.Mesh(new THREE.SphereGeometry(.045,12,8), gm('#fff6e0','#ffd28a',1.6,true)); b.position.y = H*.25; g.add(b);
-    fbox(g,.006,Math.max(.05, ceilH() - 1.7 - H),.006,0,H,0,'#eeeeee'); } },
+    fcyl(g,.004,Math.max(.05, ceilH() - 1.7 - H),0,H,0,'#eeeeee'); } },
   colonnaforno:{ n:'Colonna forno', cat:'Cucina', w:.6, d:.6, h:1.45, c:'#6f6157', draw:(g,W,D,H,C) => {
     fbox(g,W,H,D-.02,0,0,-.01,C); fbox(g,W-.02,.6,.02,0,.75,D/2,'#2a2b2d',{ roughness:.3 });
     fbox(g,W-.06,.36,.006,0,.84,D/2+.012,'#0e0f10',{ roughness:.1, metalness:.3 });
@@ -415,10 +421,11 @@ const FURN = {
   tende:    { n:'Tende', cat:'Decorazioni e tessili', w:1.6, d:.12, h:2.75, c:'#6c7077', draw:(g,W,D,H,C) => {
     fbox(g,W+.12,.022,.022,0,H-.04,-.02,'#2a2a2c');
     fbox(g,W-.08,H-.1,.008,0,.03,.03,'#ffffff',{ transparent:true, opacity:.5, roughness:.95, depthWrite:false });
-    const n = 5, dw = W*.17;
-    [-1,1].forEach(s => { for (let k=0;k<n;k++){
-      const c = new THREE.Mesh(new THREE.CylinderGeometry(dw/n*.75, dw/n*.75, H-.08, 8), fm(C,{ roughness:.95 }));
-      c.position.set(s*(W/2 - dw/2) + (k-(n-1)/2)*dw/n, .02+(H-.08)/2, -.015 + (k%2)*.012); c.castShadow = true; g.add(c); } }); } },
+    /* i due teli raccolti ai lati: un'unica superficie ondulata. Prima erano cilindri infilati uno nell'altro, e lungo
+       ogni incastro correva una riga scura che lampeggiava */
+    const n = 4, dw = W*.17 + .03;
+    [-1,1].forEach(s => { const t = telo(dw, H-.08, n, .022, fm(C,{ roughness:.95, side:THREE.DoubleSide }));
+      t.position.set(s*(W/2 - dw/2 + .01), .02+(H-.08)/2, -.012); g.add(t); }); } },
   monstera: { n:'Pianta grande', cat:'Piante', w:.8, d:.8, h:1.25, c:'#2f6b34', draw:(g,W,D,H,C) => {
     /* monstera: lunghi piccioli che si aprono a ventaglio, ognuno con una grande foglia a cuore */
     pot(g,W*.22,W*.17,H*.26,'#2c2c2e');

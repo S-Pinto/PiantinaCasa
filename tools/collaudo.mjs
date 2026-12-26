@@ -1,9 +1,10 @@
-// Collaudo prima di ogni rilascio (uso: npm run collaudo; oppure npm run collaudo -- grafica | interfaccia | passeggiata | prestazioni | dati).
-// Cinque controlli, ognuno nel suo file in tools/collaudo/:
+// Collaudo prima di ogni rilascio (uso: npm run collaudo; oppure npm run collaudo -- grafica | interfaccia | passeggiata | vista | prestazioni | dati).
+// Sei controlli, ognuno nel suo file in tools/collaudo/:
 //   dati         data/plan.json coerente (codici unici, aperture dentro i muri, arredi del catalogo e dentro casa…)
 //   grafica      niente farfallio: facce sovrapposte in tutta la scena e prova sull'immagine stanza per stanza
 //   interfaccia  testi troncati, pulsanti coperti o fuori schermo, su 5 schermi e 17 stati dell'interfaccia
 //   passeggiata  si arriva a piedi in ogni stanza e si passa da ogni porta
+//   vista        camminando la luce non salta da una stanza all'altra e niente sfarfalla
 //   prestazioni  chiamate di disegno, triangoli, memoria, perdite, dati scaricati, tempi di avvio e di fotogramma
 // Le soglie sono in tools/collaudo/soglie.json. Il resoconto con le foto è in prova-risultati/collaudo/index.html.
 // Esce con codice 1 se c'è almeno un problema (gli avvisi non bloccano).
@@ -14,6 +15,7 @@ import { controlloDati } from './collaudo/dati.mjs';
 import { controlloGrafica } from './collaudo/grafica.mjs';
 import { controlloInterfaccia } from './collaudo/interfaccia.mjs';
 import { controlloPasseggiata } from './collaudo/passeggiata.mjs';
+import { controlloVista } from './collaudo/vista.mjs';
 import { controlloPrestazioni } from './collaudo/prestazioni.mjs';
 
 const soglie = JSON.parse(fs.readFileSync(new URL('./collaudo/soglie.json', import.meta.url), 'utf8'));
@@ -24,6 +26,7 @@ const CONTROLLI = {
   grafica: env => controlloGrafica(env, soglie),
   interfaccia: env => controlloInterfaccia(env, soglie, schermo),
   passeggiata: env => controlloPasseggiata(env, soglie),
+  vista: env => controlloVista(env, soglie),
   prestazioni: env => controlloPrestazioni(env, soglie)
 };
 if (solo && !CONTROLLI[solo]){ console.error('Controlli disponibili: ' + Object.keys(CONTROLLI).join(', ')); process.exit(2); }

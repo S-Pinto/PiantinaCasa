@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { $, H, S, X, Z, st } from './core.js';
-import { MAING, hemi, scene } from './scene.js';
+import { MAING, scene } from './scene.js';
 import { wallT } from './model.js';
 import { mergeStatic } from './prestazioni.js';
-import { ambState } from './ambiente.js';
+import { ambState, rimbalzo } from './ambiente.js';
 import { roofBase, roofMatFor } from './contesto.js';
 
 /* Il tetto dell’attico, da mostrare o nascondere: solaio piano sopra le stanze, a quadrotti chiari
@@ -32,13 +32,20 @@ function roofBoxAt(x0, x1, z0, z1, y0, y1, m){
   b.castShadow = true; b.receiveShadow = true;
   roofG.add(b); return b;
 }
+/* poligono con ogni lato spostato in fuori di d */
+function allarga(pts, d){
+  let a = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; });
+  const s = a > 0 ? 1 : -1, n = pts.map((p, i) => { const q = pts[(i + 1) % pts.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [s * (q[1] - p[1]) / l, -s * (q[0] - p[0]) / l]; });
+  return pts.map((p, i) => { const u = n[(i + n.length - 1) % n.length], v = n[i], k = d / Math.max(.3, 1 + u[0] * v[0] + u[1] * v[1]); return [p[0] + (u[0] + v[0]) * k, p[1] + (u[1] + v[1]) * k]; });
+}
 function buildRoof(){
   roofRev = st.rev;
   roofG.children.slice().forEach((/** @type {any} */ o) => { if (o === bounce) return; roofG.remove(o); if (o.geometry) o.geometry.dispose(); });
   /* solaio sopra ogni ambiente chiuso (non sui balconi) */
   st.plan.floors.filter(f => !/balcon|terrazz/i.test(f.name) && f.m !== 'ascensore').forEach(f => {
     const sh = new THREE.Shape();
-    f.pts.forEach((p, i) => { const x = X(p[0]), y = -Z(p[1]); if (i === 0) sh.moveTo(x, y); else sh.lineTo(x, y); });
+    /* ogni soffitto entra di 1 cm in quelli accanto: accostati a filo si vedeva fra l'uno e l'altro una riga di cielo che lampeggiava */
+    allarga(f.pts, .25).forEach((p, i) => { const x = X(p[0]), y = -Z(p[1]); if (i === 0) sh.moveTo(x, y); else sh.lineTo(x, y); });
     const g = new THREE.ExtrudeGeometry(sh, { depth:SLAB, bevelEnabled:false }); g.rotateX(-Math.PI / 2);
     const slab = new THREE.Mesh(g, ceilMat); slab.position.y = H; slab.castShadow = true; slab.receiveShadow = true;
     roofG.add(slab);
@@ -78,7 +85,7 @@ function roofFrame(){
   const vis = (roofOn || st.mode === 'walk') && !st.editing && MAING.w.scale.y > 0.98;
   if (vis && roofRev !== st.rev) buildRoof();
   /* con la luce delle finestre (passeggiata di giorno) la luce rimbalzata scende: si capisce da dove entra il giorno */
-  if (vis) bounce.intensity = hemi.intensity * (1.1 + .7 * ambState.indoor * ambState.day - .3 * ambState.winLit);
+  if (vis) bounce.intensity = rimbalzo(ambState.indoor, ambState.winLit);
   if (vis !== roofVis){ roofVis = vis; roofG.visible = vis; st.shadowDirty = true; }
 }
 

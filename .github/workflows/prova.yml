@@ -31,7 +31,7 @@ jobs:
           path: prova-risultati/
           retention-days: 7
 
-  # Collaudo prima del rilascio: dati della piantina, farfallio, testi troncati e pulsanti coperti su 5 schermi,
+  # Collaudo prima del rilascio: dati della piantina, farfallio, testi troncati e pulsanti coperti su 5 schermi, salti di luce in passeggiata,
   # prestazioni (chiamate di disegno, memoria, perdite). Soglie in tools/collaudo/soglie.json.
   collaudo:
     runs-on: ubuntu-latest

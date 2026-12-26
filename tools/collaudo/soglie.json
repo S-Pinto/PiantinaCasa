@@ -22,6 +22,12 @@
     "portePerCento": 90,
     "_nota": "portePerCento: quante prove su 100 passano da una porta spingendo il joystick dritto, partendo fino a 40 cm di lato e 14 gradi storti"
   },
+  "vista": {
+    "saltoLuce": 9,
+    "saltoPixel": 14,
+    "pixelPerMille": 0.9,
+    "_nota": "saltoLuce: di quanto può cambiare la luminosità media (0-255) fra due fotogrammi attraversando una porta; saltoPixel: cambio di luminosità che conta come sfarfallio; pixelPerMille: quanti pixel su mille possono sfarfallare in una vista"
+  },
   "prestazioni": {
     "_nota": "Valori di main al 15/12/2026 più circa il 15%. Chiamate, triangoli, memoria e dati bloccano; avvio e fotogramma sono solo avvisi. 21/12/2026: dati e texture alzati per i materiali fotografici (textures/, misurati 3,65 MB e 85 texture al computer, 3,49 MB e 57 al telefono, più il 15%). 22/12/2026: passeggiata alzata per il pavimento che riflette, che ridisegna la stanza allo specchio (334 chiamate e 366 mila triangoli al computer, 207 e 243 al telefono, più il 15%).",
     "computer": {
