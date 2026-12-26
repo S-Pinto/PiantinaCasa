@@ -42,4 +42,11 @@ function creaFluidita(ricordo){
     }
   };
 }
-export { LIVELLI, creaFluidita };
+/* i conti della prova velocità: mediana, 95%, peggiore, fotogrammi al secondo e quanti intoppi (oltre 50 ms si vedono)
+   @param {number[]} tempi ms fra un fotogramma e il successivo */
+function riassumi(tempi){
+  if (!tempi.length) return { n:0, fps:0, mediana:0, p95:0, peggiore:0, lenti:0 };
+  const t = [...tempi].sort((a, b) => a - b), n = t.length;
+  return { n, fps:1000 * n / t.reduce((a, b) => a + b, 0), mediana:t[n >> 1], p95:t[Math.min(n - 1, Math.floor(n * .95))], peggiore:t[n - 1], lenti:t.filter(v => v > 50).length };
+}
+export { LIVELLI, creaFluidita, riassumi };

@@ -1,7 +1,9 @@
-// Collaudo prima di ogni rilascio (uso: npm run collaudo; oppure npm run collaudo -- grafica | interfaccia | passeggiata | vista | prestazioni | dati).
-// Sei controlli, ognuno nel suo file in tools/collaudo/:
+// Collaudo prima di ogni rilascio (uso: npm run collaudo; oppure npm run collaudo -- grafica | interfaccia | passeggiata | vista | prestazioni | dati | salvataggi | telefono).
+// Otto controlli, ognuno nel suo file in tools/collaudo/:
 //   dati         data/plan.json coerente (codici unici, aperture dentro i muri, arredi del catalogo e dentro casa…)
+//   salvataggi   niente modifiche perse fra dispositivi e schede, errori visibili, copie esportate e reimportate (GitHub finto)
 //   grafica      niente farfallio: facce sovrapposte in tutta la scena e prova sull'immagine stanza per stanza
+//   telefono     col dito si scorre senza spostare niente, Indietro, porte nei muri, avvisi, prova velocità
 //   interfaccia  testi troncati, pulsanti coperti o fuori schermo, su 5 schermi e 17 stati dell'interfaccia
 //   passeggiata  si arriva a piedi in ogni stanza e si passa da ogni porta
 //   vista        camminando la luce non salta da una stanza all'altra e niente sfarfalla
@@ -12,9 +14,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { OUT, avvia } from './collaudo/comune.mjs';
 import { controlloDati } from './collaudo/dati.mjs';
+import { controlloSalvataggi } from './collaudo/salvataggi.mjs';
 import { controlloGrafica } from './collaudo/grafica.mjs';
 import { controlloInterfaccia } from './collaudo/interfaccia.mjs';
 import { controlloPasseggiata } from './collaudo/passeggiata.mjs';
+import { controlloTelefono } from './collaudo/telefono.mjs';
 import { controlloVista } from './collaudo/vista.mjs';
 import { controlloPrestazioni } from './collaudo/prestazioni.mjs';
 
@@ -23,7 +27,9 @@ const args = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const solo = args[0], schermo = args[1];        /* es. «npm run collaudo -- interfaccia telefono» o «-- vista luce» */
 const CONTROLLI = {
   dati: env => controlloDati(env),
+  salvataggi: env => controlloSalvataggi(env, soglie, schermo),
   grafica: env => controlloGrafica(env, soglie),
+  telefono: env => controlloTelefono(env, soglie, schermo),
   interfaccia: env => controlloInterfaccia(env, soglie, schermo),
   passeggiata: env => controlloPasseggiata(env, soglie),
   vista: env => controlloVista(env, soglie, schermo),

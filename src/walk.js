@@ -72,7 +72,10 @@ function vaiDove(cx, cy){
   const r = canvas.getBoundingClientRect();
   ndc.set((cx - r.left) / r.width * 2 - 1, 1 - (cy - r.top) / r.height * 2);
   raggioV.setFromCamera(ndc, camera);
-  const p = doveGuardo(colliders, raggioV.ray.origin, raggioV.ray.direction);
+  portami(doveGuardo(colliders, raggioV.ray.origin, raggioV.ray.direction));
+}
+/* cammina da solo fino a un punto (x, z), se ci si arriva */
+function portami(p){
   const punti = p && strada(colliders, [camera.position.x, camera.position.z], p, AREA);
   if (!punti){ fermati(); return; }
   const f = punti[punti.length - 1];
@@ -208,4 +211,6 @@ function walk(dt){
   if (whereEl.textContent !== name) whereEl.textContent = name;
 }
 
-export { EYE, fermati, vel, walk, walkPointerDown, walkPointerMove, walkPointerUp };
+const inViaggio = () => !!via;
+
+export { EYE, fermati, inViaggio, portami, vel, walk, walkPointerDown, walkPointerMove, walkPointerUp };

@@ -5,7 +5,7 @@ import { normalize } from './model.js';
 import { rebuild, rebuildFurn } from './build.js';
 import { controls, initTheme, preset, setMode } from './views.js';
 import { walk, walkPointerDown, walkPointerMove, walkPointerUp } from './walk.js';
-import { buildDock, editorDown, editorMove, editorUp, histBtns } from './editor.js';
+import { buildDock, ditoSposta, editorDown, editorMove, editorUp, histBtns } from './editor.js';
 import { drawOverlay } from './overlay.js';
 import { initArtifact, initFileUi, initStorage } from './storage.js';
 import { amb, ambFrame, densita, initAmbiente, preparaIntanto, prewarm, renderView, tempoFotogramma } from './ambiente.js';
@@ -19,7 +19,9 @@ import { initPano } from './panorama.js';
 import { hoverSys, initImpianti, updSysSprites } from './impianti.js';
 import { initPwa } from './pwa.js';
 import { fotoFrame, initFoto } from './foto.js';
+import { indietroFrame, initIndietro } from './indietro.js';
 import { initStile, stileFrame } from './stile.js';
+import { velocitaFrame } from './velocita.js';
 
 /* Punto di ingresso: carica la piantina, collega il puntatore e fa girare il ciclo di render. */
 
@@ -52,6 +54,8 @@ async function loadPlan(){
 
 /* ------------------------- Puntatore: passeggiata o editor ------------------------- */
 /* finché la piantina non è caricata il puntatore non fa nulla (prima un mouse fermo sulla scena dava errore) */
+/* prima dei comandi della vista: decide se il dito sposta la vista o l'elemento scelto */
+canvas.addEventListener('pointerdown', e => { if (st.plan) ditoSposta(e); }, true);
 canvas.addEventListener('pointerdown', e => { if (!st.plan) return; if (st.mode === 'walk') walkPointerDown(e); else editorDown(e); });
 canvas.addEventListener('pointermove', e => { if (!st.plan) return; hoverSys(e); if (st.mode === 'walk') walkPointerMove(e); else editorMove(e); });
 canvas.addEventListener('pointerup', e => { if (!st.plan) return; walkPointerUp(e); editorUp(e, false); });
@@ -62,10 +66,14 @@ canvas.addEventListener('pointercancel', e => { if (!st.plan) return; walkPointe
 const vtoolsEl = $('vtools');
 const timer = new THREE.Timer();
 timer.connect(document);      /* niente salto di tempo quando la scheda torna visibile */
+/* Il quartiere serve a capire luce e vista: in passeggiata, nel panorama e in Prospettiva (si può spegnere dal menu).
+   In Pianta e in Modifica coprirebbe solo la lettura della casa, e pesa tre quarti dei triangoli. */
+const conQuartiere = () => st.mode === 'walk' || st.pano || st.mode === 'orbit' && !st.editing && st.quartiere;
 function ease(t){ return t<.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2,3)/2; }
 function frame(time){
   timer.update(time);
   const passato = timer.getDelta(), dt = Math.min(passato, .05);
+  if (st.velocita) velocitaFrame(passato * 1000);
   if (st.foto){ fotoFrame(); requestAnimationFrame(frame); return; }      /* Foto realistica: disegna lei */
   if (st.tween){
     st.tween.t += dt / st.tween.dur;
@@ -88,13 +96,14 @@ function frame(time){
   else walls.scale.y = st.lowTarget;
   CMPG.w.scale.y = walls.scale.y;
   ambFrame(dt);
-  contextFrame(amb.context);
+  contextFrame(conQuartiere());
   roofFrame();
   measFrame();
   namesFrame();
   sunFrame();
   casaFrame();
   stileFrame();
+  indietroFrame();
   vtoolsEl.hidden = st.editing;
   /* Piano vicino della camera: da lontano (prospettiva, pianta) lo allontano insieme alla camera.
      La precisione della profondità dipende da lui: con 20 cm fisso, a 60 m di distanza due facce a 1 mm
@@ -188,9 +197,10 @@ function start(){
   initRoof();
   /* tutto quello che il primo fotogramma costruirebbe (luci di casa, quartiere, tetto) lo preparo subito,
      poi compilo i materiali in sottofondo e solo allora parto a disegnare */
-  ambFrame(0); contextFrame(amb.context); roofFrame();
+  ambFrame(0); contextFrame(true); roofFrame();
   prewarm().then(() => frame());
   initStorage();
+  initIndietro();
   initArtifact();
   initPwa();
 }

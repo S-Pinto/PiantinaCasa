@@ -116,6 +116,10 @@ tsconfig.json       controllo dei tipi
 | `piantina.d.ts` | i tipi del formato della piantina |
 | `globali.d.ts` | nomi del browser che TypeScript non conosce (API degli artifact di Claude, Safari) |
 | `storage.js` | salvataggi, import/export, file HTML da inviare |
+| `spazio.js` | ci sta?: porte dentro i muri, arredi che si toccano o entrano in un muro (solo conti) |
+| `stanze.js` | forma delle stanze: lati, dove il muro si interrompe, superfici, nomi (solo conti) |
+| `indietro.js` | tasto Indietro: chiude un livello per volta |
+| `velocita.js` | prova velocità sul dispositivo vero |
 | `ambiente.js` | ora del giorno (sole, cielo, stelle, luci di casa), qualità grafica, post-produzione |
 | `contesto.js` | il palazzo sotto l’attico, le unità vicine, strade, alberi e palazzine del quartiere |
 | `tetto.js` | il tetto dell’attico (solaio a quadrotti, muretto, vano scala), da mostrare o nascondere |

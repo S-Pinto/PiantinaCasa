@@ -7,6 +7,8 @@ export interface Lato { col?: string; tx?: string; h?: number; tcol?: string }
 
 /** porta, finestra, portafinestra, varco o porta dell'ascensore lungo un muro */
 export interface Apertura {
+  /** codice, unico nel suo muro */
+  id: string;
   /** distanza dall'inizio del muro e larghezza, in px */
   p: number; w: number;
   t: 'door' | 'win' | 'pf' | 'open' | 'lift';

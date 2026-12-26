@@ -1,6 +1,6 @@
 // Fluidità sul telefono: quando si scende di risoluzione, quando si risale, quando non serve.
 import { describe, test, expect } from 'vitest';
-import { LIVELLI, creaFluidita } from '../src/fluidita.js';
+import { LIVELLI, creaFluidita, riassumi } from '../src/fluidita.js';
 const ULTIMO = LIVELLI.length - 1;
 /* n fotogrammi, il tempo di ognuno dipende dal livello in quel momento */
 const vai = (f, n, ms) => { for (let i = 0; i < n; i++) f.tempo(ms(f.livello, i)); return f; };
@@ -24,4 +24,11 @@ describe('fluidità', () => {
     expect(vai(f, 600, () => 30).livello).toBe(ULTIMO);
     expect(creaFluidita({ liv:9 }).livello).toBe(0);
   });
+});
+
+test('prova velocità: i conti sui tempi dei fotogrammi', () => {
+  const t = Array(95).fill(16).concat([40, 40, 40, 60, 200]);
+  expect(riassumi(t)).toMatchObject({ n:100, mediana:16, p95:40, peggiore:200, lenti:2 });
+  expect(riassumi(t).fps).toBeCloseTo(100000 / 1900, 3);
+  expect(riassumi([]).fps).toBe(0);
 });

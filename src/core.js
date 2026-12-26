@@ -58,6 +58,8 @@ const st = {
   shadowDirty: /** @type {boolean | 'finestre'} */ (true),     // le ombre vanno ricalcolate al prossimo fotogramma ('finestre': solo quelle della luce dalle finestre)
   redraw: 12,            // fotogrammi ancora da disegnare: se la scena è ferma non ridisegno (all’avvio ne bastano pochi)
   fastMotion: false,     // su schede video lente, mentre la camera si muove salto l’occlusione ambientale
+  velocita: false,       // prova velocità in corso (velocita.js)
+  quartiere: true,       // palazzi e strade intorno anche in Prospettiva (scelta nel menu)
   pano: false,           // Panorama 3D attivo
   foto: false            // Foto realistica aperta (foto.js disegna al posto del ciclo normale)
 };

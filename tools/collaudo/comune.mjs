@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const OUT = path.join(ROOT, 'prova-risultati', 'collaudo');
+export const OUT = process.env.COLLAUDO_OUT || path.join(ROOT, 'prova-risultati', 'collaudo');      /* cartelle diverse per far girare più parti insieme */
 const THREE_DIR = path.join(ROOT, 'node_modules', 'three');
 const require = createRequire(path.join(ROOT, 'package.json'));
 export const { chromium, devices } = require('playwright');

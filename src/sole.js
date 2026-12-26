@@ -53,9 +53,12 @@ function occluders(){
     }
     o.children.forEach(add);
   };
+  /* muri alla loro altezza vera, anche se adesso li vedi bassi; i palazzi vicini contano anche quando sono nascosti */
+  const basse = MAING.w.scale.y; MAING.w.scale.y = 1;
   scene.updateMatrixWorld(true);
   [MAING.w, MAING.u].forEach(add);
-  if (ctxG.visible) add(ctxG);
+  ctxG.children.forEach(add);
+  MAING.w.scale.y = basse; MAING.w.updateMatrixWorld(true);
   /* soffitti: le stanze chiuse hanno sopra il solaio, i balconi no */
   st.plan.floors.forEach(f => {
     if (!f.name || OUTDOOR.test(f.name)) return;
