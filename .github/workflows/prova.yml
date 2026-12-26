@@ -31,7 +31,7 @@ jobs:
           path: prova-risultati/
           retention-days: 7
 
-  # Collaudo prima del rilascio: dati della piantina, farfallio, testi troncati e pulsanti coperti su 5 schermi, salti di luce in passeggiata,
+  # Collaudo prima del rilascio: dati della piantina, salvataggi, farfallio, testi troncati e pulsanti coperti su 5 schermi, salti di luce in passeggiata,
   # prestazioni (chiamate di disegno, memoria, perdite). Soglie in tools/collaudo/soglie.json.
   # Ogni parte gira su una macchina sua, tutte insieme: di fila superavano i 40 minuti.
   collaudo-parti:
@@ -41,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [dati, grafica, interfaccia, passeggiata, vista luce, vista sfarfallio, prestazioni]
+        parte: [dati, salvataggi, grafica, interfaccia, passeggiata, vista luce, vista sfarfallio, prestazioni]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

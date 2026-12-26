@@ -2,10 +2,11 @@ import { $, st } from './core.js';
 import { btn, el, fld, note, section, selIn, txtIn } from './dom.js';
 import { CMPG, camera, resize } from './scene.js';
 import { activeVar, loadVariant, storeActive, uid } from './model.js';
-import { buildCmp, clearGroup } from './build.js';
+import { buildCmp, clearGroup, rebuild } from './build.js';
 import { controls, preset, setHint } from './views.js';
 import { flash, mutate, setEditing } from './editor.js';
 import { refreshProps } from './props.js';
+import { scheduleSave } from './storage.js';
 import { toggleSysMenu } from './impianti.js';
 import { eur, openSpesa, spesaSum } from './spesa.js';
 
@@ -33,7 +34,8 @@ window.addEventListener('keydown', e => { if (e.key === 'Escape' && !vpanel.hidd
 function switchVariant(id){
   if (id === st.plan.active || !st.plan.variants.some(v => v.id === id)) return;
   if (st.cmpId === id) st.cmpId = st.plan.active;      /* nel confronto le due metà si scambiano */
-  mutate(() => { storeActive(st.plan); loadVariant(st.plan, id); });
+  /* quale versione si guarda non è una modifica: resta su questo dispositivo e Annulla non la conta */
+  storeActive(st.plan); loadVariant(st.plan, id); rebuild(); scheduleSave();
   st.sel = null; st.overlayDirty = true; refreshProps();
   flash('Versione: ' + activeVar(st.plan).name);
 }

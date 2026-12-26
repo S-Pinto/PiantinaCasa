@@ -1,5 +1,6 @@
 import { $, st } from './core.js';
-import { activeVar, mergePlans, normalize, planToJson, sconosciuto } from './model.js';
+import { avviso, chiedi } from './dom.js';
+import { activeVar, conVersione, contenuto, mergePlans, normalize, planToJson, sconosciuto } from './model.js';
 import { storia } from './storia.js';
 import { rebuild } from './build.js';
 import { flash, pushUndo, validateSel } from './editor.js';
@@ -17,14 +18,22 @@ const OLD_PREFIX = 'piantina-via-verona-v2';
 /* nel file HTML scaricato ogni file ha il suo salvataggio (la piantina è dentro il file) */
 const storageKey = () => LOCAL_KEY + (st.publishedTs ? '-' + st.publishedTs : '');
 let dbDoc = null, saveTimer = null, userEdited = false, dirty = false;
-function statusMsg(t){
+/* quieto: messaggi di routine (salvato alle…), si leggono nel menu e non compaiono sulla casa */
+function statusMsg(t, quieto){
   $('status').textContent = t;
-  /* fuori dalla modifica la riga di stato è nascosta: il messaggio compare in basso per qualche secondo */
-  if ($('status').hidden && t) flash(t, 3500);
+  /* la riga di stato sta nel menu Opzioni: se il menu è chiuso il messaggio compare in basso per qualche secondo */
+  if (!quieto && t && ($('status').hidden || $('menu').hidden)) flash(t, 3500);
 }
+/* La piantina pubblicata, come contenuto: i confronti non dipendono dall'ordine dei campi né dalla versione che si guarda */
+let pubTesto = '', pubCont = '';
+function contPub(){ if (pubTesto !== st.publishedJson || !pubCont){ pubTesto = st.publishedJson; pubCont = contenuto(leggi(pubTesto)); } return pubCont; }
+const leggi = json => normalize(JSON.parse(json));
+const daSalvare = () => contenuto(st.plan) !== contPub();
+/* cambia la piantina in uso con una arrivata da fuori (salvataggio, altro dispositivo, altra scheda) */
+function mostra(n){ st.plan = n; rebuild(); validateSel(); st.overlayDirty = true; refreshProps(); }
 function updateFileNote(){
   const gh = !st.artifactApi && ghAvailable(), sync = gh && syncOn(), tok = gh && !!ghToken();
-  const same = JSON.stringify(st.plan) === st.publishedJson;
+  const same = !daSalvare();
   let note, btn = 'Salva per tutti i dispositivi';
   if (sync){
     btn = tok ? 'Collega un altro dispositivo' : 'Collega questo dispositivo';
@@ -51,13 +60,13 @@ function syncState(){
   let s = 'ok', txt;
   if (syncErr){ s = 'err'; txt = syncErr; }
   else if (ghBusy || pushWanted && tok){ s = 'wait'; txt = 'Salvataggio per tutti i dispositivi…'; }
-  else if (!tok && JSON.stringify(st.plan) !== st.publishedJson){ s = 'wait'; txt = 'Modifiche solo su questo dispositivo'; }
+  else if (!tok && daSalvare()){ s = 'wait'; txt = 'Modifiche solo su questo dispositivo'; }
   else txt = lastOk ? 'Uguale su tutti i dispositivi (controllato alle ' + t(lastOk) + ')' : 'Controllo le novità…';
   $('syncDot').dataset.s = s; $('syncText').textContent = txt;
 }
 function scheduleSave(){
   updateFileNote();
-  userEdited = true; dirty = true; statusMsg('Modifiche non ancora salvate…');
+  userEdited = true; dirty = true; statusMsg('Modifiche non ancora salvate…', true);
   clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400);
   schedulePush();
 }
@@ -65,41 +74,91 @@ function scheduleSave(){
    Il sito si aggiorna qualche minuto dopo un salvataggio: finché mostra ancora quella, non va presa per una novità
    da unire, o annullerebbe le modifiche. */
 let pagesJson = null;
+let pubTs = 0;                                           /* quando ho saputo della piantina pubblicata (per le altre schede) */
+function pubblicata(json, sha){ st.publishedJson = json; ghSha = sha || ''; pubTs = Date.now(); }
 function saveRecord(ts){
   const prev = pagesJson && pagesJson !== st.publishedJson ? pagesJson : undefined;
-  return { ts:ts, json:JSON.stringify(st.plan), base:st.publishedJson, key:st.planKey, prev:prev };
+  return { ts:ts, json:JSON.stringify(st.plan), base:st.publishedJson, key:st.planKey, prev:prev, pts:pubTs || undefined, sha:ghSha || undefined };
 }
-function saveLocal(rec){
-  try { localStorage.setItem(storageKey(), JSON.stringify(rec)); return true; }
+/* ---------- due schede aperte ----------
+   Tutte le schede dello stesso browser usano lo stesso salvataggio. Se nel frattempo ne ha scritto uno un'altra scheda, prima
+   di scrivere il mio unisco le sue modifiche alle mie. ultimo: il salvataggio che questa scheda conosce già. */
+let ultimo = { raw:'', json:'' };
+function altraScheda(){
+  let raw = null; try { raw = localStorage.getItem(storageKey()); } catch(e){}
+  if (!raw || raw === ultimo.raw) return null;
+  try {
+    const o = JSON.parse(raw), loro = leggi(o.json), base = leggi(ultimo.json || st.publishedJson);
+    return loro.walls.length ? { raw, o, loro, base } : null;
+  } catch(e){ return null; }
+}
+/* restituisce true se anche qui c'erano modifiche, e quindi il risultato va salvato */
+function unisciScheda(a){
+  const mie = contenuto(st.plan), cb = contenuto(a.base), cl = contenuto(a.loro), mia = mie !== cb && mie !== cl;
+  if (cl !== cb){
+    storia.arrivo(JSON.stringify(a.base), JSON.stringify(a.loro));
+    if (cl !== mie) mostra(mia ? mergePlans(a.base, st.plan, a.loro) : conVersione(a.loro, st.plan.active));
+  }
+  if (a.o.base && (a.o.pts || 0) > pubTs){ st.publishedJson = a.o.base; ghSha = a.o.sha || ''; pubTs = a.o.pts; }
+  ultimo = { raw:a.raw, json:a.o.json };
+  return mia;
+}
+function guardaAltraScheda(){
+  if (busyEditing()){ setTimeout(guardaAltraScheda, 500); return; }
+  const a = altraScheda(); if (!a) return;
+  if (unisciScheda(a)) saveNow();
+  updateFileNote();
+}
+window.addEventListener('storage', e => {
+  if (!st.plan) return;
+  if (e.key === storageKey()) guardaAltraScheda();
+  else if (e.key === GH_KEY){ if (ghToken()) chiaveBuona(); updateFileNote(); }
+});
+function saveLocal(ts){
+  const a = altraScheda(), preso = busyEditing();
+  if (a && !preso) unisciScheda(a);
+  const rec = saveRecord(ts);
+  /* a metà di un trascinamento non cambio la piantina sotto il dito: unisco solo quello che scrivo */
+  if (a && preso) rec.json = JSON.stringify(mergePlans(a.base, st.plan, a.loro));
+  const raw = JSON.stringify(rec);
+  let ok = false;
+  try { localStorage.setItem(storageKey(), raw); ok = true; }
   catch(e){
     /* spazio pieno: tolgo i salvataggi vecchi e riprovo */
-    try { oldKeys().forEach(k => localStorage.removeItem(k)); localStorage.setItem(storageKey(), JSON.stringify(rec)); return true; } catch(_){ return false; }
+    try { oldKeys().forEach(k => localStorage.removeItem(k)); localStorage.setItem(storageKey(), raw); ok = true; } catch(_){}
   }
+  if (ok){ if (!(a && preso)) ultimo = { raw, json:rec.json }; avviso('locale', ''); }
+  else avviso('locale', 'Questo dispositivo non riesce a salvare le modifiche: la memoria del browser è piena o bloccata. Scarica una copia per non perderle.', 'Scarica una copia', esporta);
+  return ok ? rec : null;
 }
+let durevole = false;
 async function saveNow(){
   clearTimeout(saveTimer);
-  const rec = saveRecord(Date.now());
-  const local = saveLocal(rec);
+  if (busyEditing()){ saveTimer = setTimeout(saveNow, 400); return; }      /* a gesto finito */
+  /* chiedo al browser di non cancellare i salvataggi quando gli serve spazio */
+  if (!durevole && userEdited){ durevole = true; try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch(e){} }
+  const local = saveLocal(Date.now());
   dirty = false;
   let remote = false;
-  if (dbDoc){ try { await dbDoc.set(rec); remote = true; } catch(e){} }
+  if (dbDoc){ try { await dbDoc.set(saveRecord(Date.now())); remote = true; } catch(e){} }
   const t = new Date().toLocaleTimeString('it-IT', { hour:'2-digit', minute:'2-digit' });
   const v = activeVar(st.plan), vn = (v && st.plan.variants.length > 1) ? ' (versione «' + v.name + '»)' : '';
   statusMsg(remote ? 'Salvato alle ' + t + ' sul tuo account' + vn + '.'
           : local  ? 'Salvato alle ' + t + ' su questo dispositivo' + vn + '.'
-                   : 'Non sono riuscito a salvare. Usa Esporta per conservare la piantina.');
+                   : 'Non sono riuscito a salvare. Usa Esporta per conservare la piantina.', true);
 }
 /* salvataggio immediato quando la pagina va in secondo piano o si chiude (sul telefono il timer non partirebbe più) */
-function flushSave(){
-  if (dirty){ clearTimeout(saveTimer); saveLocal(saveRecord(Date.now())); dirty = false; if (dbDoc) dbDoc.set(saveRecord(Date.now())).catch(() => {}); }
+/* esco: la pagina sta per chiudersi o andare in secondo piano */
+function flushSave(esco){
+  if (dirty){ clearTimeout(saveTimer); saveLocal(Date.now()); dirty = false; if (dbDoc) dbDoc.set(saveRecord(Date.now())).catch(() => {}); }
   /* sul telefono la pagina può fermarsi appena va in secondo piano: salvo subito per tutti i dispositivi */
-  if (pushWanted && !busyEditing()){ clearTimeout(pushTimer); saveToGitHub(true); }
+  if (pushWanted && !busyEditing()){ clearTimeout(pushTimer); saveToGitHub(true, esco === true); }
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') flushSave();
+  if (document.visibilityState === 'hidden') flushSave(true);
   else if (Date.now() - lastPull > 5000) pullRemote();
 });
-window.addEventListener('pagehide', flushSave);
+window.addEventListener('pagehide', () => flushSave(true));
 /* salvataggi della versione precedente, uno per ogni piantina pubblicata */
 function oldKeys(){
   const out = [];
@@ -110,25 +169,24 @@ function oldKeys(){
 function applySaved(o){
   try {
     if (!o || !o.json) return false;
-    const mine = normalize(JSON.parse(o.json));
+    const mine = leggi(o.json);
     if (!mine.walls.length) return false;
-    const pub = JSON.parse(st.publishedJson);
+    const stessa = json => json === st.publishedJson || contenuto(leggi(json)) === contPub();
     let n = mine, merged = false;
-    if (o.prev && o.prev === st.publishedJson && o.base){
+    if (o.prev && o.base && stessa(o.prev)){
       /* salvato sul sito, ma il sito mostra ancora la versione di prima: tengo la mia e ricordo da dove viene */
-      st.publishedJson = o.base;
-    } else if (o.base !== st.publishedJson){
-      const base = o.base ? normalize(JSON.parse(o.base)) : null;
-      n = mergePlans(base, mine, pub); merged = true;
+      st.publishedJson = o.base; ghSha = o.sha || ''; pubTs = o.pts || 0;
+    } else if (!o.base || !stessa(o.base)){
+      n = mergePlans(o.base ? leggi(o.base) : null, mine, leggi(st.publishedJson)); merged = contenuto(n) !== contenuto(mine);
     }
-    st.plan = n; rebuild(); validateSel(); st.overlayDirty = true; refreshProps();
+    mostra(n);
     if (merged) setTimeout(() => flash('La piantina è stata aggiornata: ho unito le novità alle tue modifiche.', 5000), 1500);
     return true;
   } catch(e){ console.error('Salvataggio non applicato', e); return false; }
 }
 function readLocal(){
   let best = null;
-  try { const raw = localStorage.getItem(storageKey()); if (raw) best = JSON.parse(raw); } catch(e){}
+  try { const raw = localStorage.getItem(storageKey()); if (raw){ best = JSON.parse(raw); ultimo = { raw, json:(best && best.json) || '' }; } } catch(e){}
   /* nessun salvataggio nuovo: recupero il più recente fra quelli vecchi (erano legati a ogni aggiornamento del sito) */
   if (!best && !st.publishedTs) oldKeys().forEach(k => {
     try {
@@ -153,7 +211,7 @@ async function initStorage(){
   const lo = readLocal();
   if (lo && (lo.ts || 0) > st.publishedTs && applySaved(lo)){
     localTs = lo.ts || 0;
-    if (!lo.key) saveLocal(saveRecord(localTs || Date.now()));   /* passo al formato nuovo */
+    if (!lo.key) saveLocal(localTs || Date.now());   /* passo al formato nuovo */
   }
   try {
     if (!window.claude || !window.claude.use) return;
@@ -277,15 +335,22 @@ function b64decode(b64){
 }
 /* etag: per i controlli periodici GitHub risponde 304 se nulla è cambiato (e non lo conta nei limiti) */
 let ghEtag = '';
-async function ghFetch(method, body, conditional){
+let ghSha = '';                                         /* codice del file su GitHub che corrisponde a st.publishedJson */
+async function ghFetch(method, body, conditional, esco){
   const url = 'https://api.github.com/repos/' + GH_REPO.owner + '/' + GH_REPO.repo + '/contents/' + GH_PATH + (method === 'GET' ? '?ref=' + GH_BRANCH : '');
   const headers = { 'Accept':'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28' };
-  if (ghToken()) headers.Authorization = 'Bearer ' + ghToken();
+  const tok = ghToken(); if (tok) headers.Authorization = 'Bearer ' + tok;
   if (conditional && ghEtag) headers['If-None-Match'] = ghEtag;
-  const r = await fetch(url, { method, cache:'no-store', headers, body:body ? JSON.stringify(body) : undefined });
+  /* keepalive: la richiesta arriva in fondo anche se la pagina si chiude (il browser la accetta fino a 64 KB) */
+  const r = await fetch(url, { method, cache:'no-store', headers, body:body ? JSON.stringify(body) : undefined, keepalive:!!esco });
   if (r.status === 304) return null;
   const data = await r.json().catch(() => ({}));
-  if (!r.ok){ const e = Object.assign(new Error(data.message || ('HTTP ' + r.status)), { status:r.status }); throw e; }
+  if (!r.ok){
+    /* 403 vuol dire sia «troppe richieste» sia «non hai il permesso»: li distinguono le intestazioni */
+    const limite = r.status === 429 || r.status === 403 && (r.headers.get('X-RateLimit-Remaining') === '0' || r.headers.has('Retry-After') || /rate limit|abuse/i.test(data.message || ''));
+    const reset = Number(r.headers.get('X-RateLimit-Reset')) * 1000 - Date.now(), dopo = Number(r.headers.get('Retry-After')) * 1000;
+    throw Object.assign(new Error(data.message || ('HTTP ' + r.status)), { status:r.status, limite, attesa:Math.min(3600000, Math.max(60000, dopo || reset || 0)), tok });
+  }
   if (method === 'GET') ghEtag = r.headers.get('ETag') || '';
   return data;
 }
@@ -297,8 +362,9 @@ const MSG_VECCHIA = 'Questa app non è aggiornata: chiudila e riaprila per salva
 function fermoVecchia(auto){
   pushWanted = false; clearTimeout(pushTimer);
   if (!ghToken()) return;                              /* dispositivo non collegato: tanto non scrive sul sito */
-  if (!avvisato || !auto) flash(MSG_VECCHIA, 7000);
+  if (avvisato && !auto) flash(MSG_VECCHIA, 7000);
   avvisato = true; syncErr = MSG_VECCHIA;
+  avviso('sync', MSG_VECCHIA, 'Ricarica', () => location.reload());
 }
 function readRemote(cur){
   const grezza = JSON.parse(b64decode(cur.content || '')), remote = normalize(grezza), nuovo = sconosciuto(grezza);
@@ -307,113 +373,138 @@ function readRemote(cur){
   if (!remote.walls.length) throw new Error('piantina vuota su GitHub');
   return remote;
 }
-/* Porta nella pagina una piantina arrivata da GitHub, unendola alle modifiche fatte qui e non ancora salvate per tutti */
-function adoptRemote(remote, remoteJson){
-  const mine = JSON.stringify(st.plan);
-  let n = remote, merged = false;
-  if (mine !== st.publishedJson && mine !== remoteJson){ n = mergePlans(normalize(JSON.parse(st.publishedJson)), st.plan, remote); merged = true; }
+/* Porta nella pagina una piantina arrivata da GitHub, unendola alle modifiche fatte qui e non ancora salvate per tutti.
+   La versione di arredo che si sta guardando resta quella di questo dispositivo. */
+function adoptRemote(remote, sha){
+  const mine = contenuto(st.plan), loro = contenuto(remote), merged = mine !== contPub() && mine !== loro;
+  const n = merged ? mergePlans(leggi(st.publishedJson), st.plan, remote) : conVersione(remote, st.plan.active);
+  const remoteJson = JSON.stringify(remote);
   storia.arrivo(st.publishedJson, remoteJson);
-  st.publishedJson = remoteJson;
-  const changed = JSON.stringify(n) !== mine;
-  if (changed){ st.plan = n; rebuild(); validateSel(); st.overlayDirty = true; refreshProps(); }
+  pubblicata(remoteJson, sha);
+  const changed = contenuto(n) !== mine;
+  if (changed) mostra(n);
   return { merged, changed };
 }
 
-let ghBusy = false, pulling = false, lastPull = 0, lastOk = 0, syncErr = '';
+let ghBusy = false, pulling = false, lastPull = 0, lastOk = 0, syncErr = '', chiaveKo = '', pausaFino = 0;
 let pushTimer = null, pushWanted = false;
+const tuttoBene = () => { syncErr = chiaveKo; lastOk = Date.now(); };
+function chiaveBuona(){ chiaveKo = syncErr = ''; avviso('sync', ''); }
+/* La chiave non va più: il dispositivo continua a ricevere le modifiche degli altri, ma deve dire chiaro che le sue non partono */
+function chiavePersa(testo){
+  pushWanted = false; clearTimeout(pushTimer);
+  syncErr = chiaveKo = testo;
+  avviso('sync', testo + ' Le modifiche fatte qui restano solo su questo dispositivo.', 'Ricollega', () => { if ($('menu').hidden) $('btnMenu').click(); showGhBox(true); });
+}
+/* cosa dire e quando riprovare dopo un errore di GitHub, uguale per letture e scritture */
+function erroreGh(e, scrivo){
+  const s = e && e.status;
+  if (s === 401 && e.tok){
+    try { if (ghToken() === e.tok) localStorage.removeItem(GH_KEY); } catch(_){}
+    chiavePersa('La chiave di GitHub non funziona più (scaduta o eliminata).');
+  }
+  else if (e && e.limite){ syncErr = 'GitHub chiede di aspettare un po’: riprovo da solo'; pausaFino = Date.now() + e.attesa; }
+  else if (scrivo && (s === 403 || s === 404)) chiavePersa('La chiave non ha il permesso di scrivere in ' + GH_REPO.repo + ' (serve «Contents: Read and write»).');
+  else syncErr = navigator.onLine === false ? (scrivo ? 'Senza connessione: salvo appena torna' : 'Senza connessione: riprovo appena torna')
+    : scrivo ? 'Salvataggio non riuscito: riprovo fra poco' : 'GitHub non risponde: riprovo da solo';
+}
+/* 'novita' se è arrivato qualcosa, 'ok' se era già tutto uguale, '' se non sono riuscito a controllare */
 async function pullRemote(){
-  if (!syncOn() || pulling || ghBusy) return;
-  if (busyEditing()){ setTimeout(pullRemote, 3000); return; }
+  if (!syncOn() || pulling || ghBusy) return '';
+  if (busyEditing()){ setTimeout(pullRemote, 3000); return ''; }
+  if (Date.now() < pausaFino) return '';
   pulling = true; lastPull = Date.now();
+  let ancora = false;
   try {
     const cur = await ghFetch('GET', null, true);
-    syncErr = ''; lastOk = Date.now();
-    if (!cur){ if (appVecchia) fermoVecchia(true); else pushRimaste(); return; }      /* 304: niente di nuovo */
-    const remote = readRemote(cur), remoteJson = JSON.stringify(remote);
+    tuttoBene();
+    if (!cur){ if (appVecchia) fermoVecchia(true); else pushRimaste(); return 'ok'; }      /* 304: niente di nuovo */
+    const remote = readRemote(cur);
     if (appVecchia) fermoVecchia(true);
-    if (remoteJson === st.publishedJson){ pushRimaste(); return; }
-    if (busyEditing()){ ghEtag = ''; setTimeout(pullRemote, 3000); return; }
-    const r = adoptRemote(remote, remoteJson);
-    saveLocal(saveRecord(Date.now()));
+    if (contenuto(remote) === contPub()){ ghSha = cur.sha || ''; pushRimaste(); return 'ok'; }
+    if (busyEditing()){ ghEtag = ''; setTimeout(pullRemote, 3000); return ''; }
+    const r = adoptRemote(remote, cur.sha);
+    saveLocal(Date.now());
     if (r.changed) flash(r.merged ? 'Sono arrivate modifiche da un altro dispositivo: le ho unite alle tue.'
                                   : 'Piantina aggiornata con le modifiche fatte su un altro dispositivo.', 4500);
     if (r.merged) schedulePush(1500);
-    return r.changed;
+    return r.changed ? 'novita' : 'ok';
   } catch(e){
     /* senza rete o con troppe richieste riprovo al prossimo giro, senza disturbare */
-    syncErr = navigator.onLine === false ? 'Senza connessione: riprovo appena torna' : '';
-    if (e && e.status !== 403 && navigator.onLine !== false) console.warn('Sincronizzazione: lettura non riuscita', e);
-  } finally { pulling = false; updateFileNote(); }
+    erroreGh(e, false);
+    ancora = !!(e && e.status === 401 && e.tok);          /* il progetto si legge anche senza chiave: riprovo subito così */
+    if (e && !e.status && navigator.onLine !== false) console.warn('Sincronizzazione: lettura non riuscita', e);
+    return '';
+  } finally { pulling = false; updateFileNote(); if (ancora) setTimeout(pullRemote, 100); }
 }
 /* modifiche rimaste solo qui (fatte senza rete, o con l'app da aggiornare, e poi chiusa): le salvo per tutti adesso */
-function pushRimaste(){ if (!pushWanted && JSON.stringify(st.plan) !== st.publishedJson) schedulePush(1500); }
+function pushRimaste(){ if (!pushWanted && daSalvare()) schedulePush(1500); }
 function schedulePush(ms){
   if (!syncOn() || !ghToken() || appVecchia) return;
-  pushWanted = true; clearTimeout(pushTimer);
+  clearTimeout(pushTimer);
+  /* niente da salvare: hai solo guardato un'altra versione, o annullato quello che avevi fatto */
+  if (!ghBusy && !daSalvare()){ pushWanted = false; syncState(); return; }
+  pushWanted = true;
+  if (Date.now() + (ms == null ? PUSH_DELAY : ms) < pausaFino) ms = pausaFino - Date.now();
   pushTimer = setTimeout(() => { if (busyEditing() || ghBusy || pulling) schedulePush(3000); else saveToGitHub(true); }, ms == null ? PUSH_DELAY : ms);
   syncState();
 }
-async function saveToGitHub(auto){
+/* aspetta la fine del trascinamento: una piantina arrivata a metà gesto cambierebbe sotto il dito, e Annulla la cancellerebbe */
+async function gestoFinito(){ while (busyEditing()) await new Promise(r => setTimeout(r, 120)); }
+/* esco: la pagina si sta chiudendo. Non c'è tempo per leggere prima e scrivere poi: scrivo subito sopra l'ultima versione che
+   conosco. Se nel frattempo è cambiata GitHub rifiuta, e le modifiche partono alla prossima apertura. */
+async function saveToGitHub(auto, esco){
   if (ghBusy) return;
   ghBusy = true; clearTimeout(pushTimer); syncState();
   const b = $('saveFile');
   if (!auto){ b.disabled = true; statusMsg('Salvataggio sul sito…'); }
   try {
     for (let attempt = 0; attempt < 3; attempt++){
-      const cur = await ghFetch('GET');
-      const remote = readRemote(cur), remoteJson = JSON.stringify(remote);
-      if (appVecchia){ fermoVecchia(auto); return; }
+      let sha = ghSha, remote = null;
+      const diretto = esco && !attempt && !!sha && !appVecchia;
+      if (diretto) remote = leggi(st.publishedJson);
+      else { const cur = await ghFetch('GET'); sha = cur.sha; remote = readRemote(cur); if (appVecchia){ fermoVecchia(auto); return; } }
       let mine = st.plan, merged = false;
-      const inizio = JSON.stringify(st.plan);
+      const inizio = JSON.stringify(st.plan), arrivata = JSON.stringify(remote), cr = contenuto(remote), cm = contenuto(mine);
       /* qualcuno (un altro dispositivo, o un aggiornamento del sito) ha cambiato la piantina da quando l'hai aperta */
-      if (remoteJson !== st.publishedJson && remoteJson !== JSON.stringify(st.plan)){
-        mine = mergePlans(normalize(JSON.parse(st.publishedJson)), st.plan, remote); merged = true;
-      }
-      const text = planToJson(mine);
-      if (JSON.stringify(normalize(JSON.parse(text))) === remoteJson){ finishGh(mine, remoteJson, merged, false, auto, inizio, remoteJson); return; }
+      if (cr !== contPub() && cr !== cm){ mine = mergePlans(leggi(st.publishedJson), mine, remote); merged = true; }
+      if (contenuto(mine) === cr){ await gestoFinito(); finishGh(mine, arrivata, merged, false, auto, inizio, arrivata, sha); return; }
+      /* nel file condiviso la versione attiva resta quella che c'era: io posso guardarne un'altra */
+      const scritta = conVersione(normalize(mine), remote.active), content = b64encode(planToJson(scritta));
+      let ris;
       try {
-        await ghFetch('PUT', { message:'Piantina: modifiche salvate dall’app (' + deviceName() + ')', content:b64encode(text), sha:cur.sha, branch:GH_BRANCH });
+        ris = await ghFetch('PUT', { message:'Piantina: modifiche salvate dall’app (' + deviceName() + ')', content, sha, branch:GH_BRANCH }, false, diretto && content.length < 60000);
       } catch(e){ if ((e.status === 409 || e.status === 422) && attempt < 2) continue; throw e; }   /* scritta da un altro proprio ora: riprovo */
       ghEtag = '';
-      finishGh(mine, JSON.stringify(normalize(JSON.parse(text))), merged, true, auto, inizio, remoteJson);
+      await gestoFinito();
+      finishGh(mine, JSON.stringify(scritta), merged, true, auto, inizio, arrivata, ris && ris.content && ris.content.sha);
       return;
     }
   } catch(e){
-    const s = e && e.status;
-    if (s === 401){
-      try { localStorage.removeItem(GH_KEY); } catch(_){}
-      pushWanted = false;
-      syncErr = 'La chiave di GitHub non funziona più: ricollega il dispositivo';
-      if (auto) flash('La chiave di GitHub è scaduta o sbagliata: apri Opzioni › Collega questo dispositivo.', 6000);
-      else { showGhBox(true); statusMsg('GitHub non accetta la chiave (scaduta o sbagliata). Creane una nuova e incollala qui.'); }
-    }
-    else if (s === 403 || s === 404){
-      pushWanted = false;
-      syncErr = 'La chiave non può scrivere in ' + GH_REPO.repo;
-      statusMsg('La chiave non ha il permesso di scrivere in ' + GH_REPO.repo + ': in GitHub dalle «Contents: Read and write» su questo progetto.');
-    }
+    erroreGh(e, true);
+    if (chiaveKo){ if (!auto) showGhBox(true); }
     else {
-      syncErr = navigator.onLine === false ? 'Senza connessione: salvo appena torna' : 'Salvataggio non riuscito: riprovo fra poco';
-      if (!auto) statusMsg('Salvataggio sul sito non riuscito (' + (navigator.onLine === false ? 'manca la connessione' : (e && e.message) || 'errore') + '). Le modifiche restano su questo dispositivo: riprova fra poco.');
+      if (!auto) statusMsg(syncErr + '. Le modifiche restano su questo dispositivo.');
       if (pushWanted && navigator.onLine !== false){ ghBusy = false; schedulePush(30000); }
     }
   } finally { ghBusy = false; b.disabled = false; updateFileNote(); }
 }
-/* inizio: com'era qui la piantina quando ho cominciato a salvare; arrivata: quella trovata su GitHub */
-function finishGh(plan, newPublished, merged, wrote, auto, inizio, arrivata){
-  if (merged) storia.arrivo(st.publishedJson, arrivata);
-  if (plan !== st.plan){
+/* inizio: com'era qui la piantina quando ho cominciato a salvare; arrivata: quella trovata su GitHub; sha: codice di quella che c'è ora */
+function finishGh(plan, newPublished, merged, wrote, auto, inizio, arrivata, sha){
+  if (merged){
+    storia.arrivo(st.publishedJson, arrivata);
     /* se hai modificato ancora mentre salvavo, anche quelle modifiche vanno tenute */
-    st.plan = JSON.stringify(st.plan) === inizio ? plan : mergePlans(normalize(JSON.parse(inizio)), st.plan, plan); rebuild(); validateSel(); st.overlayDirty = true; refreshProps(); }
-  st.publishedJson = newPublished;
-  pushWanted = JSON.stringify(st.plan) !== newPublished;   /* modificata ancora mentre salvavo: salvo di nuovo */
+    mostra(JSON.stringify(st.plan) === inizio ? plan : mergePlans(leggi(inizio), st.plan, plan));
+  }
+  pubblicata(newPublished, sha);
+  saveLocal(Date.now()); dirty = false;
+  chiaveBuona(); tuttoBene();
+  pushWanted = daSalvare();   /* modificata ancora mentre salvavo: salvo di nuovo */
+  ghBusy = false;
   if (pushWanted) schedulePush(2000);
-  saveLocal(saveRecord(Date.now())); dirty = false;
-  syncErr = ''; lastOk = Date.now();
   const t = new Date().toLocaleTimeString('it-IT', { hour:'2-digit', minute:'2-digit' });
   if (merged) flash('Sono arrivate modifiche da un altro dispositivo: le ho unite alle tue.', 4500);
-  const msg = !wrote ? 'Il sito aveva già questa piantina.' : 'Salvato per tutti i dispositivi alle ' + t + '.';
-  if (auto) $('status').textContent = msg; else statusMsg(msg);
+  statusMsg(!wrote ? 'Il sito aveva già questa piantina.' : 'Salvato per tutti i dispositivi alle ' + t + '.', auto);
   updateFileNote();
 }
 /* il pulsante principale del riquadro: collega questo dispositivo, oppure mostra il QR per collegarne un altro */
@@ -426,20 +517,28 @@ function syncButton(){
 }
 function linkDevice(v){
   try { localStorage.setItem(GH_KEY, v); } catch(e){ statusMsg('Non riesco a ricordare la chiave su questo dispositivo.'); return false; }
-  syncErr = '';
+  chiaveBuona(); pausaFino = 0;
   /* le modifiche fatte qui prima di collegarlo vanno salvate per tutti */
-  if (JSON.stringify(st.plan) !== st.publishedJson) schedulePush(500);
+  if (daSalvare()) schedulePush(500);
   updateFileNote(); return true;
+}
+/* la chiave da quello che si incolla: la chiave stessa, o il link «Copia il link» che la contiene */
+function chiaveDa(t){
+  const m = t.match(/[#&]collega=([^&\s]+)/); let v = m ? m[1] : t.trim();
+  try { v = decodeURIComponent(v); } catch(e){}
+  return TOKEN_RE.test(v) ? v : '';
 }
 /* aperto dal codice QR: #collega=<chiave> */
 function linkFromUrl(){
-  const m = location.hash.match(/[#&]collega=([^&]+)/);
-  if (!m) return false;
-  try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
-  const v = decodeURIComponent(m[1]);
-  if (!TOKEN_RE.test(v)){ setTimeout(() => flash('Il codice per collegare il dispositivo non è valido: rifallo dal computer.', 5000), 1500); return; }
-  if (linkDevice(v)) setTimeout(() => flash('Dispositivo collegato: le modifiche fatte qui si salvano da sole per tutti.', 5000), 1500);
-  return true;
+  if (!/[#&]collega=/.test(location.hash)) return;
+  const v = chiaveDa(location.hash), ora = ghToken();
+  try { history.replaceState(history.state, '', location.pathname + location.search); } catch(e){}
+  if (!v){ setTimeout(() => flash('Il codice per collegare il dispositivo non è valido: rifallo dal computer.', 5000), 1500); return; }
+  if (v === ora) return;
+  const collega = () => { if (linkDevice(v)) setTimeout(() => flash('Dispositivo collegato: le modifiche fatte qui si salvano da sole per tutti.', 5000), 1500); };
+  if (!ora){ collega(); return; }
+  chiedi('Cambiare la chiave di questo dispositivo?', 'Il link che hai aperto contiene una chiave diversa da quella già in uso qui. Continua solo se lo hai creato tu.', 'Usa la chiave nuova')
+    .then(si => { if (si) collega(); });
 }
 window.addEventListener('hashchange', () => { if (st.plan) linkFromUrl(); });
 function linkUrl(){ return location.origin + location.pathname + '#collega=' + encodeURIComponent(ghToken()); }
@@ -460,8 +559,8 @@ $('qrCopy').addEventListener('click', async () => {
 });
 $('qrClose').addEventListener('click', () => { $('qrbox').hidden = true; });
 $('ghLink').addEventListener('click', () => {
-  const v = $('ghToken').value.trim();
-  if (!TOKEN_RE.test(v)){ statusMsg('Questa non sembra una chiave di GitHub: inizia con github_pat_.'); return; }
+  const v = chiaveDa($('ghToken').value);
+  if (!v){ flash('Questa non sembra una chiave di GitHub: inizia con github_pat_. Va bene anche il link copiato da un dispositivo collegato.', 5000); return; }
   if (!linkDevice(v)) return;
   showGhBox(false);
   if (syncOn()){ flash('Dispositivo collegato: le modifiche si salvano da sole per tutti.', 4000); saveToGitHub(true); }
@@ -470,7 +569,12 @@ $('ghLink').addEventListener('click', () => {
 $('ghCancel').addEventListener('click', () => showGhBox(false));
 $('syncNow').addEventListener('click', async () => {
   if (ghToken() && pushWanted) await saveToGitHub(false);
-  else { ghEtag = ''; if (!await pullRemote()) flash(syncErr || 'Fatto: hai già la piantina più recente.', 2500); }
+  else {
+    ghEtag = ''; const r = await pullRemote();
+    if (syncErr) flash(syncErr + '.', 4000);
+    else if (r === 'ok') flash('Fatto: hai già la piantina più recente.', 2500);
+    else if (!r) flash('Sto già controllando, un attimo…', 2500);
+  }
 });
 $('ghForget').addEventListener('click', () => {
   try { localStorage.removeItem(GH_KEY); } catch(e){}
@@ -513,40 +617,55 @@ $('dlgcopy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(ta.value); statusMsg('Testo copiato.'); }
   catch(e){ try { document.execCommand('copy'); statusMsg('Testo copiato.'); } catch(_){} }
 });
-function importText(text){
-  let n = null;
-  try { n = normalize(JSON.parse(text)); } catch(e){}
-  if (!n || !n.walls.length){ statusMsg('Il testo non è una piantina valida.'); return false; }
-  const before = JSON.stringify(st.plan);
-  st.plan = n; st.sel = null; pushUndo(before); rebuild(); st.overlayDirty = true; refreshProps();
-  statusMsg('Piantina importata.'); return true;
+/* quanto c'è in una piantina, in parole: per capire cosa si sta per sostituire */
+function riassunto(p){
+  const n = (q, uno, tanti) => q + ' ' + (q === 1 ? uno : tanti);
+  const arredi = p.variants.reduce((a, v) => a + (v.id === p.active ? p.furniture : v.furniture || []).length, 0);
+  return n(p.walls.length, 'muro', 'muri') + ', ' + n(p.floors.length, 'stanza', 'stanze') + ' e ' + n(arredi, 'arredo', 'arredi') + ' in ' + n(p.variants.length, 'versione', 'versioni');
 }
-$('dlgapply').addEventListener('click', () => { if (importText($('dlgtext').value)) $('dlg').hidden = true; });
+async function importText(text){
+  let n = null, raw = null;
+  try { raw = JSON.parse(text); if (raw && raw.plan) raw = raw.plan; n = normalize(raw); } catch(e){}
+  if (!n || !n.walls.length){ statusMsg('Questo file non contiene una piantina valida: non ho cambiato niente.'); return false; }
+  if (contenuto(n) === contenuto(st.plan)){ statusMsg('È già la piantina che stai usando.'); return true; }
+  const ignoto = sconosciuto(raw);
+  const testi = ['Nel file: ' + riassunto(n) + '.', 'Adesso qui: ' + riassunto(st.plan) + '.',
+    ignoto ? 'Attenzione: il file viene da una versione più nuova dell’app e una parte andrebbe persa. Meglio aggiornare prima l’app.' : '',
+    'La piantina del file prende il posto di quella che vedi' + (syncOn() && ghToken() ? ', su tutti i dispositivi' : '') + '. Subito dopo puoi ancora annullare.'];
+  if (!await chiedi('Sostituire la piantina con quella del file?', testi.filter(Boolean).join('\n'), 'Sostituisci', true)) return false;
+  const before = JSON.stringify(st.plan);
+  st.sel = null; mostra(conVersione(n, st.plan.active)); pushUndo(before);
+  statusMsg('Piantina importata: ' + riassunto(n) + '.'); return true;
+}
+$('dlgapply').addEventListener('click', async () => { if (await importText($('dlgtext').value)) $('dlg').hidden = true; });
 $('text').addEventListener('click', () => openDlg(planToJson(st.plan)));
 $('import').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', e => {
   const f = e.target.files && e.target.files[0]; if (!f) return;
   const r = new FileReader(); r.onload = () => importText(String(r.result)); r.readAsText(f); e.target.value = '';
 });
-$('export').addEventListener('click', async () => {
-  const data = planToJson(st.plan);
+async function esporta(){
+  const data = planToJson(normalize(JSON.parse(JSON.stringify(st.plan)))), d = new Date(), due = x => String(x).padStart(2, '0');
+  const nome = 'piantina-via-verona-' + d.getFullYear() + '-' + due(d.getMonth() + 1) + '-' + due(d.getDate()) + '.json';
   try {
     const dl = (window.claude && window.claude.use) ? await window.claude.use('downloads') : null;
-    if (dl){ await dl.save({ filename:'piantina-via-verona.json', data:data }); statusMsg('Piantina esportata.'); return; }
+    if (dl){ await dl.save({ filename:nome, data:data }); statusMsg('Piantina esportata.'); return; }
   } catch(e){ if (e && e.code === 'declined') return; }
-  openDlg(data);
-});
-let resetArmed = false;
-$('reset').addEventListener('click', () => {
-  const b = $('reset');
-  if (!resetArmed){
-    resetArmed = true; b.textContent = 'Confermi?';
-    setTimeout(() => { resetArmed = false; b.textContent = 'Ripristina'; }, 3500); return;
-  }
-  resetArmed = false; b.textContent = 'Ripristina';
+  try {
+    const a = document.createElement('a'), url = URL.createObjectURL(new Blob([data], { type:'application/json' }));
+    a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    statusMsg('Copia scaricata: ' + riassunto(st.plan) + '.');
+  } catch(e){ openDlg(data); }
+}
+$('export').addEventListener('click', esporta);
+$('reset').addEventListener('click', async () => {
+  if (!daSalvare()){ statusMsg('Qui hai già la versione del sito: non c’è niente da ripristinare.'); return; }
+  const pub = leggi(st.publishedJson);
+  if (!await chiedi('Tornare alla versione del sito?', 'Le modifiche fatte su questo dispositivo e non ancora salvate per tutti vengono tolte. Subito dopo puoi ancora annullare.', 'Torna alla versione del sito', true)) return;
   const before = JSON.stringify(st.plan);
-  st.plan = normalize(JSON.parse(st.publishedJson)); st.sel = null; pushUndo(before); rebuild(); st.overlayDirty = true; refreshProps();
-  statusMsg('Piantina originale ripristinata. Puoi ancora annullare.');
+  st.sel = null; mostra(conVersione(pub, st.plan.active)); pushUndo(before);
+  statusMsg('Versione del sito ripristinata. Puoi ancora annullare.');
 });
 
 export { flushSave, initArtifact, initFileUi, initStorage, scheduleSave };

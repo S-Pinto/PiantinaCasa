@@ -22,4 +22,39 @@ function txtIn(val, fn){
 }
 function btn(text, fn, cls){ const b = el('button','btn' + (cls ? ' ' + cls : ''), text); b.type = 'button'; b.addEventListener('click', fn); return b; }
 
-export { btn, cssVar, el, fld, note, numIn, section, selIn, txtIn, typing };
+/* Avviso che resta finché il problema non è risolto o non lo chiudi. chi: da dove viene ('locale', 'sync'); testo vuoto: risolto. */
+const avvisi = new Map();
+function avviso(chi, testo, azione, fn){
+  const prima = avvisi.get(chi);
+  if (testo ? prima && prima.testo === testo : !prima) return;      /* già mostrato (o già chiuso): non insisto */
+  if (testo) avvisi.set(chi, { testo, azione, fn, chiuso:false }); else avvisi.delete(chi);
+  mostraAvviso();
+}
+function mostraAvviso(){
+  const box = document.getElementById('avviso'), a = [...avvisi.values()].find(x => !x.chiuso);
+  document.getElementById('btnMenu').dataset.err = avvisi.size ? '1' : '0';
+  box.hidden = !a; box.textContent = '';
+  if (!a) return;
+  box.append(el('p', null, a.testo));
+  if (a.azione) box.append(btn(a.azione, a.fn, 'primary'));
+  box.append(btn('Chiudi', () => { a.chiuso = true; mostraAvviso(); }));
+}
+/* Domanda prima di un passo importante. Restituisce true solo se si preme il pulsante di conferma. */
+let rispondi = null;
+function chiedi(titolo, testo, ok, pericolo){
+  if (rispondi) rispondi(false);
+  const d = document.getElementById('chiedi'), acts = document.getElementById('chiediacts');
+  document.getElementById('chiedit').textContent = titolo; document.getElementById('chieditesto').textContent = testo;
+  acts.textContent = '';
+  return new Promise(fatto => {
+    const prima = /** @type {HTMLElement} */ (document.activeElement);
+    rispondi = si => { rispondi = null; d.hidden = true; if (prima && prima.focus) prima.focus(); fatto(si); };
+    const no = btn('Annulla', () => rispondi(false));
+    acts.append(no, btn(ok, () => rispondi(true), pericolo ? 'danger' : 'primary'));
+    d.hidden = false; no.focus();
+  });
+}
+window.addEventListener('keydown', e => { if (rispondi && e.key === 'Escape'){ e.stopImmediatePropagation(); rispondi(false); } }, true);
+const annullaDomanda = () => { if (rispondi) rispondi(false); };
+
+export { annullaDomanda, avviso, btn, chiedi, cssVar, el, fld, note, numIn, section, selIn, txtIn, typing };

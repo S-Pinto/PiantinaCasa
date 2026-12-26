@@ -1,0 +1,165 @@
+// Salvataggi: quello che si modifica non deve perdersi, e se un salvataggio non riesce si deve vedere.
+// GitHub è finto (nessuna richiesta esce davvero): due dispositivi, due schede, chiave scaduta, troppe richieste, memoria piena,
+// pagina chiusa subito dopo una modifica, novità in arrivo mentre si trascina, copia esportata e reimportata.
+import fs from 'node:fs';
+import { SCHERMI, apri, pronta, esito } from './comune.mjs';
+
+const CHIAVE = 'github_pat_FINTA0000000000000000000000';
+const H = { 'access-control-allow-origin':'*', 'access-control-allow-headers':'*', 'access-control-allow-methods':'*', 'access-control-expose-headers':'ETag, X-RateLimit-Remaining, X-RateLimit-Reset, Retry-After' };
+const attendi = ms => new Promise(r => setTimeout(r, ms));
+async function finche(fn, ms = 25000){ const t = Date.now(); while (Date.now() - t < ms){ if (await fn()) return true; await attendi(200); } return false; }
+
+/* il file su GitHub, con il suo codice che cambia a ogni scrittura */
+function githubFinto(testo){
+  const g = { testo, n:1, modo:'', ritardo:0, richieste:[], scritture:0 };
+  g.piano = () => JSON.parse(g.testo);
+  g.arredo = id => g.piano().furniture.find(f => f.id === id);
+  g.altrove = fn => { const p = g.piano(); fn(p); g.testo = JSON.stringify(p); g.n++; };
+  g.rotta = async route => {
+    const q = route.request(), m = q.method(), chiave = !!q.headers().authorization;
+    const dai = (status, b, h = {}) => route.fulfill({ status, headers:{ ...H, 'content-type':'application/json', ...h }, body:b ? JSON.stringify(b) : '' }).catch(() => {});
+    if (m === 'OPTIONS') return dai(204);
+    g.richieste.push(m);
+    if (g.ritardo) await attendi(g.ritardo);
+    if (g.modo === 'giu') return route.abort('failed').catch(() => {});
+    if (g.modo === 'scaduta' && chiave) return dai(401, { message:'Bad credentials' });
+    if (g.modo === 'limite') return dai(403, { message:'API rate limit exceeded' }, { 'X-RateLimit-Remaining':'0' });
+    const file = () => ({ sha:'s' + g.n, content:Buffer.from(g.testo).toString('base64') });
+    if (m === 'GET') return q.headers()['if-none-match'] === `"e${g.n}"` ? dai(304) : dai(200, file(), { ETag:`"e${g.n}"` });
+    const b = JSON.parse(q.postData());
+    if (b.sha !== 's' + g.n) return dai(409, { message:'does not match' });
+    g.testo = Buffer.from(b.content, 'base64').toString(); g.n++; g.scritture++;
+    return dai(200, { content:{ sha:'s' + g.n } });
+  };
+  return g;
+}
+const x = (p, id) => p.evaluate(id => { const f = window.__piantina.plan.furniture.find(f => f.id === id); return f ? f.x : null; }, id);
+const modifica = p => p.evaluate(() => { if (!window.__piantina.editing) document.getElementById('btnEdit').click(); });
+const sposta = (p, id, n = 1) => p.evaluate(([id, n]) => { window.__piantina.sel = { type:'furn', id };
+  for (let i = 0; i < n; i++) window.dispatchEvent(new KeyboardEvent('keydown', { key:'ArrowRight', shiftKey:true })); }, [id, n]);
+const premi = (p, s) => p.evaluate(s => document.querySelector(s).click(), s);
+const testo = (p, s) => p.evaluate(s => { const e = document.querySelector(s); return e && !e.closest('[hidden]') && e.offsetParent !== null ? e.textContent : ''; }, s);
+const sincOra = p => p.evaluate(() => { document.getElementById('menu').hidden = false; document.getElementById('syncNow').click(); });
+
+export async function controlloSalvataggi(env, soglie, solo){
+  const r = esito('Salvataggi'), errori = [];
+  const file = fs.readFileSync(new URL('../../data/plan.json', import.meta.url), 'utf8');
+  /* ogni prova parte da un browser nuovo e da un GitHub nuovo */
+  const coda = [];
+  const prova = (nome, chiave, fn) => { if (!solo || nome.includes(solo)) coda.push(() => esegui(nome, chiave, fn)); };
+  async function esegui(nome, chiave, fn){
+    const g = githubFinto(file), { ctx, page } = await apri(env, SCHERMI.portatile, { errori });
+    const ok = (v, cosa) => { if (!v) r.problemi.push(`${nome}: ${cosa}`); };
+    try {
+      await ctx.route('https://api.github.com/**', g.rotta);
+      await ctx.addInitScript(k => { try { if (!localStorage.prova){ localStorage.prova = '1'; if (k) { localStorage.setItem('piantina-sync', '1'); if (k !== 'senza') localStorage.setItem('piantina-github', k); } } } catch(e){} }, chiave);
+      const apriPagina = async p => { await p.goto(env.base, { waitUntil:'load' }); await pronta(p, 300); await modifica(p); };
+      await apriPagina(page);
+      const ids = g.piano().furniture.map(f => f.id);
+      await fn({ g, ctx, page, ok, ids, apriPagina });
+    } catch(e){ r.problemi.push(`${nome}: prova interrotta (${e.message.split('\n')[0]})`); }
+    await ctx.close();
+    r.misure.push({ nome, valore:r.problemi.some(q => q.startsWith(nome)) ? 'no' : 'ok' });
+  }
+
+  prova('due dispositivi, stesso mobile', CHIAVE, async ({ g, page, ok, ids:[a] }) => {
+    const x0 = await x(page, a);
+    await sposta(page, a, 2); g.altrove(p => { p.furniture.find(f => f.id === a).pr = 700; });
+    ok(await finche(() => g.scritture > 0), 'la modifica non arriva agli altri dispositivi');
+    ok(g.arredo(a).x === x0 + 20 && g.arredo(a).pr === 700, `spostamento o prezzo perso (${JSON.stringify(g.arredo(a))})`);
+    const n = g.richieste.length; await attendi(9000);
+    ok(g.richieste.length === n, 'continua a salvare anche se non è cambiato niente');
+  });
+  prova('arrivo mentre trascino', CHIAVE, async ({ g, page, ok, ids:[a, b] }) => {
+    await sposta(page, b, 1); g.altrove(p => p.furniture.push({ id:'tel', type:'poltrona', x:200, y:200, rot:0 }));
+    g.ritardo = 1500; ok(await finche(() => g.richieste.includes('GET') && g.richieste.length > 1), 'non parte il salvataggio');
+    /* un trascinamento vero: tengo premuto sul mobile a finché arriva la risposta */
+    const pt = await page.evaluate(async id => {
+      const [{ X, Z }, { camera }, THREE] = await Promise.all([import('./src/core.js'), import('./src/scene.js'), import('three')]);
+      const st = window.__piantina; if (st.tween){ st.tween.t = 1; await new Promise(r => setTimeout(r, 600)); }
+      const f = st.plan.furniture.find(f => f.id === id), v = new THREE.Vector3(X(f.x), 0, Z(f.y)).project(camera), c = document.getElementById('c').getBoundingClientRect();
+      st.sel = { type:'furn', id }; return [c.left + (v.x + 1) / 2 * c.width, c.top + (1 - v.y) / 2 * c.height];
+    }, a);
+    const x0 = await x(page, a);
+    await page.mouse.move(pt[0], pt[1]); await page.mouse.down(); await page.mouse.move(pt[0] + 15, pt[1]); await page.mouse.move(pt[0] + 40, pt[1]);
+    await finche(() => g.scritture > 0, 8000); await attendi(1500);
+    ok(await x(page, 'tel') === null, 'la piantina cambia sotto il dito');
+    await page.mouse.up(); g.ritardo = 0;
+    ok(await finche(async () => await x(page, 'tel') !== null, 8000), 'la novità non arriva a gesto finito');
+    ok(await x(page, a) !== x0, 'il trascinamento non ha spostato il mobile');
+    await premi(page, '#undo'); await attendi(300);
+    ok(await x(page, a) === x0, 'Annulla non toglie il trascinamento');
+    ok(await x(page, 'tel') !== null, 'Annulla cancella il mobile aggiunto dall’altro dispositivo');
+  });
+  prova('due schede aperte', '', async ({ ctx, page, ok, ids:[a, b], apriPagina }) => {
+    const due = await ctx.newPage(); await apriPagina(due);
+    const xa = await x(page, a), xb = await x(page, b);
+    await sposta(page, a, 3); const una = await finche(async () => await x(due, a) === xa + 30, 10000);
+    await sposta(due, b, 3); ok(await finche(async () => await x(page, b) === xb + 30, 10000) && una, 'una scheda non vede le modifiche dell’altra');
+    await due.close(); await page.reload(); await pronta(page, 300);
+    ok(await x(page, a) === xa + 30 && await x(page, b) === xb + 30, 'dopo la ricarica manca una delle due modifiche');
+  });
+  prova('memoria piena', '', async ({ page, ok, ids:[a] }) => {
+    await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('pieno', 'QuotaExceededError'); }; });
+    await sposta(page, a, 1); await attendi(5000);
+    ok(/non riesce a salvare/.test(await testo(page, '#avviso')), 'l’errore non si vede');
+  });
+  prova('chiave scaduta', CHIAVE, async ({ g, page, ok, ids:[a, b] }) => {
+    await attendi(1500); g.modo = 'scaduta'; g.altrove(p => { p.furniture.find(f => f.id === b).x = 333; });
+    await sincOra(page); await attendi(2500);
+    ok(/chiave/i.test(await testo(page, '#avviso')), 'non dice che la chiave è scaduta');
+    ok(await page.evaluate(() => document.getElementById('syncDot').dataset.s) === 'err', 'il pallino non è rosso');
+    ok(await x(page, b) === 333, 'smette di ricevere le modifiche degli altri');
+    /* incollo il link di un altro dispositivo al posto della chiave */
+    g.modo = '';
+    await page.evaluate(k => { document.getElementById('ghToken').value = 'https://esempio.github.io/PiantinaCasa/#collega=' + k; document.getElementById('ghLink').click(); }, CHIAVE);
+    ok(await finche(async () => !await testo(page, '#avviso'), 8000), 'il link incollato non ricollega il dispositivo');
+    await sposta(page, a, 1); ok(await finche(() => g.scritture > 0), 'ricollegato, non salva');
+  });
+  prova('GitHub non risponde o chiede di aspettare', CHIAVE, async ({ g, page, ok }) => {
+    await attendi(1500); g.modo = 'giu'; await sincOra(page); await attendi(1000);
+    ok(/non risponde/.test(await testo(page, '#hint')), 'con GitHub irraggiungibile «Sincronizza ora» non lo dice');
+    g.modo = 'limite'; await sincOra(page); await attendi(1000);
+    ok(/aspettare/.test(await testo(page, '#syncText')), 'il limite di richieste non è spiegato');
+    ok(await page.evaluate(() => !!localStorage.getItem('piantina-github')), 'il limite di richieste fa perdere la chiave');
+  });
+  prova('pagina chiusa subito', CHIAVE, async ({ g, page, ok, ids:[a] }) => {
+    await attendi(1500); const x0 = await x(page, a);
+    /* la richiesta di una pagina che si chiude non passa dal GitHub finto: guardo se parte, e com'è fatta */
+    await page.evaluate(() => { const f = window.fetch; window.fetch = (u, o) => { if (o && o.method === 'PUT') localStorage.setItem('prova-uscita', JSON.stringify({ keepalive:o.keepalive, body:o.body })); return f(u, o); }; });
+    await sposta(page, a, 1); await page.goto('about:blank'); await page.goto(env.base + 'manifest.webmanifest');
+    const u = await page.evaluate(() => JSON.parse(localStorage.getItem('prova-uscita') || 'null'));
+    ok(u && u.keepalive, 'la modifica non parte prima della chiusura'); if (!u) return;
+    const b = JSON.parse(u.body), q = JSON.parse(Buffer.from(b.content, 'base64').toString());
+    ok(b.sha === 's' + g.n && q.furniture.find(f => f.id === a).x === x0 + 10, 'parte una piantina sbagliata');
+  });
+  prova('versione guardata', CHIAVE, async ({ g, page, ok, ids:[a] }) => {
+    await attendi(1500); const p0 = g.piano(), altra = p0.variants.find(v => v.id !== p0.active).id, n = g.scritture;
+    await page.evaluate(id => document.dispatchEvent(new CustomEvent('piantina:versione', { detail:id })), altra); await attendi(9500);
+    ok(g.scritture === n, 'guardare un’altra versione scrive sul sito');
+    g.altrove(p => { p.furniture.find(f => f.id === a).pr = 90; }); await sincOra(page); await attendi(1500);
+    ok(await page.evaluate(() => window.__piantina.plan.active) === altra, 'le novità dagli altri cambiano la versione che sto guardando');
+    const f = await page.evaluate(() => window.__piantina.plan.furniture[0].id);
+    await sposta(page, f, 1); await finche(() => g.scritture > n);
+    ok(g.piano().active === p0.active && g.arredo(a).pr === 90, 'la versione attiva cambia per tutti');
+  });
+  prova('esporta e importa', '', async ({ page, ok, ids:[a] }) => {
+    const x0 = await x(page, a); await sposta(page, a, 1);
+    const [d] = await Promise.all([page.waitForEvent('download', { timeout:10000 }), premi(page, '#export')]);
+    const copia = fs.readFileSync(await d.path(), 'utf8'), q = JSON.parse(copia);
+    ok(/\.json$/.test(d.suggestedFilename()) && q.furniture.find(f => f.id === a).x === x0 + 10, 'il file scaricato non contiene le modifiche');
+    const importa = async t => { await page.setInputFiles('#file', { name:'p.json', mimeType:'application/json', buffer:Buffer.from(t) }); await attendi(700); };
+    const conta = () => page.evaluate(() => { const p = window.__piantina.plan; return [p.walls.length, p.floors.length, p.furniture.length, p.variants.length].join(); });
+    const prima = await conta();
+    await importa('{"walls":[{"x1":0,"y1":0,"x2":100,"y2":0}]}');
+    ok(/1 muro/.test(await testo(page, '#chieditesto')), 'importa senza chiedere conferma'); await premi(page, '#chiediacts button');
+    await attendi(300); ok(await conta() === prima, 'Annulla non ferma l’importazione');
+    await importa('{"walls":[{'); ok(await conta() === prima && !await testo(page, '#chieditesto'), 'un file rovinato non viene rifiutato');
+    await premi(page, '#undo'); await importa(copia); await premi(page, '#chiediacts button:last-child'); await attendi(600);
+    ok(await conta() === prima && await x(page, a) === x0 + 10, 'la copia reimportata non è uguale');
+  });
+  /* tre alla volta: ogni prova ha il suo browser e il suo GitHub */
+  await Promise.all([0, 1, 2].map(async () => { while (coda.length) await coda.shift()(); }));
+  errori.filter(e => !/status of|ERR_FAILED/.test(e)).forEach(e => r.problemi.push(e));
+  return r;
+}

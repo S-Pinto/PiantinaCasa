@@ -75,7 +75,7 @@
           <li>in <b>Repository access</b> scegli <b>Only select repositories</b> › <b>PiantinaCasa</b>;</li>
           <li>premi <b>Generate token</b>, copia la chiave e incollala qui.</li>
         </ol>
-        <input type="password" id="ghToken" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
+        <input type="password" id="ghToken" placeholder="github_pat_… o il link" autocomplete="off" spellcheck="false">
         <div class="ghacts"><button type="button" class="btn primary" id="ghLink">Collega</button><button type="button" class="btn" id="ghCancel">Annulla</button></div>
         <p class="note">La chiave resta solo su questo dispositivo e serve solo a scrivere la piantina nel tuo progetto. Gli altri dispositivi li colleghi poi con un codice QR, senza rifare questi passi.</p>
       </div>
@@ -83,7 +83,7 @@
         <p class="note">Inquadra il codice con la fotocamera del telefono (o del tablet) e apri il link: quel dispositivo resta collegato e salva le modifiche per tutti.</p>
         <div class="qrimg" id="qrImg"></div>
         <div class="ghacts"><button type="button" class="btn" id="qrCopy">Copia il link</button><button type="button" class="btn" id="qrClose">Chiudi</button></div>
-        <p class="note">Il codice contiene la tua chiave: non mostrarlo e non inviarlo ad altri. Se hai installato la piantina come app su iPhone, apri il link in Safari prima di installarla, oppure incolla la chiave dall’app con «Collega questo dispositivo».</p>
+        <p class="note">Il codice contiene la tua chiave: non mostrarlo e non inviarlo ad altri. Se hai installato la piantina come app su iPhone, apri il link in Safari prima di installarla, oppure copia il link e incollalo nell’app, in «Collega questo dispositivo».</p>
       </div>
       <div class="synclinks">
         <button type="button" class="linkbtn note" id="syncNow" hidden="">Sincronizza ora</button>
@@ -106,7 +106,7 @@
       <button type="button" class="btn" id="export">Esporta file</button>
       <button type="button" class="btn" id="import">Importa file</button>
       <button type="button" class="btn" id="text">Testo</button>
-      <button type="button" class="btn danger" id="reset" style="grid-column:1 / -1">Ripristina l’originale</button>
+      <button type="button" class="btn danger" id="reset" style="grid-column:1 / -1">Torna alla versione del sito</button>
     </div>
     <p class="note edit-only" id="status" hidden=""></p>
     <input type="file" id="file" accept=".json,application/json" hidden="">
@@ -316,6 +316,16 @@
       <button type="button" class="ib" id="panoExit" aria-label="Esci dal panorama" title="Esci"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
     </div>
     <p class="ptitle">Via Verona <span>· attico al 7° piano</span></p>
+  </div>
+
+  <div class="avviso glass" id="avviso" role="alert" hidden=""></div>
+
+  <div id="chiedi" hidden="">
+    <div class="box glass" role="alertdialog" aria-modal="true" aria-labelledby="chiedit" aria-describedby="chieditesto">
+      <h2 id="chiedit"></h2>
+      <p id="chieditesto"></p>
+      <div class="acts" id="chiediacts"></div>
+    </div>
   </div>
 
   <div id="dlg" hidden="">

@@ -90,32 +90,72 @@ function migrate(p){
    anche qui (il test «la piantina vera» se ne accorge se manca). */
 const CAMPI = {
   piantina:['v','walls','columns','floors','rails','labels','furniture','sys','runs','groups','variants','active'],
-  walls:['id','x1','y1','x2','y2','k','col','tx','sa','sb','ops'], ops:['p','w','t','s','n','col','fc'],
+  walls:['id','x1','y1','x2','y2','k','col','tx','sa','sb','ops'], ops:['id','p','w','t','s','n','col','fc'],
   columns:['id','x0','x1','y0','y1','col','tx'], floors:['id','name','m','col','pts'],
   rails:['id','kind','h','col','tx','base','bcol','pw','fc','sa','sb','pts'], labels:['id','text','x','y','w','g'],
   furniture:['id','type','x','y','rot','w','d','h','col','col2','o','pr','shop','url','own'],
   sys:['id','t','x','y','z','rot','circ'], runs:['id','k','h','circ','pts'], groups:['id','name','m'], variants:['id','name','furniture','fin']
 };
+const APERTURE = ['door','win','pf','open','lift'], PARAPETTI = ['rail','glazed','fence'];
 /** La piantina grezza contiene qualcosa che questa versione dell'app non conosce (l'ha salvata un'app più nuova)?
     In quel caso non va riscritta: si perderebbe. Restituisce la prima cosa sconosciuta, o '' se si legge tutta. */
 function sconosciuto(p){
   if (!p || typeof p !== 'object') return '';
   if (typeof p.v === 'number' && p.v > PLAN_V) return 'formato ' + p.v;
   const extra = (o, k) => Object.keys(o || {}).find(c => !CAMPI[k].includes(c));
+  /* anche i valori contano: una trama, un tipo di porta o un'opzione nuova diventerebbero quelli predefiniti */
+  const trama = o => o && o.tx && !TEXDEF[o.tx] ? String(o.tx) : '';
+  const lati = o => trama(o) || trama(o.sa) || trama(o.sb);
+  const pavim = f => !f.m || FLOORS[f.m] || f.m === 'colore' ? '' : String(f.m);
+  const finiture = fin => {
+    for (const k of Object.keys(fin || {})){
+      if (!FIN_KEYS[k]) return 'fin.' + k;
+      for (const e of Object.values(fin[k] || {})){ const t = k === 'floors' ? pavim(e) : lati(e); if (t) return 'fin.' + k + ' «' + t + '»'; }
+    }
+    return '';
+  };
   const lista = (l, k, tipo) => {
     for (const o of Array.isArray(l) ? l : []){
       const c = extra(o, k); if (c) return k + '.' + c;
       const t = tipo && tipo(o); if (t) return k + ' «' + t + '»';
-      const s = k === 'walls' ? lista(o.ops, 'ops') : k === 'variants' ? lista(o.furniture, 'furniture', arredo) : ''; if (s) return s;
+      const s = k === 'walls' ? lista(o.ops, 'ops', q => !q.t || APERTURE.includes(q.t) ? '' : String(q.t))
+        : k === 'variants' ? lista(o.furniture, 'furniture', arredo) || finiture(o.fin) : ''; if (s) return s;
     }
     return '';
   };
-  const arredo = f => FURN[f.type] ? '' : String(f.type);
+  const arredo = f => {
+    const d = FURN[f.type]; if (!d) return String(f.type);
+    for (const k of Object.keys(f.o || {})) if (!d.opts || !d.opts[k] || !d.opts[k].v.some(q => q[0] === f.o[k])) return f.type + '.' + k;
+    return '';
+  };
   const c = extra(p, 'piantina'); if (c) return c;
-  return lista(p.walls, 'walls') || lista(p.columns, 'columns') || lista(p.rails, 'rails') || lista(p.labels, 'labels') || lista(p.groups, 'groups')
-    || lista(p.floors, 'floors', f => FLOORS[f.m] || f.m === 'colore' ? '' : String(f.m))
+  return lista(p.walls, 'walls', lati) || lista(p.columns, 'columns', trama)
+    || lista(p.rails, 'rails', o => o.kind && !PARAPETTI.includes(o.kind) ? String(o.kind) : lati(o)) || lista(p.labels, 'labels') || lista(p.groups, 'groups')
+    || lista(p.floors, 'floors', pavim)
     || lista(p.furniture, 'furniture', arredo) || lista(p.sys, 'sys', o => SYS[o.t] ? '' : String(o.t))
     || lista(p.runs, 'runs', r => RUNK[r.k] ? '' : String(r.k)) || lista(p.variants, 'variants');
+}
+
+/* Ogni apertura ha un codice, unico nel suo muro: serve a riconoscerla quando si uniscono due salvataggi e a darle il suo
+   colore in ogni versione. Nelle piantine salvate prima manca: lo ricavo dalla posizione nell'elenco, così due dispositivi
+   che partono dallo stesso file danno gli stessi codici. */
+function codiciAperture(ops){
+  const usati = new Set();
+  const dati = ops.map(o => { const id = typeof o.id === 'string' && o.id && !usati.has(o.id) ? o.id : ''; if (id) usati.add(id); return id; });
+  return ops.map((o, i) => {
+    let id = dati[i];
+    if (!id){ let n = i; while (usati.has('a' + n)) n++; id = 'a' + n; usati.add(id); }
+    return Object.assign({}, o, { id });
+  });
+}
+/* un muro accorciato o spostato non lascia porte e finestre a mezz'aria: rientrano nel muro, e se non ci stanno si stringono */
+function apertureDentro(w){
+  const h = isH(w), a = h ? w.x1 : w.y1, b = h ? w.x2 : w.y2;
+  w.ops.forEach(o => {
+    if (o.p - o.w/2 >= a - .01 && o.p + o.w/2 <= b + .01) return;
+    o.w = Math.max(6, Math.min(o.w, b - a));
+    o.p = o.w > b - a ? (a + b) / 2 : clamp(o.p, a + o.w/2, b - o.w/2);
+  });
 }
 
 /** pulisce e completa una piantina grezza (JSON) dopo averla portata all'ultimo formato
@@ -132,9 +172,10 @@ function normalize(p){
     if (Math.abs(x2-x1) + Math.abs(y2-y1) < 0.5) return;
     out.walls.push({ id:w.id || uid(), x1:Math.min(x1,x2), y1:Math.min(y1,y2), x2:Math.max(x1,x2), y2:Math.max(y1,y2),
       k:w.k === 'e' ? 'e' : 'i', col:okCol(w.col), tx:okTex(w.tx), sa:normSide(w.sa), sb:normSide(w.sb),
-      ops:(w.ops || []).filter(o => num(o.p) && num(o.w)).map(o => ({ p:o.p, w:Math.max(6,o.w), col:okCol(o.col),
-        t:['door','win','pf','open','lift'].indexOf(o.t) >= 0 ? o.t : 'door', s:o.s === -1 ? -1 : 1,
+      ops:codiciAperture(w.ops || []).filter(o => num(o.p) && num(o.w)).map(o => ({ id:o.id, p:o.p, w:Math.max(6,o.w), col:okCol(o.col),
+        t:APERTURE.indexOf(o.t) >= 0 ? o.t : 'door', s:o.s === -1 ? -1 : 1,
         n:num(o.n) && o.n >= 1 ? clamp(Math.round(o.n), 1, 24) : undefined, fc:okCol(o.fc) })) });
+    apertureDentro(out.walls[out.walls.length - 1]);
   });
   (p.columns || []).forEach(c => {
     if (![c.x0,c.x1,c.y0,c.y1].every(num)) return;
@@ -176,12 +217,13 @@ function normalize(p){
     const id = (typeof v.id === 'string' && v.id) ? v.id : uid();
     if (out.variants.some(x => x.id === id)) return;
     out.variants.push({ id:id, name:String(v.name || '').trim().slice(0,40) || ('Versione ' + (out.variants.length + 1)),
-      furniture:normFurn(v.furniture), fin:normFin(v.fin) });
+      furniture:normFurn(v.furniture), fin:normFin(v.fin, p.walls) });
   });
   if (!out.variants.length) out.variants.push({ id:'v1', name:'Versione 1' });
   out.active = out.variants.some(v => v.id === p.active) ? p.active : out.variants[0].id;
   /* i dati della versione attiva sono quelli della piantina stessa */
   const a = out.variants.find(v => v.id === out.active); delete a.furniture; delete a.fin;
+  completaFin(out);
   return out;
 }
 /* opzioni del modello (es. tipo di lavello): si tengono solo quelle previste dal catalogo e diverse dal predefinito */
@@ -216,7 +258,7 @@ function normFurn(list){
    le altre sono conservate in st.plan.variants come { id, name, furniture, fin }. */
 const FIN_KEYS = { walls:['col','tx','sa','sb'], columns:['col','tx'], rails:['col','tx','bcol','sa','sb'], floors:['m','col'] };
 const jc = o => o === undefined ? undefined : JSON.parse(JSON.stringify(o));
-function normFin(fin){
+function normFin(fin, muri){
   const out = {};
   if (!fin || typeof fin !== 'object') return out;
   Object.keys(FIN_KEYS).forEach(k => {
@@ -230,7 +272,13 @@ function normFin(fin){
                 : f === 'tx' ? okTex(e.tx) : (f === 'sa' || f === 'sb') ? normSide(e[f]) : okCol(e[f]);
         if (v !== undefined) o[f] = v;
       });
-      if (k === 'walls' && Array.isArray(e.dc)) o.dc = e.dc.map(c => okCol(c) || null);
+      if (k === 'walls' && e.dc && typeof e.dc === 'object'){
+        /* colori delle porte per codice; nelle piantine salvate prima erano in ordine di posizione */
+        const dc = {}, w = Array.isArray(e.dc) && (muri || []).find(q => q.id === id), cod = w ? codiciAperture(w.ops || []) : [];
+        if (Array.isArray(e.dc)) e.dc.forEach((c, i) => { if (okCol(c) && cod[i]) dc[cod[i].id] = okCol(c); });
+        else Object.keys(e.dc).forEach(q => { if (okCol(e.dc[q])) dc[q] = okCol(e.dc[q]); });
+        if (Object.keys(dc).length) o.dc = dc;
+      }
       m[id] = o;
     });
   });
@@ -243,7 +291,7 @@ function takeFinishes(p){
     p[k].forEach(o => {
       const e = {};
       FIN_KEYS[k].forEach(f => { if (o[f] !== undefined) e[f] = jc(o[f]); });
-      if (k === 'walls' && o.ops.some(op => op.col)) e.dc = o.ops.map(op => op.col || null);
+      if (k === 'walls' && o.ops.some(op => op.col)){ e.dc = {}; o.ops.forEach(op => { if (op.col) e.dc[op.id] = op.col; }); }
       m[o.id] = e;
     });
   });
@@ -256,13 +304,27 @@ function putFinishes(p, fin){
       const e = m[o.id]; if (!e) return;        /* elemento aggiunto dopo: tiene le finiture attuali */
       FIN_KEYS[k].forEach(f => { if (f !== 'm') o[f] = jc(e[f]); });
       if (k === 'floors' && e.m) o.m = e.m;
-      if (k === 'walls') o.ops.forEach((op, i) => { op.col = (e.dc && e.dc[i]) || undefined; });
+      if (k === 'walls') o.ops.forEach(op => { op.col = (e.dc && e.dc[op.id]) || undefined; });
+    });
+  });
+}
+/* Un muro o un pavimento aggiunto mentre guardi una versione prende le stesse finiture anche nelle altre; quelle di elementi
+   eliminati si tolgono. Così ogni versione è completa e cambiare quella che si guarda non modifica i dati. */
+function completaFin(p){
+  let ora = null;
+  p.variants.forEach(v => {
+    if (v.id === p.active) return;
+    if (!ora) ora = takeFinishes(p);
+    const fin = v.fin || {}; v.fin = {};
+    Object.keys(FIN_KEYS).forEach(k => {
+      const m = v.fin[k] = {}, f = fin[k] || {};
+      p[k].forEach(o => { m[o.id] = f[o.id] || jc(ora[k][o.id]); });
     });
   });
 }
 const activeVar = p => p.variants.find(v => v.id === p.active);
 /* conserva nella lista i dati della versione attiva */
-function storeActive(p){ const a = activeVar(p); a.furniture = jc(p.furniture); a.fin = takeFinishes(p); }
+function storeActive(p){ completaFin(p); const a = activeVar(p); a.furniture = jc(p.furniture); a.fin = takeFinishes(p); }
 /* porta nella piantina i dati di un’altra versione (dopo storeActive) */
 function loadVariant(p, id){
   const v = p.variants.find(x => x.id === id); if (!v) return;
@@ -277,11 +339,20 @@ function variantPlan(id){
 
 /* ------------------------- Unione dei salvataggi -------------------------
    Il salvataggio sul dispositivo nasce da una certa piantina pubblicata (base). Se nel frattempo
-   ne è stata pubblicata una nuova, unisco le due cose elemento per elemento (per id):
-   quello che hai cambiato tu resta com'è, quello che non hai toccato prende la versione nuova,
-   gli elementi aggiunti da una parte o dall'altra ci sono tutti, quelli che hai eliminato restano eliminati.
-   Le versioni di arredo si uniscono allo stesso modo (arredi e finiture di ciascuna). */
-const sameJ = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+   ne è stata pubblicata una nuova, unisco le due cose campo per campo: di ogni muro, apertura, arredo…
+   quello che hai cambiato tu resta com'è, quello che non hai toccato prende il valore nuovo. Se tu sposti il
+   divano e l'altro dispositivo ne scrive il prezzo, restano spostamento e prezzo.
+   Gli elementi aggiunti da una parte o dall'altra ci sono tutti; quelli eliminati spariscono, a meno che l'altra
+   parte non li abbia cambiati: nel dubbio il lavoro resta. Se è cambiato lo stesso campo, vale il tuo.
+   Le versioni di arredo si uniscono allo stesso modo (nome, arredi e finiture di ciascuna). */
+
+/* testo che non dipende dall'ordine in cui i campi sono stati scritti, e ignora quelli vuoti */
+function testo(o){
+  if (Array.isArray(o)) return '[' + o.map(testo).join(',') + ']';
+  if (o && typeof o === 'object') return '{' + Object.keys(o).filter(k => o[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + testo(o[k])).join(',') + '}';
+  return o === undefined ? 'null' : JSON.stringify(o);
+}
+const uguali = (a, b) => a === b || testo(a) === testo(b);
 /* copia con tutte le versioni complete (anche quella attiva) e senza finiture sugli elementi comuni */
 function expandPlan(p){
   const c = jc(p); storeActive(c);
@@ -293,24 +364,62 @@ function expandPlan(p){
   delete c.furniture;
   return c;
 }
-function mergeList(base, mine, pub){
-  const B = new Map((base || []).map(o => [o.id, o])), M = new Set(mine.map(o => o.id)), out = [];
-  const U = new Map(pub.map(o => [o.id, o]));
-  mine.forEach(o => {
-    if (!B.has(o.id)){ out.push(o); return; }                  /* aggiunto da te */
-    if (!sameJ(o, B.get(o.id))){ out.push(o); return; }       /* cambiato da te */
-    if (U.has(o.id)) out.push(U.get(o.id));                    /* non toccato: versione nuova (o tolto se non c'è più) */
+/* Il contenuto di una piantina, come testo: uguale per due piantine con gli stessi dati, anche se l'ordine di campi ed elementi
+   è diverso o se si sta guardando un'altra versione di arredo. Serve a sapere se c'è davvero qualcosa da salvare. */
+function contenuto(p){
+  const c = expandPlan(p), ord = l => l.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  delete c.active;
+  ['walls','columns','floors','rails','labels','sys','runs','groups'].forEach(k => ord(c[k] || (c[k] = [])));
+  c.walls.forEach(w => ord(w.ops)); c.variants.forEach(v => ord(v.furniture));
+  return testo(c);
+}
+/* la stessa piantina, guardando la versione indicata (se c'è ancora): quale versione si guarda resta di ogni dispositivo */
+function conVersione(p, id){
+  if (!id || id === p.active || !p.variants.some(v => v.id === id)) return p;
+  const c = jc(p); storeActive(c); loadVariant(c, id); return normalize(c);
+}
+
+/* campi che hanno senso solo insieme: la posizione di un arredo (x, y e verso), i due estremi di un muro… */
+const INSIEME = {
+  walls:[['x1','y1','x2','y2']], columns:[['x0','y0','x1','y1']], labels:[['x','y']],
+  furniture:[['x','y','rot']], sys:[['x','y','rot']],
+  'fin.walls':[['col','tx']], 'fin.columns':[['col','tx']], 'fin.rails':[['col','tx']], 'fin.floors':[['m','col']]
+};
+const ARREDO_NUOVO = [['x','y','rot'], ['type','w','d','h','o','col','col2']];      /* cambiato il tipo: le misure sono le sue */
+/** unisce i campi di un elemento che c'è da tutte e due le parti
+    @param {any} b com'era (può mancare) @param {any} m il mio @param {any} u l'altro */
+function mergeCampi(b, m, u, tipo){
+  const out = {}, fatti = new Set();
+  const gruppi = tipo === 'furniture' && b && (m.type !== b.type || u.type !== b.type) ? ARREDO_NUOVO : INSIEME[tipo] || [];
+  const scegli = ks => {
+    const mio = !b || ks.some(k => !uguali(m[k], b[k])), da = mio ? m : u;
+    ks.forEach(k => { fatti.add(k); if (da[k] !== undefined) out[k] = da[k]; });
+  };
+  Object.keys(m).concat(Object.keys(u)).forEach(k => {
+    if (fatti.has(k)) return;
+    if (k === 'ops'){ fatti.add(k); out.ops = mergeList(b && b.ops, m.ops || [], u.ops || [], 'ops'); return; }
+    if (k === 'dc'){ fatti.add(k); const d = mergeCampi(b && (b.dc || {}), m.dc || {}, u.dc || {}, 'dc'); if (Object.keys(d).length) out.dc = d; return; }
+    scegli(gruppi.find(g => g.includes(k)) || [k]);
   });
-  pub.forEach(o => { if (!M.has(o.id) && !B.has(o.id)) out.push(o); });   /* aggiunto nella nuova */
   return out;
 }
-function mergeMap(base, mine, pub){
-  const out = {}, b = base || {}, m = mine || {}, u = pub || {};
-  Object.keys(m).forEach(id => {
-    if (!(id in b) || !sameJ(m[id], b[id])) out[id] = m[id];
-    else if (id in u) out[id] = u[id];
+/** @param {(b: any, m: any, u: any) => any} [unisci] */
+function mergeList(base, mine, pub, tipo, unisci){
+  const mappa = l => new Map((l || []).map(o => [o.id, o])), B = mappa(base), M = mappa(mine), U = mappa(pub), out = [];
+  mine.forEach(o => {
+    const b = B.get(o.id), u = U.get(o.id);
+    if (u) out.push(unisci ? unisci(b, o, u) : mergeCampi(b, o, u, tipo));
+    else if (!b || !uguali(o, b)) out.push(o);                 /* aggiunto da te, o tolto dall'altro mentre tu lo cambiavi */
   });
-  Object.keys(u).forEach(id => { if (!(id in m) && !(id in b)) out[id] = u[id]; });
+  pub.forEach(o => { if (!M.has(o.id) && (!B.has(o.id) || !uguali(o, B.get(o.id)))) out.push(o); });
+  return out;
+}
+function mergeMap(base, mine, pub, tipo){
+  const out = {}, b = base || {}, m = mine || {}, u = pub || {};
+  new Set(Object.keys(m).concat(Object.keys(u))).forEach(id => {
+    if (m[id] && u[id]) out[id] = mergeCampi(b[id], m[id], u[id], tipo);
+    else out[id] = m[id] || u[id];                              /* se l'elemento non c'è più, normalize() la toglie */
+  });
   return out;
 }
 /* base può mancare (salvataggi della versione precedente dell'app): allora muri, pavimenti, colonne e parapetti
@@ -318,15 +427,13 @@ function mergeMap(base, mine, pub){
 function mergePlans(baseP, mineP, pubP){
   const m = expandPlan(mineP), u = expandPlan(pubP), b = baseP ? expandPlan(baseP) : null;
   const out = m;
-  ['walls','columns','floors','rails'].forEach(k => { out[k] = b ? mergeList(b[k], m[k], u[k]) : u[k]; });
-  ['labels','sys','runs','groups'].forEach(k => { out[k] = mergeList(b && b[k], m[k] || [], u[k] || []); });
-  out.variants = mergeList(b && b.variants, m.variants, u.variants).map(v => {
-    const bv = b && b.variants.find(x => x.id === v.id), mv = m.variants.find(x => x.id === v.id), uv = u.variants.find(x => x.id === v.id);
-    if (!mv || !uv) return v;
+  ['walls','columns','floors','rails'].forEach(k => { out[k] = b ? mergeList(b[k], m[k], u[k], k) : u[k]; });
+  ['labels','sys','runs','groups'].forEach(k => { out[k] = mergeList(b && b[k], m[k] || [], u[k] || [], k); });
+  out.variants = mergeList(b && b.variants, m.variants, u.variants, 'variants', (bv, mv, uv) => {
     const fin = {};
-    Object.keys(FIN_KEYS).forEach(k => { fin[k] = mergeMap(bv && bv.fin[k], mv.fin[k], uv.fin[k]); });
-    return { id:v.id, name:(!bv || mv.name !== bv.name) ? mv.name : uv.name,
-      furniture:bv ? mergeList(bv.furniture, mv.furniture, uv.furniture) : mv.furniture, fin:fin };
+    Object.keys(FIN_KEYS).forEach(k => { fin[k] = mergeMap(bv && bv.fin[k], mv.fin[k], uv.fin[k], 'fin.' + k); });
+    return { id:mv.id, name:(!bv || mv.name !== bv.name) ? mv.name : uv.name,
+      furniture:bv ? mergeList(bv.furniture, mv.furniture, uv.furniture, 'furniture') : mv.furniture, fin:fin };
   });
   if (!out.variants.length) return normalize(mineP);
   const act = out.variants.some(v => v.id === m.active) ? m.active : out.variants[0].id;
@@ -349,4 +456,4 @@ function planToJson(p){
   return out.join('\n') + '\n';
 }
 
-export { PLAN_V, activeVar, isH, loadVariant, mergePlans, migrate, normalize, planToJson, sconosciuto, snapWallEnds, storeActive, uid, variantPlan, wallJoin, wallRenderEnds, wallT };
+export { PLAN_V, activeVar, conVersione, contenuto, isH, loadVariant, mergePlans, migrate, normalize, planToJson, sconosciuto, snapWallEnds, storeActive, uid, variantPlan, wallJoin, wallRenderEnds, wallT };
