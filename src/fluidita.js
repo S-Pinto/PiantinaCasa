@@ -42,6 +42,25 @@ function creaFluidita(ricordo){
     }
   };
 }
+/* L'occlusione ambientale (le ombre morbide negli angoli) ridisegna tutta la scena una seconda volta: dove la scheda video non regge,
+   mentre ci si muove la salto. Decido vista per vista, perché dall'alto pesa più che in passeggiata, e sulla media di mezzo secondo:
+   prima bastava un solo intoppo per spegnerla ovunque, e senza intoppi restava accesa anche a 48 fotogrammi al secondo. */
+const MEZZO = 30, FATICA = 19.5;      /* fotogrammi guardati; ms di media oltre cui la salto (60 al secondo = 16,7) */
+function creaOcclusione(){
+  const viste = /** @type {Record<string, { t:number[], salta:boolean }>} */ ({});
+  return {
+    /** tempo fra due fotogrammi in movimento in una vista; un singolo intoppo conta al massimo 50 ms
+        @param {string} vista @param {number} ms */
+    tempo(vista, ms){
+      const v = viste[vista] || (viste[vista] = { t:[], salta:false });
+      if (v.salta) return;
+      v.t.push(Math.min(ms, 50)); if (v.t.length > MEZZO) v.t.shift();
+      if (v.t.length === MEZZO && v.t.reduce((a, b) => a + b, 0) / MEZZO > FATICA) v.salta = true;
+    },
+    /** @param {string} vista */
+    salta:vista => !!(viste[vista] && viste[vista].salta)
+  };
+}
 /* i conti della prova velocità: mediana, 95%, peggiore, fotogrammi al secondo e quanti intoppi (oltre 50 ms si vedono)
    @param {number[]} tempi ms fra un fotogramma e il successivo */
 function riassumi(tempi){
@@ -49,4 +68,4 @@ function riassumi(tempi){
   const t = [...tempi].sort((a, b) => a - b), n = t.length;
   return { n, fps:1000 * n / t.reduce((a, b) => a + b, 0), mediana:t[n >> 1], p95:t[Math.min(n - 1, Math.floor(n * .95))], peggiore:t[n - 1], lenti:t.filter(v => v > 50).length };
 }
-export { LIVELLI, creaFluidita, riassumi };
+export { LIVELLI, creaFluidita, creaOcclusione, riassumi };
