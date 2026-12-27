@@ -99,18 +99,19 @@ export async function controlloTelefono(env, soglie, solo){
       ok(e.insieme <= 1, `${e.insieme} lampade ridisegnate nello stesso fotogramma`);
       ok(!e.storte, `${e.storte} lampade con l'ombra calcolata male`);
       ok(e.dopo <= e.prima && e.prima > 0, `le immagini delle ombre crescono (${e.prima} e poi ${e.dopo})`);
-    }, { ...SCHERMI.telefono, viewport:{ width:160, height:280 }, deviceScaleFactor:1 }, 'alta'),
-    prova('prova velocità', async ({ page, ok }) => {
-      const ora = () => page.evaluate(() => import('./src/ambiente.js').then(m => [m.amb.hour, window.__piantina.mode].join(' '))), prima = await ora();
-      await premi(page, '#btnVelo');
-      await page.waitForFunction(() => !document.getElementById('velor').hidden, null, { timeout:150000 });
-      const e = await page.evaluate(() => ({ righe:document.querySelectorAll('#velorr tr').length, testo:document.getElementById('velotesto').value }));
-      await page.screenshot({ path:path.join(OUT, 'telefono-velocita.png') }); r.foto.push('telefono-velocita.png');
-      ok(e.righe === 3 && /Scheda video/.test(e.testo) && !/NaN|undefined| 0 fps/.test(e.testo), 'risultato incompleto: ' + e.testo);
-      ok(prima === await ora(), 'alla fine non tornano vista e ora di prima');
-      r.dettagli.velocita = e.testo;
-    })
+    }, { ...SCHERMI.telefono, viewport:{ width:160, height:280 }, deviceScaleFactor:1 }, 'alta')
   ]);
+  /* da sola: misura il tempo, e con le altre pagine aperte su una macchina lenta ogni fotogramma durava secondi */
+  await prova('prova velocità', async ({ page, ok }) => {
+    const ora = () => page.evaluate(() => import('./src/ambiente.js').then(m => [m.amb.hour, window.__piantina.mode].join(' '))), prima = await ora();
+    await premi(page, '#btnVelo');
+    await page.waitForFunction(() => !document.getElementById('velor').hidden, null, { timeout:300000 });
+    const e = await page.evaluate(() => ({ righe:document.querySelectorAll('#velorr tr').length, testo:document.getElementById('velotesto').value }));
+    await page.screenshot({ path:path.join(OUT, 'telefono-velocita.png') }); r.foto.push('telefono-velocita.png');
+    ok(e.righe === 3 && /Scheda video/.test(e.testo) && !/NaN|undefined| 0 fps/.test(e.testo), 'risultato incompleto: ' + e.testo);
+    ok(prima === await ora(), 'alla fine non tornano vista e ora di prima');
+    r.dettagli.velocita = e.testo;
+  });
   if (errori.length) r.problemi.push(...new Set(errori));
   return r;
 }
