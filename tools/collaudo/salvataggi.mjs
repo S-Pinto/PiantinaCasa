@@ -47,14 +47,17 @@ const sincOra = p => finche(async () => {
   await attendi(100); return !/già controllando/.test(await p.evaluate(() => document.getElementById('hint').textContent));
 });
 
+/* In modifica la scena si ridisegna di continuo e tutte le pagine si dividono la stessa scheda video (qui simulata): sui computer
+   di GitHub una seconda scheda non riusciva nemmeno ad aprirsi. L'immagine qui non conta: stessa pagina, un sedicesimo dei punti. */
+const SCHERMO = { ...SCHERMI.portatile, deviceScaleFactor:.25 };
 export async function controlloSalvataggi(env, soglie, solo){
   const r = esito('Salvataggi'), errori = [];
   const file = fs.readFileSync(new URL('../../data/plan.json', import.meta.url), 'utf8');
   /* ogni prova parte da un browser nuovo e da un GitHub nuovo */
   const coda = [];
-  const prova = (nome, chiave, fn) => { if (!solo || nome.includes(solo)) coda.push(() => esegui(nome, chiave, fn)); };
+  const prova = (nome, chiave, fn) => { if (!solo || nome.includes(solo)) coda.push(Object.assign(() => esegui(nome, chiave, fn), { sola:nome === 'due schede aperte' })); };
   async function esegui(nome, chiave, fn){
-    const g = githubFinto(file), { ctx, page } = await apri(env, SCHERMI.portatile, { errori });
+    const g = githubFinto(file), { ctx, page } = await apri(env, SCHERMO, { errori });
     const ok = (v, cosa) => { if (!v) r.problemi.push(`${nome}: ${cosa}`); };
     try {
       await ctx.route('https://api.github.com/**', g.rotta);
@@ -102,7 +105,7 @@ export async function controlloSalvataggi(env, soglie, solo){
     ok(await x(page, 'tel') !== null, 'Annulla cancella il mobile aggiunto dall’altro dispositivo');
   });
   prova('due schede aperte', '', async ({ ctx, page, ok, ids:[a, b], apriPagina }) => {
-    const due = await ctx.newPage(); await apriPagina(due);
+    const t0 = Date.now(), due = await ctx.newPage(); await apriPagina(due); r.misure.push({ nome:'seconda scheda aperta', valore:Math.round((Date.now() - t0) / 1000) + ' s' });
     const xa = await x(page, a), xb = await x(page, b);
     await sposta(page, a, 3); const una = await finche(async () => await x(due, a) === xa + 30, 10000);
     await sposta(due, b, 3); ok(await finche(async () => await x(page, b) === xb + 30, 10000) && una, 'una scheda non vede le modifiche dell’altra');
@@ -170,8 +173,10 @@ export async function controlloSalvataggi(env, soglie, solo){
     await premi(page, '#undo'); await importa(copia); await domanda(); await premi(page, '#chiediacts button:last-child');
     ok(await finche(async () => await conta() === prima && await x(page, a) === x0 + 10, 10000), 'la copia reimportata non è uguale');
   });
-  /* tre alla volta: ogni prova ha il suo browser e il suo GitHub */
-  await Promise.all([0, 1, 2].map(async () => { while (coda.length) await coda.shift()(); }));
+  /* tre alla volta: ogni prova ha il suo browser e il suo GitHub. Quella con due schede da sola, alla fine */
+  const sole = coda.filter(c => c.sola), altre = coda.filter(c => !c.sola);
+  await Promise.all([0, 1, 2].map(async () => { while (altre.length) await altre.shift()(); }));
+  for (const c of sole) await c();
   errori.filter(e => !/status of|ERR_FAILED/.test(e)).forEach(e => r.problemi.push(e));
   return r;
 }
