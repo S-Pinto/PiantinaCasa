@@ -40,7 +40,12 @@ const sposta = (p, id, n = 1) => p.evaluate(([id, n]) => { window.__piantina.sel
   for (let i = 0; i < n; i++) window.dispatchEvent(new KeyboardEvent('keydown', { key:'ArrowRight', shiftKey:true })); }, [id, n]);
 const premi = (p, s) => p.evaluate(s => document.querySelector(s).click(), s);
 const testo = (p, s) => p.evaluate(s => { const e = document.querySelector(s); return e && !e.closest('[hidden]') && e.offsetParent !== null ? e.textContent : ''; }, s);
-const sincOra = p => p.evaluate(() => { document.getElementById('menu').hidden = false; document.getElementById('syncNow').click(); });
+const compare = (p, s, che) => finche(async () => che.test(await testo(p, s)), 15000);
+/* «Sincronizza ora», come farebbe una persona: se l'app risponde che sta già controllando, ripreme dopo un momento */
+const sincOra = p => finche(async () => {
+  await p.evaluate(() => { document.getElementById('hint').textContent = ''; document.getElementById('menu').hidden = false; document.getElementById('syncNow').click(); });
+  await attendi(100); return !/già controllando/.test(await p.evaluate(() => document.getElementById('hint').textContent));
+});
 
 export async function controlloSalvataggi(env, soglie, solo){
   const r = esito('Salvataggi'), errori = [];
@@ -77,12 +82,15 @@ export async function controlloSalvataggi(env, soglie, solo){
     /* un trascinamento vero: tengo premuto sul mobile a finché arriva la risposta */
     const pt = await page.evaluate(async id => {
       const [{ X, Z }, { camera }, THREE] = await Promise.all([import('./src/core.js'), import('./src/scene.js'), import('three')]);
-      const st = window.__piantina; if (st.tween){ st.tween.t = 1; await new Promise(r => setTimeout(r, 600)); }
+      const st = window.__piantina; if (st.tween) st.tween.t = 1;
+      /* la vista deve essere ferma davvero, anche se un fotogramma dura più di un secondo: altrimenti il mouse cade accanto al mobile */
+      do await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); while (st.tween);
       const f = st.plan.furniture.find(f => f.id === id), v = new THREE.Vector3(X(f.x), 0, Z(f.y)).project(camera), c = document.getElementById('c').getBoundingClientRect();
       st.sel = { type:'furn', id }; return [c.left + (v.x + 1) / 2 * c.width, c.top + (1 - v.y) / 2 * c.height];
     }, a);
     const x0 = await x(page, a);
     await page.mouse.move(pt[0], pt[1]); await page.mouse.down(); await page.mouse.move(pt[0] + 15, pt[1]); await page.mouse.move(pt[0] + 40, pt[1]);
+    ok(await finche(() => page.evaluate(() => !!(window.__piantina.drag && window.__piantina.drag.armed)), 10000), 'il trascinamento non parte');
     g.fermo = false;      /* la risposta arriva solo ora, a dito giù, anche su una macchina lenta */
     ok(await finche(() => g.scritture > 0), 'il salvataggio non parte'); await attendi(1500);
     ok(await x(page, 'tel') === null, 'la piantina cambia sotto il dito');
@@ -103,15 +111,15 @@ export async function controlloSalvataggi(env, soglie, solo){
   });
   prova('memoria piena', '', async ({ page, ok, ids:[a] }) => {
     await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('pieno', 'QuotaExceededError'); }; });
-    await sposta(page, a, 1); await attendi(5000);
-    ok(/non riesce a salvare/.test(await testo(page, '#avviso')), 'l’errore non si vede');
+    await sposta(page, a, 1);
+    ok(await compare(page, '#avviso', /non riesce a salvare/), 'l’errore non si vede');
   });
   prova('chiave scaduta', CHIAVE, async ({ g, page, ok, ids:[a, b] }) => {
     await attendi(1500); g.modo = 'scaduta'; g.altrove(p => { p.furniture.find(f => f.id === b).x = 333; });
-    await sincOra(page); await attendi(2500);
-    ok(/chiave/i.test(await testo(page, '#avviso')), 'non dice che la chiave è scaduta');
+    await sincOra(page);
+    ok(await compare(page, '#avviso', /chiave/i), 'non dice che la chiave è scaduta');
     ok(await page.evaluate(() => document.getElementById('syncDot').dataset.s) === 'err', 'il pallino non è rosso');
-    ok(await x(page, b) === 333, 'smette di ricevere le modifiche degli altri');
+    ok(await finche(async () => await x(page, b) === 333, 10000), 'smette di ricevere le modifiche degli altri');
     /* incollo il link di un altro dispositivo al posto della chiave */
     g.modo = '';
     await page.evaluate(k => { document.getElementById('ghToken').value = 'https://esempio.github.io/PiantinaCasa/#collega=' + k; document.getElementById('ghLink').click(); }, CHIAVE);
@@ -119,10 +127,10 @@ export async function controlloSalvataggi(env, soglie, solo){
     await sposta(page, a, 1); ok(await finche(() => g.scritture > 0), 'ricollegato, non salva');
   });
   prova('GitHub non risponde o chiede di aspettare', CHIAVE, async ({ g, page, ok }) => {
-    await attendi(1500); g.modo = 'giu'; await sincOra(page); await attendi(1000);
-    ok(/non risponde/.test(await testo(page, '#hint')), 'con GitHub irraggiungibile «Sincronizza ora» non lo dice');
-    g.modo = 'limite'; await sincOra(page); await attendi(1000);
-    ok(/aspettare/.test(await testo(page, '#syncText')), 'il limite di richieste non è spiegato');
+    await attendi(1500); g.modo = 'giu'; await sincOra(page);
+    ok(await compare(page, '#hint', /non risponde/), 'con GitHub irraggiungibile «Sincronizza ora» non lo dice');
+    g.modo = 'limite'; await sincOra(page);
+    ok(await compare(page, '#syncText', /aspettare/), 'il limite di richieste non è spiegato');
     ok(await page.evaluate(() => !!localStorage.getItem('piantina-github')), 'il limite di richieste fa perdere la chiave');
   });
   prova('pagina chiusa subito', CHIAVE, async ({ g, page, ok, ids:[a] }) => {
@@ -139,7 +147,8 @@ export async function controlloSalvataggi(env, soglie, solo){
     await attendi(1500); const p0 = g.piano(), altra = p0.variants.find(v => v.id !== p0.active).id, n = g.scritture;
     await page.evaluate(id => document.dispatchEvent(new CustomEvent('piantina:versione', { detail:id })), altra); await attendi(9500);
     ok(g.scritture === n, 'guardare un’altra versione scrive sul sito');
-    g.altrove(p => { p.furniture.find(f => f.id === a).pr = 90; }); await sincOra(page); await attendi(1500);
+    g.altrove(p => { p.furniture.find(f => f.id === a).pr = 90; }); await sincOra(page);
+    ok(await finche(() => page.evaluate(() => /"pr":90\b/.test(window.__piantina.publishedJson)), 10000), 'la novità non arriva');
     ok(await page.evaluate(() => window.__piantina.plan.active) === altra, 'le novità dagli altri cambiano la versione che sto guardando');
     const f = await page.evaluate(() => window.__piantina.plan.furniture[0].id);
     await sposta(page, f, 1); await finche(() => g.scritture > n);

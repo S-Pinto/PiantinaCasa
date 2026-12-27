@@ -55,8 +55,8 @@ export async function apri(env, schermo, { qualita = 'bassa', errori } = {}){
   /* il font vero (Figtree) da Google Fonts: con il font di riserva del sistema le misure dei testi cambiano
      da una macchina all'altra e il controllo dei testi tagliati non sarebbe affidabile */
   await ctx.addInitScript(q => { try { localStorage.setItem('piantina-ambiente', JSON.stringify({ quality:q, v:2 })); } catch(e){} }, qualita);
+  ctx.setDefaultTimeout(90000);      /* vale anche per le schede aperte dopo: su una macchina lenta 30 secondi non bastano */
   const page = await ctx.newPage();
-  page.setDefaultTimeout(90000);
   page.on('response', async r => { try { const b = await r.body(); peso.byte += b.length; peso.file++; } catch(e){} });
   if (errori){
     page.on('pageerror', e => errori.push('errore nella pagina: ' + e.message));
