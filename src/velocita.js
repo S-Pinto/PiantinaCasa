@@ -90,7 +90,7 @@ function fine(){
   });
   $('velotesto').value = ['Prova velocità PiantinaCasa',
     ...r.map(e => `${e.nome}: ${Math.round(e.fps)} fps, mediana ${n(e.mediana)}, 95% ${n(e.p95)}, peggiore ${n(e.peggiore)}, sopra 50 ms ${e.lenti} su ${e.n}, ${e.chiamate} chiamate, ${Math.round(e.triangoli / 1000)}k triangoli`),
-    `Schermo ${innerWidth}×${innerHeight} ×${devicePixelRatio}, qualità ${amb.quality}, livello risoluzione ${livelloFluidita()}, disegnati ${canvas.width}×${canvas.height}`,
+    `Schermo ${innerWidth}×${innerHeight} ×${devicePixelRatio}, qualità ${amb.quality}, luci ${{ on:'accese', off:'spente' }[amb.lights] || 'automatiche'}, livello risoluzione ${livelloFluidita()}, disegnati ${canvas.width}×${canvas.height}`,
     `Scheda video: ${scheda()}`, `Browser: ${navigator.userAgent}`].join('\n');
   $('velor').hidden = false; $('velocopia').focus();
 }

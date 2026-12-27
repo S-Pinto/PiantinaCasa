@@ -28,9 +28,9 @@ async function dita(ctx, page){
 
 export async function controlloTelefono(env, soglie, solo){
   const r = esito('Telefono'), errori = [];
-  async function prova(nome, fn){
+  async function prova(nome, fn, schermo = SCHERMI.telefono, qualita = 'bassa'){
     if (solo && !nome.includes(solo)) return;
-    const { ctx, page } = await apri(env, SCHERMI.telefono, { errori, qualita:'bassa' });
+    const { ctx, page } = await apri(env, schermo, { errori, qualita });
     const ok = (v, cosa) => { if (!v) r.problemi.push(`${nome}: ${cosa}`); };
     try { await page.goto(env.base, { waitUntil:'load' }); await pronta(page, 300); await fn({ ctx, page, ok }); }
     catch(e){ r.problemi.push(`${nome}: prova interrotta (${e.message.split('\n')[0]})`); }
@@ -75,6 +75,31 @@ export async function controlloTelefono(env, soglie, solo){
       ok(e.muri <= e.prima, `spostando i muri ${e.muri - e.prima} aperture restano fuori`);
       ok(/Così non ci sta/.test(e.avviso), 'nessun avviso per un divano fuori casa');
     }),
+    /* di sera in qualità Alta: cambiando stanza le ombre delle lampade si rifanno una per volta e riusano le stesse immagini */
+    prova('ombre delle lampade', async ({ page, ok }) => {
+      const e = await page.evaluate(async () => {
+        const [{ scene, camera, renderer }, { setHour }, { setMode }, { X, Z, st }] = await Promise.all(['scene', 'ambiente', 'views', 'core'].map(n => import(`./src/${n}.js`)));
+        const lampade = () => { const l = []; scene.traverse(o => { if (o.isPointLight && o.shadow.map) l.push(o); }); return l; };
+        const foto = () => new Promise(r => requestAnimationFrame(r));
+        setHour(22, false); setMode('walk'); for (let i = 0; i < 8; i++) await foto();
+        const prima = lampade().length; let insieme = 0, cambi = 0, chi = '';
+        const render = renderer.render; renderer.render = function(...a){ insieme = Math.max(insieme, lampade().filter(l => l.shadow.needsUpdate).length); return render.apply(this, a); };
+        for (const nome of ['Soggiorno', 'Camera 1', 'Camera 3']){
+          const f = st.plan.floors.find(f => f.name === nome), xs = f.pts.map(p => p[0]), ys = f.pts.map(p => p[1]);
+          camera.position.x = X((Math.min(...xs) + Math.max(...xs)) / 2); camera.position.z = Z((Math.min(...ys) + Math.max(...ys)) / 2); st.redraw = 30;
+          for (let i = 0; i < 25; i++) await foto();
+          const ora = lampade().filter(l => l.castShadow).map(l => l.id).join(); if (ora !== chi) cambi++; chi = ora;
+        }
+        renderer.render = render;
+        /* il piano vicino scritto davvero nella matrice: se non è quello chiesto le ombre escono sbagliate e la stanza si scurisce */
+        const vicino = l => { const m = l.shadow.camera.projectionMatrix.elements; return m[14] / (m[10] - 1); };
+        return { prima, dopo:lampade().length, insieme, cambi, storte:lampade().filter(l => Math.abs(vicino(l) - l.shadow.camera.near) > .01).length };
+      });
+      ok(e.cambi >= 2, 'le ombre non seguono la stanza');
+      ok(e.insieme <= 1, `${e.insieme} lampade ridisegnate nello stesso fotogramma`);
+      ok(!e.storte, `${e.storte} lampade con l'ombra calcolata male`);
+      ok(e.dopo <= e.prima && e.prima > 0, `le immagini delle ombre crescono (${e.prima} e poi ${e.dopo})`);
+    }, { ...SCHERMI.telefono, viewport:{ width:160, height:280 }, deviceScaleFactor:1 }, 'alta'),
     prova('prova velocità', async ({ page, ok }) => {
       const ora = () => page.evaluate(() => import('./src/ambiente.js').then(m => [m.amb.hour, window.__piantina.mode].join(' '))), prima = await ora();
       await premi(page, '#btnVelo');
