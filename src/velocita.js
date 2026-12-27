@@ -50,7 +50,8 @@ function velocitaFrame(ms){
   const d = TAPPE[prova.i], s = ms / 1000, info = renderer.info.render;
   if (prova.t > ASSESTA){ prova.tempi.push(ms); prova.chiamate = Math.max(prova.chiamate, info.calls); prova.triangoli = Math.max(prova.triangoli, info.triangles); }
   renderer.info.reset();
-  prova.t += s;
+  /* un blocco lungo (i materiali della sera che si preparano) non deve mangiarsi la tappa: resterebbe senza misure */
+  prova.t += Math.min(s, .5);
   $('velob').style.width = Math.round(100 * (TAPPE.slice(0, prova.i).reduce((a, q) => a + q.sec, 0) + Math.min(prova.t, d.sec)) / TAPPE.reduce((a, q) => a + q.sec, 0)) + '%';
   if (prova.t >= d.sec){
     prova.esiti.push({ nome:d.nome, ...riassumi(prova.tempi), chiamate:prova.chiamate, triangoli:prova.triangoli });
@@ -90,7 +91,7 @@ function fine(){
   });
   $('velotesto').value = ['Prova velocità PiantinaCasa',
     ...r.map(e => `${e.nome}: ${Math.round(e.fps)} fps, mediana ${n(e.mediana)}, 95% ${n(e.p95)}, peggiore ${n(e.peggiore)}, sopra 50 ms ${e.lenti} su ${e.n}, ${e.chiamate} chiamate, ${Math.round(e.triangoli / 1000)}k triangoli`),
-    `Schermo ${innerWidth}×${innerHeight} ×${devicePixelRatio}, qualità ${amb.quality}, livello risoluzione ${livelloFluidita()}, disegnati ${canvas.width}×${canvas.height}`,
+    `Schermo ${innerWidth}×${innerHeight} ×${devicePixelRatio}, qualità ${amb.quality}, luci ${{ on:'accese', off:'spente' }[amb.lights] || 'automatiche'}, livello risoluzione ${livelloFluidita()}, disegnati ${canvas.width}×${canvas.height}`,
     `Scheda video: ${scheda()}`, `Browser: ${navigator.userAgent}`].join('\n');
   $('velor').hidden = false; $('velocopia').focus();
 }

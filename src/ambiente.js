@@ -167,12 +167,33 @@ function skyEquirect(w){
 /* ------------------------- Luci di casa ------------------------- */
 const roomLights = new THREE.Group();
 scene.add(roomLights);
+/* Ombre delle lampade. Ognuna è un cubo: sei disegni della casa e quasi 50 MB sulla scheda video. Rifarne tre insieme a ogni cambio di
+   stanza bloccava il telefono per un terzo di secondo. Se ne ridisegna una per fotogramma, solo se è cambiato qualcosa, e chi
+   smette di fare ombra passa la sua immagine a chi comincia, così non se ne creano di nuove. */
+const daRifare = /** @type {Set<any>} */ (new Set());
+const ombraInArrivo = () => daRifare.size > 0 || roomLights.children.some((/** @type {any} */ l) => l.castShadow && l.shadow.needsUpdate);
+function ombreLampade(){
+  if (!roomLights.visible || !daRifare.size || roomLights.children.some((/** @type {any} */ l) => l.castShadow && l.shadow.needsUpdate)) return;
+  /* senza immagine non si può disegnare: quelle nuove subito, le altre a turno */
+  const nuove = [...daRifare].filter(l => !l.shadow.map), ora = nuove.length ? nuove : [[...daRifare][0]];
+  ora.forEach(l => { daRifare.delete(l); l.shadow.needsUpdate = l.castShadow; });
+  if (!renderer.shadowMap.needsUpdate){      /* solo la lampada: sole e finestre restano quelli */
+    sun.shadow.autoUpdate = !sun.shadow.map; winLights.forEach(l => { l.shadow.autoUpdate = !l.shadow.map; });
+    renderer.shadowMap.needsUpdate = true;
+  }
+  st.redraw = Math.max(st.redraw, 3);
+}
+/* rifà le ombre delle finestre al prossimo disegno, senza toccare quella del sole se è già a posto */
+function rifaiFinestre(){
+  if (!renderer.shadowMap.needsUpdate) sun.shadow.autoUpdate = false;
+  winLights.forEach(l => { l.shadow.autoUpdate = true; }); renderer.shadowMap.needsUpdate = true;
+}
 let roomLightsRev = -1, roomLightsQ = '';
 const WARM = new THREE.Color('#ffd3a1');   /* circa 2700 K, luce calda da casa */
 /* lampadari a soffitto: altezza della luce rispetto alla base della lampada (le campane illuminano da sotto il paralume) */
 const LAMPADARI = { nuvola:.2, campana:-.16, globo:.16, lampadageo:.3, plafoniera:-.05 };
 function buildRoomLights(){
-  roomLightsRev = st.rev; roomLightsQ = amb.quality; nearKey = '';
+  roomLightsRev = st.rev; roomLightsQ = amb.quality; nearKey = ''; daRifare.clear();
   roomLights.children.slice().forEach((/** @type {any} */ l) => { roomLights.remove(l); if (l.shadow && l.shadow.map) l.shadow.map.dispose(); if (l.dispose) l.dispose(); });
   const rooms = st.plan.floors.filter(f => f.m !== 'ascensore' && !/scale/i.test(f.name))
     .map(f => {
@@ -203,7 +224,8 @@ function buildRoomLights(){
            rimaste con i valori di fabbrica disegnavano righe e cerchi sulle superfici vicine */
         l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -0.0015; l.shadow.normalBias = .03; l.shadow.radius = 5;
         l.shadow.camera.near = 0.1; l.shadow.camera.far = 9;
-        l.castShadow = given++ < nShadow;
+        l.shadow.camera.updateProjectionMatrix();      /* three lo fa solo quando crea l'immagine, che qui spesso è già di un'altra lampada */
+        l.castShadow = given++ < nShadow; l.shadow.autoUpdate = false;      /* le ridisegna ombreLampade, una per volta */
       }
       roomLights.add(l);
     });
@@ -344,7 +366,7 @@ function nearShadowLights(dt){
   const walk = st.mode === 'walk', key = walk ? dove.f?.id || '' : 'big';
   const ls = /** @type {any[]} */ (roomLights.children).filter(l => !l.userData.out);
   if (key === nearKey){
-    if (ombreF < 1){ ombreF = Math.min(1, ombreF + dt / .5); ls.forEach(l => { if (l.userData.entra) l.shadow.intensity = ombreF; }); st.redraw = Math.max(st.redraw, 3); }
+    if (ombreF < 1 && !ombraInArrivo()){ ombreF = Math.min(1, ombreF + dt / .5); ls.forEach(l => { if (l.userData.entra) l.shadow.intensity = ombreF; }); st.redraw = Math.max(st.redraw, 3); }
     return;
   }
   const order = walk ? ls.slice().sort((a, b) => a.position.distanceToSquared(camera.position) - b.position.distanceToSquared(camera.position)) : ls;
@@ -356,7 +378,11 @@ function nearShadowLights(dt){
   const subito = !walk || !nearKey || nearKey === 'big';
   nearKey = key; ombreF = subito ? 1 : 0;
   order.forEach((l, i) => { const c = i < n; l.userData.entra = c && (!l.castShadow || l.shadow.intensity < 1); l.castShadow = c; l.shadow.intensity = c && l.userData.entra && !subito ? 0 : 1; });
-  st.shadowDirty = true;
+  const libere = ls.filter(l => !l.castShadow && l.shadow.map);
+  ls.forEach(l => { if (!l.castShadow){ daRifare.delete(l); l.shadow.needsUpdate = false; return; }
+    if (!l.shadow.map && libere.length){ const v = libere.pop(); l.shadow.map = v.shadow.map; v.shadow.map = null; daRifare.add(l); }
+    else if (!l.shadow.map || l.userData.entra) daRifare.add(l); });
+  st.redraw = Math.max(st.redraw, 3);
 }
 
 /* ------------------------- Qualità e post-produzione ------------------------- */
@@ -409,7 +435,7 @@ function scheduleWarm(){
       if (post) renderer.setRenderTarget(composer.readBuffer);
       renderer.compileAsync(scene, camera).catch(() => {});
       /* e quelli della passeggiata di giorno, con la luce delle finestre */
-      if (QUALITY[amb.quality].winShadow){ roomLights.visible = false; winLights.forEach(l => { l.visible = true; }); renderer.compileAsync(scene, camera).catch(() => {});
+      if (QUALITY[amb.quality].winShadow){ roomLights.visible = amb.lights === 'on'; winLights.forEach(l => { l.visible = true; }); renderer.compileAsync(scene, camera).catch(() => {});
         /* senza post-produzione (telefono) lo specchio del pavimento si disegna comunque in un'immagine a parte, con materiali suoi */
         if (!post){ renderer.setRenderTarget(warmRT || (warmRT = new THREE.WebGLRenderTarget(4, 4, { type:THREE.HalfFloatType }))); renderer.compileAsync(scene, camera).catch(() => {}); } }
     }
@@ -463,7 +489,7 @@ function setSeason(s){
   if (amb.preset !== 'custom') setHour(presetHour(amb.preset, s), true); else { saveAmb(); listeners.forEach(f => f()); }
 }
 function setQuality(q){ if (!QUALITY[q]) return; amb.quality = q; saveAmb(); applyQuality(); listeners.forEach(f => f()); }
-function setLights(v){ amb.lights = v; saveAmb(); lastLook = ''; listeners.forEach(f => f()); }
+function setLights(v){ amb.lights = v; saveAmb(); lastLook = ''; scheduleWarm(); listeners.forEach(f => f()); }
 function setNorth(v){ amb.north = v; saveAmb(); lastLook = ''; listeners.forEach(f => f()); }
 function presetOf(h){
   const set = sunsetHour(amb.season);
@@ -527,7 +553,7 @@ function applyAmbLook(){
 }
 
 /* ------------------------- Un fotogramma ------------------------- */
-let wallsScale = 1, wasEditing = false;
+let wallsScale = 1, wasEditing = false, confronto = false;
 function ambFrame(dt){
   if (!st.plan) return;
   if (roomLightsRev !== st.rev || roomLightsQ !== amb.quality){ buildRoomLights(); lastLook = ''; }
@@ -548,8 +574,17 @@ function ambFrame(dt){
      non a ogni fotogramma: prima il sole e le luci con ombra ridisegnavano la casa 20 volte per fotogramma */
   if (ws !== wallsScale || st.editing !== wasEditing){ st.shadowDirty = true; wallsScale = ws; }
   wasEditing = st.editing;
-  if (st.cmpId){ renderer.shadowMap.autoUpdate = true; sun.shadow.autoUpdate = true; }
-  else { renderer.shadowMap.autoUpdate = false; if (st.shadowDirty){ if (!renderer.shadowMap.needsUpdate || st.shadowDirty === true) sun.shadow.autoUpdate = st.shadowDirty === true || !sun.shadow.map; renderer.shadowMap.needsUpdate = true; st.shadowDirty = false; } }
+  if (!!st.cmpId !== confronto){ confronto = !!st.cmpId; st.shadowDirty = true; }
+  roomLights.children.forEach((/** @type {any} */ l) => { l.shadow.autoUpdate = confronto; });
+  if (confronto){ renderer.shadowMap.autoUpdate = true; sun.shadow.autoUpdate = true; winLights.forEach(l => { l.shadow.autoUpdate = true; }); return; }
+  renderer.shadowMap.autoUpdate = false;
+  if (st.shadowDirty === true) roomLights.children.forEach((/** @type {any} */ l) => { if (l.castShadow && !l.shadow.needsUpdate) daRifare.add(l); });
+  if (st.shadowDirty){
+    if (!renderer.shadowMap.needsUpdate || st.shadowDirty === true) sun.shadow.autoUpdate = st.shadowDirty === true || !sun.shadow.map;
+    winLights.forEach(l => { l.shadow.autoUpdate = true; });
+    renderer.shadowMap.needsUpdate = true; st.shadowDirty = false;
+  }
+  ombreLampade();
 }
 /* In passeggiata, con il soffitto, la stanza si illumina e si riflette con la sua sonda (riflessi.js) e il pavimento
    lucido fa da specchio. Vale solo mentre disegno: subito dopo torna l'ambiente del cielo, quello che usano le altre viste
@@ -570,7 +605,7 @@ function preparaIntanto(){
     if (diGiorno){
       puntaFinestre(on ? f : dove.f); forzaFinestre(ambState.day); accendiFinestre(on ? 1 : winF);
       const accese = winLights.some(l => l.userData.r);
-      if (on && accese && ombreDi !== f.id){ sun.shadow.autoUpdate = false; renderer.shadowMap.needsUpdate = true; ombreDi = f.id; }
+      if (on && accese && ombreDi !== f.id){ rifaiFinestre(); ombreDi = f.id; }
     }
     if (on){ preparaIntanto.b = b.intensity; b.intensity = rimbalzo(1, diGiorno && winLights.some(l => l.userData.r) ? ambState.day : 0); } else b.intensity = preparaIntanto.b;
   } });
@@ -578,8 +613,7 @@ function preparaIntanto(){
 preparaIntanto.b = 0;
 function preparaRiflessi(){
   if (ombreDi && ombreDi !== (dove.f && dove.f.id)){      /* le ombre delle finestre sono rimaste a una stanza vicina */
-    if (!renderer.shadowMap.needsUpdate) sun.shadow.autoUpdate = false;
-    renderer.shadowMap.needsUpdate = true; ombreDi = '';
+    rifaiFinestre(); ombreDi = '';
   }
   const q = QUALITY[amb.quality], b = ambState.bounce, attiva = st.mode === 'walk' && !st.editing && !st.cmpId && q.specchio > 0 && stileAttuale() !== 'plastico' && !!envRT;
   const f = attiva && b && b.parent.visible ? dove.f : null, stanza = f && !fuoriCasa(f) ? f : null;
@@ -588,13 +622,13 @@ function preparaRiflessi(){
   /* lo specchio: sul telefono solo in casa e senza il quartiere */
   const leggero = !q.post, piena = Math.min(1, scalaOra), sp = q.specchio * (leggero ? fluidita.valori.specchio : st.fastMotion ? .6 : 1);
   const dentro = riflessi({ stanza, cielo:{ tex:envRT && envRT.texture, k:era.k }, scala:attiva && !(leggero && !stanza) ? sp : 0, scalaPiena:q.specchio / piena, passate:q.rimbalzi, ferma:hourT >= 1, attiva,
-    pronta:!winLights[0].visible || winKey.split('|')[0] === (stanza ? stanza.id : ''),
+    pronta:!(roomLights.visible && ombraInArrivo()) && (!winLights[0].visible || winKey.split('|')[0] === (stanza ? stanza.id : '')),
     nascosti:leggero ? [ctxG] : [],
     luce:chiaveLuce(),
     /* lo scatto si fa con la luce che la stanza avrà a regime, non con quella a metà di un passaggio */
     cattura:(on, ombre) => {
       scene.environmentIntensity = era.k; hemi.intensity = era.h; b.intensity = on ? rimbalzo(1, winLights.some(l => l.visible && l.userData.r) ? ambState.day : 0) : era.b;
-      accendiFinestre(on ? 1 : winF); if (on && ombre !== false) renderer.shadowMap.needsUpdate = true; },
+      accendiFinestre(on ? 1 : winF); if (on && ombre !== false) rifaiFinestre(); },
     applica:d => {      /* l'intensità del cielo è già dentro l'immagine */
       scene.environmentIntensity = 1;
       GLOSSY.forEach((m, i) => { m.envMap = scene.environment; m.envMapIntensity = mescola(era.g[i] / era.k, 1, d); });
