@@ -9,6 +9,7 @@ import { buildDock, ditoSposta, editorDown, editorMove, editorUp, histBtns } fro
 import { drawOverlay } from './overlay.js';
 import { initArtifact, initFileUi, initStorage } from './storage.js';
 import { amb, ambFrame, densita, initAmbiente, preparaIntanto, prewarm, renderView, tempoFotogramma } from './ambiente.js';
+import { creaOcclusione } from './fluidita.js';
 import { contextFrame } from './contesto.js';
 import { initRoof, roofFrame } from './tetto.js';
 import { measFrame } from './misure.js';
@@ -116,11 +117,10 @@ function frame(time){
   if (moved || st.tween || wallsMoving || renderer.shadowMap.needsUpdate || st.editing) st.redraw = Math.max(st.redraw, 2);
   if (moved){
     /* se la scheda video fatica, mentre ci si muove salto l’occlusione ambientale; da fermi torna */
-    if (lastMoveT){ moveDt = moveDt * 0.85 + (time - lastMoveT) * 0.15; tempoFotogramma(time - lastMoveT); }
+    if (lastMoveT){ if (amb.quality === 'alta') occlusione.tempo(st.mode, time - lastMoveT); tempoFotogramma(time - lastMoveT); }
     lastMoveT = time;
-    if (!slowGpu && moveDt > 30 && amb.quality === 'alta') slowGpu = true;
-  } else { lastMoveT = 0; moveDt = 16; }
-  st.fastMotion = slowGpu && moved;
+  } else { lastMoveT = 0; }
+  st.fastMotion = moved && occlusione.salta(st.mode);
   if (st.redraw > 0){
     st.redraw--;
     if (moved || st.tween || wallsMoving){ densita(true); mossoT = time; }
@@ -131,7 +131,7 @@ function frame(time){
   } else if (time - mossoT > 350) preparaIntanto();
   requestAnimationFrame(frame);
 }
-let mossoT = 0, lastMoveT = 0, moveDt = 16, slowGpu = false, lastQ = '';
+let mossoT = 0, lastMoveT = 0, occlusione = creaOcclusione(), lastQ = '';
 const camKey = new Float64Array(32);
 function cameraMoved(){
   camera.updateMatrixWorld();
@@ -141,7 +141,7 @@ function cameraMoved(){
     if (camKey[i] !== a[i]){ camKey[i] = a[i]; ch = true; }
     if (camKey[16 + i] !== b[i]){ camKey[16 + i] = b[i]; ch = true; }
   }
-  if (amb.quality !== lastQ){ lastQ = amb.quality; slowGpu = false; }
+  if (amb.quality !== lastQ){ lastQ = amb.quality; occlusione = creaOcclusione(); }
   return ch;
 }
 /* ogni gesto o comando può cambiare la scena: ridisegno per un po’ */
