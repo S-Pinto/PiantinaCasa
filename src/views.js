@@ -51,10 +51,11 @@ function insets(){
   /* i pulsanti della vista stanno in basso (sul telefono sopra al pannello, che si appoggia alla scena) */
   const v = box('vista') || box('dview');
   if (v) r.b = Math.max(r.b, h - v.t + 8); else r.b = Math.max(r.b, coperto() + 8);
-  const hn = box('hint'); if (hn && st.editing && hn.t < h / 2) r.t = Math.max(r.t, hn.b + 6);
-  /* se l’interfaccia mangia troppo (schermi minuscoli) tengo almeno metà vista */
+  const hn = box('hint'); if (hn && st.editing && !narrowUI() && hn.t < h / 2) r.t = Math.max(r.t, hn.b + 6);
+  /* se l’interfaccia mangia troppo (schermi minuscoli) tengo almeno metà vista (sul telefono, col foglio aperto, un quinto) */
+  const max = narrowUI() ? .8 : .6;
   if (r.l + r.r > w * .5){ const k = w * .5 / (r.l + r.r); r.l *= k; r.r *= k; }
-  if (r.t + r.b > h * .6){ const k = h * .6 / (r.t + r.b); r.t *= k; r.b *= k; }
+  if (r.t + r.b > h * max){ const k = h * max / (r.t + r.b); r.t *= k; r.b *= k; }
   return r;
 }
 /* Ingombro della casa (pavimenti e muri) in metri */
@@ -113,7 +114,7 @@ function preset(m){
 function applyLook(){ camera.rotation.set(st.pitch, st.yaw, 0, 'YXZ'); }
 function setHint(){
   let t = hints[st.mode === 'plan' && planTall() ? 'planTall' : st.mode];
-  if (st.editing) t = st.tool !== 'select' ? TIPS[st.tool] : (st.sel || st.level !== 'arredi' || levelSeen[st.level] ? '' : LEVEL_TIPS[st.level]);
+  if (st.editing) t = st.tool !== 'select' ? TIPS[st.tool] : (st.sel || st.level !== 'arredi' || narrowUI() || levelSeen[st.level] ? '' : LEVEL_TIPS[st.level]);
   if (st.cmpId) t = '';
   hintEl.textContent = t || ''; hintEl.hidden = !t;
   /* i suggerimenti di navigazione servono solo all’inizio: spariscono dopo qualche secondo o al primo gesto */
@@ -162,13 +163,16 @@ function setMode(m){
 /* Sul telefono il foglio cambia altezza a seconda di cosa mostra: se si sta guardando tutta la casa e nessuno ha mosso la vista,
    la reinquadro nello spazio rimasto. */
 let intera = null, attesa = 0;
+function casaIntera(m, dur){
+  const p = preset(m);
+  st.tween = intera = { t:0, dur, fp:camera.position.clone(), ft:controls.target.clone(), tp:p.pos, tt:p.tgt, ff:camera.fov, tf:p.fov };
+}
 function reinquadra(){
   if (!intera || !narrowUI() || st.mode === 'walk' || st.cmpId || coperto() > canvas.clientHeight * .7) return;
   if (st.tween ? st.tween !== intera : camera.position.distanceTo(intera.tp) > .05 || controls.target.distanceTo(intera.tt) > .05) return;
-  const p = preset(st.mode); if (p.pos.distanceTo(intera.tp) < .3) return;
-  st.tween = intera = { t:0, dur:.45, fp:camera.position.clone(), ft:controls.target.clone(), tp:p.pos, tt:p.tgt, ff:camera.fov, tf:p.fov };
+  if (preset(st.mode).pos.distanceTo(intera.tp) >= .3) casaIntera(st.mode, .45);
 }
-new ResizeObserver(() => { clearTimeout(attesa); attesa = window.setTimeout(reinquadra, 160); }).observe($('pannello'));
+document.addEventListener('piantina:foglio', () => { clearTimeout(attesa); attesa = window.setTimeout(reinquadra, 200); });
 document.querySelectorAll('[data-mode]').forEach((/** @type {HTMLElement} */ b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 
 /* Pareti basse: da Mostra, oppure in modifica se lo scegli (pulsante Muri alti/bassi, ricordato sul dispositivo).
@@ -190,4 +194,4 @@ $('optCtx').checked = st.quartiere;
 $('optCtx').addEventListener('change', e => { st.quartiere = e.target.checked; st.redraw = 30; try { localStorage.setItem(CTX_KEY, st.quartiere ? '1' : '0'); } catch(_){} });
 $('optFurn').addEventListener('change', e => { st.showFurn = e.target.checked; updateLow(); });
 
-export { applyLook, controls, dirPianta, fitShot, hintEl, initTheme, insets, preset, setEditLow, setHint, setMode, updateLow };
+export { applyLook, casaIntera, controls, dirPianta, fitShot, hintEl, initTheme, insets, preset, setEditLow, setHint, setMode, updateLow };

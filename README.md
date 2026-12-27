@@ -1,6 +1,15 @@
 # PiantinaCasa
 
-Piantina 3D dell’appartamento di Via Verona: vista in prospettiva, pianta dall’alto, passeggiata in prima persona, editor di muri, aperture, pavimenti e arredi, versioni di arredo da confrontare affiancate, impianti elettrico, idraulico e domotico con elenco quantità. Luce del giorno, del tramonto e della notte con il sole nella posizione vera, misure delle stanze, metro, tetto da mostrare o nascondere, e un Panorama 3D a tutto schermo con il palazzo e il quartiere attorno.
+Piantina 3D dell’appartamento di Via Verona: vista in prospettiva, pianta dall’alto, passeggiata in prima persona, editor di muri, aperture, pavimenti e arredi, versioni di arredo da confrontare affiancate, impianti elettrico, idraulico e domotico con elenco quantità. Luce del giorno, del tramonto e della notte con il sole nella posizione vera, misure delle stanze, metro, tetto e quartiere da mostrare o nascondere.
+
+## Le quattro aree
+
+- **Casa**: si guarda. Vista in 3D, pianta o passeggiata; l'elenco delle stanze, e per ognuna una scheda con gli arredi di ogni versione. Accanto alla vista: **Luce** (ora, stagione, mappa del sole), **Misure**, **Mostra** (nomi, arredi, pareti basse, tetto, quartiere, modellino bianco, impianti, immagine da salvare).
+- **Arreda**: si scelgono e si spostano i mobili, stanza per stanza, con il catalogo a miniature 3D.
+- **Spesa**: gli arredi da comprare, con il prezzo da scrivere nella riga e il totale di ogni versione.
+- **Progetta**: muri, porte e finestre, pavimenti, impianti.
+
+In alto: annulla e ripeti, stato del salvataggio, versione di arredo (con il confronto affiancato) e **Impostazioni** (dispositivi collegati, file da inviare, copie, e in *Avanzate* qualità grafica, nord e prova di velocità). Il pannello è uno solo: a destra sul computer, un foglio che si tira su dal basso sul telefono.
 
 ## Come aprirla
 
@@ -26,7 +35,7 @@ npm test             # test veloci della logica (Vitest, in test/)
 `npm run build` fa due cose (vedi `vite.config.js`):
 
 - **il sito**, in `dist/`: codice unito e ridotto in pochi file con l'impronta nel nome, three.js preso da npm (non più dalla CDN), `data/plan.json`, icone e manifest copiati così come sono, e `sw.js` con l'elenco esatto dei file da tenere offline;
-- **il file unico**, in `dist/file/index.html`: tutto in un solo HTML, three.js compreso, senza la piantina. È lo scheletro di *Scarica il file HTML* (vedi sotto).
+- **il file unico**, in `dist/file/index.html`: tutto in un solo HTML, three.js compreso, senza la piantina. È lo scheletro di *Scarica la casa in un file da inviare* (vedi sotto).
 
 ### Pubblicazione su GitHub Pages
 
@@ -36,7 +45,7 @@ Il sito pubblicato è quello costruito. Una volta sola: nel repository vai su **
 
 Dal sito pubblicato la piantina si installa come un’app, con la sua icona:
 
-- **Android / Chrome / Edge**: menu **⋯ → Installa come app** dentro la piantina, oppure *Installa* nel menu del browser.
+- **Android / Chrome / Edge**: menu **Impostazioni → Installa come app** dentro la piantina, oppure *Installa* nel menu del browser.
 - **iPhone / iPad**: in Safari **Condividi → Aggiungi alla schermata Home**.
 - **Computer**: l’icona di installazione nella barra degli indirizzi di Chrome o Edge.
 
@@ -44,7 +53,7 @@ Dopo la prima apertura con internet funziona anche offline: `sw.js` (service wor
 
 ## Prova automatica
 
-`npm run prova` apre il sito costruito (prima `npm run build`) in un browser senza finestra, su computer e su telefono, e prova le cose principali: le tre viste, la pagina Casa, la scheda di una stanza, la mappa del sole, le misure, la modifica con il catalogo degli arredi, la lista della spesa e il file HTML scaricabile. Se qualcosa dà errore lo scrive e termina con un codice d’errore; le foto di ogni passo vanno in `prova-risultati/`.
+`npm run prova` apre il sito costruito (prima `npm run build`) in un browser senza finestra, su computer e su telefono, e prova le cose principali: le tre viste, le quattro aree (la scheda di una stanza, il catalogo degli arredi, un prezzo nella spesa, gli strumenti dei muri), la mappa del sole, le misure, l'immagine da salvare e il file HTML scaricabile. Se qualcosa dà errore lo scrive e termina con un codice d’errore; le foto di ogni passo vanno in `prova-risultati/`.
 
 ```sh
 npm install
@@ -63,7 +72,7 @@ Su GitHub la stessa prova parte da sola a ogni pull request e su `main` (Actions
 | --- | --- | --- |
 | **dati** | `data/plan.json`: codici unici, porte e finestre dentro il loro muro e non sovrapposte, stanze con forma e nome, arredi di un tipo che esiste e con misure sensate, versioni complete | un dato è incoerente |
 | **grafica** | il *farfallio*: cerca in tutta la scena le facce di colore diverso nello stesso piano (meno di 0,5 mm), visibili, e dice in che stanza e vicino a quale arredo; poi disegna la vista d’insieme, la pianta e ogni stanza due volte spostando la camera di 0,1 mm e conta i pixel che cambiano di colpo | compare un punto nuovo con facce sovrapposte, o troppi pixel instabili |
-| **interfaccia** | su computer, portatile piccolo, telefono, telefono piccolo e telefono in orizzontale, in 17 stati (viste, menu, Casa, scheda stanza, luce, mappa del sole, misure, versioni, impianti, quantità, modifica, catalogo, scheda arredo, panorama): testi tagliati o con «…», scritte che escono dal loro riquadro, pulsanti coperti da altri pulsanti, cose fuori dallo schermo | c’è un testo tagliato, un pulsante coperto o fuori schermo (pulsanti piccoli e pannelli sopra altri pulsanti sono solo avvisi) |
+| **interfaccia** | su computer, portatile piccolo, telefono, telefono piccolo e telefono in orizzontale, in 24 stati (viste, aree, scheda stanza, luce, mappa del sole, misure, mostra, versioni, confronto, impostazioni, catalogo, scheda arredo, dettagli della spesa, livelli di Progetta, quantità): testi tagliati o con «…», scritte che escono dal loro riquadro, pulsanti coperti da altri pulsanti, cose fuori dallo schermo | c’è un testo tagliato, un pulsante coperto o fuori schermo (pulsanti piccoli e pannelli sopra altri pulsanti sono solo avvisi) |
 | **passeggiata** | dal corridoio si arriva a piedi in ogni stanza e balcone, e si passa da ogni porta con il joystick anche partendo di lato o storti | una stanza non si raggiunge o ci si incastra troppo spesso |
 | **vista** | cammina in passeggiata con l’orologio fermato a mano: attraversa ogni porta nei due versi e misura di quanto cambia la luce da un fotogramma all’altro; poi in ogni stanza, guardando in quattro direzioni, conta i pixel che sfarfallano; controlla anche che dopo una sosta i riflessi di tutte le stanze siano pronti | la luce salta su una soglia, troppi pixel sfarfallano, o i riflessi di una stanza si preparano mentre si cammina |
 | **prestazioni** | con la qualità che ognuno trova alla prima apertura (computer *alta*, telefono *media*): chiamate di disegno e triangoli per vista, geometrie e texture in memoria, memoria JavaScript, dati scaricati, e se la memoria cresce aprendo e chiudendo viste e modifica | si supera una soglia (i tempi di avvio e di fotogramma sono solo avvisi: senza scheda video cambiano troppo da una macchina all’altra) |
@@ -108,8 +117,16 @@ tsconfig.json       controllo dei tipi
 | `fluidita.js` | sul telefono: quanta risoluzione usare mentre ci si muove, secondo quanto è veloce |
 | `editor.js` | editor: strumenti, selezione, trascinamento, annulla/ripeti |
 | `overlay.js` | evidenziazioni 3D dell’editor |
+| `pannello.js` | il pannello: quale sezione si vede, altezza del foglio sul telefono |
+| `aree.js` | le quattro aree e cosa succede passando dall'una all'altra |
+| `casa.js` | elenco delle stanze, scheda di una stanza, bussola |
+| `arreda.js` | arredi della stanza scelta |
+| `elenchi.js` | le righe degli elenchi di arredi: nome, misure, prezzo, pezzi uguali raggruppati |
+| `miniature.js` | miniature 3D degli arredi |
+| `immagine.js` | salva la vista in PNG |
+| `nomi.js` | nomi delle stanze |
 | `props.js` | scheda delle proprietà dell’elemento selezionato |
-| `variants.js` | menu opzioni e pannello delle versioni di arredo |
+| `variants.js` | pannello delle versioni di arredo |
 | `spesa.js` | lista della spesa: prezzo, negozio e link di ogni arredo, totali per stanza, negozio e versione, CSV |
 | `catalogo-impianti.js` | catalogo degli impianti (tipi di punti e tracciati, livelli): solo dati |
 | `impianti.js` | impianti elettrico, idraulico e domotica: disegno 3D, livelli, aggancio ai muri, editor, elenco quantità |
@@ -124,12 +141,10 @@ tsconfig.json       controllo dei tipi
 | `contesto.js` | il palazzo sotto l’attico, le unità vicine, strade, alberi e palazzine del quartiere |
 | `tetto.js` | il tetto dell’attico (solaio a quadrotti, muretto, vano scala), da mostrare o nascondere |
 | `misure.js` | quote interne delle stanze, superfici, ingombro totale, metro a due punti |
-| `pwa.js` | app installabile: registra il service worker, pulsante «Installa come app» nel menu |
-| `panorama.js` | Panorama 3D: vista cinematografica a tutto schermo, foto in PNG |
+| `pwa.js` | app installabile: registra il service worker, pulsante «Installa come app» nelle impostazioni |
 | `pbr.js` | materiali fotografici: mette le foto di `textures/` sui materiali, secondo la qualità |
 | `riflessi.js` | passeggiata: pavimento che riflette, luce rimbalzata e riflessi presi dalla stanza (che sfumano da una stanza all’altra), ombre sfumate |
-| `foto.js` | Foto realistica in path tracing |
-| `stile.js` | stile Realistico o Plastico |
+| `stile.js` | modellino bianco |
 
 three.js (r187) viene da npm nel sito costruito e dalla CDN jsDelivr (tramite la *import map* in `index.html`) quando si apre la sorgente senza costruire.
 
@@ -145,7 +160,7 @@ Il codice resta JavaScript, ma TypeScript lo controlla (`npm run tipi`, `checkJs
 
 ### Luce e qualità
 
-Il pulsante **Luce** (a destra) sceglie giorno, tramonto o notte, oppure un’ora precisa con il cursore, e la stagione. Il sole segue il percorso vero per la latitudine di Brindisi. Il nord è a +32° rispetto all’alto della piantina, misurato su Google Earth (il balcone su Via Mantova guarda a sud-sud-est); si può correggere con **Orientamento del nord**. Di notte si accendono le luci delle stanze e le finestre del quartiere.
+Il pulsante **Luce** sceglie giorno, tramonto o notte, oppure un’ora precisa con il cursore, e la stagione. Il sole segue il percorso vero per la latitudine di Brindisi. Il nord è a +32° rispetto all’alto della piantina, misurato su Google Earth (il balcone su Via Mantova guarda a sud-sud-est); si può correggere con **Orientamento del nord**. Di notte si accendono le luci delle stanze e le finestre del quartiere.
 
 Colori e luci sono fisicamente corretti (gestione del colore attiva, tone mapping *Khronos PBR Neutral*, che non altera i colori di pavimenti e finiture). La **qualità grafica** ha tre livelli: *Alta* aggiunge occlusione ambientale (GTAO), bagliore delle luci e ombre delle lampade; *Media* (predefinita sul telefono) tiene le ombre del sole; *Leggera* abbassa la risoluzione. Le ombre si ricalcolano solo quando la scena cambia, quindi da ferma la piantina non consuma batteria per le ombre.
 
@@ -155,32 +170,28 @@ Pavimenti, muri e tessuti usano foto vere di materiali (texture gratuite CC0 di 
 
 `src/pbr.js` mette le foto sui materiali che già esistono, appena scaricate: la piantina si vede subito e, dove le foto non ci sono (il file HTML scaricato), restano le trame disegnate a codice. Con la qualità *Alta* colore, rilievo e ruvidità; con *Media* (telefono) solo il colore; con *Leggera* niente foto. I parquet restano disegnati a codice, perché il ciliegio a spina è fatto su misura come quello di casa; il loro rilievo (fughe e venature) è ricavato dal disegno stesso (`normalFromCanvas` in `textures.js`).
 
-### Foto realistica
+### Modellino bianco
 
-Il pulsante **Foto** (a destra, o **Realistica** nel Panorama) calcola la vista di adesso in *path tracing* con [three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer): la luce rimbalza su muri, pavimenti e mobili, con ombre morbide e riflessi veri. L'immagine migliora a ogni passata (fino a 400) e si salva in PNG con **Salva**. La libreria si scarica solo al primo uso. Su un computer con scheda video bastano pochi secondi; sul telefono ci vuole di più. Vedi `src/foto.js`.
-
-### Stile Realistico o Plastico
-
-Nel pannello **Luce**, *Stile*: *Plastico* rende tutto bianco opaco come il modellino di un architetto (vetri e luci restano come sono) e schiarisce le ombre: utile per leggere spazi e volumi. Vedi `src/stile.js`.
+In **Mostra**, *Modellino bianco* rende tutto bianco opaco come il plastico di un architetto (vetri e luci restano come sono) e schiarisce le ombre: utile per leggere spazi e volumi. Vedi `src/stile.js`.
 
 ### Stessa piantina su computer e telefono
 
 Ogni dispositivo legge da solo la piantina più recente direttamente da GitHub: all'apertura, quando torni sulla pagina e ogni due minuti. Per leggere non serve nulla, perché il progetto è pubblico.
 
-Per **salvare** da un dispositivo serve collegarlo, una volta sola: **⋯ → Collega questo dispositivo**, poi una chiave di GitHub (il link apre la pagina già compilata: basta scegliere il progetto *PiantinaCasa* e premere *Generate token*). Da lì in poi ogni modifica si salva da sola per tutti, qualche secondo dopo che hai smesso di modificare; se nel frattempo è cambiata altrove, le due versioni si uniscono. Gli altri dispositivi si collegano con **Collega un altro dispositivo**, che mostra un codice QR da inquadrare col telefono: niente chiave da ricopiare. Il codice contiene la chiave, quindi non va mostrato ad altri.
+Per **salvare** da un dispositivo serve collegarlo, una volta sola: **Impostazioni → Collega questo dispositivo**, poi una chiave di GitHub (il link apre la pagina già compilata: basta scegliere il progetto *PiantinaCasa* e premere *Generate token*). Da lì in poi ogni modifica si salva da sola per tutti, qualche secondo dopo che hai smesso di modificare; se nel frattempo è cambiata altrove, le due versioni si uniscono. Gli altri dispositivi si collegano con **Collega un altro dispositivo**, che mostra un codice QR da inquadrare col telefono: niente chiave da ricopiare. Il codice contiene la chiave, quindi non va mostrato ad altri.
 
 Ogni salvataggio è un commit di `data/plan.json` su `main` (la prova automatica non riparte per questi). In locale la sincronizzazione automatica si accende con `localStorage.setItem('piantina-sync', '1')`.
 
 ### Lista della spesa
 
-Ogni arredo ha, nella sua scheda in **Modifica** (sezione *Acquisto*), prezzo, negozio, link al prodotto e «già ce l’ho». **Versioni → Lista della spesa** mostra quanto costa ogni versione, stanza per stanza e negozio per negozio, quanti arredi non hanno ancora un prezzo, e si copia o si scarica in CSV per Excel. Il totale compare anche accanto a ogni versione nel pannello.
+Ogni arredo ha, nella sua riga in **Spesa** e nella scheda in **Arreda**, prezzo, negozio, link al prodotto e «già ce l’ho». **Spesa** mostra quanto costa ogni versione, stanza per stanza e negozio per negozio, quanti arredi non hanno ancora un prezzo, e si copia o si scarica in CSV per Excel. Il totale compare anche accanto a ogni versione nel pannello.
 
 ### Il modello della casa
 
-`data/plan.json` è quello che vede chi apre il sito. Le modifiche fatte nell’editor restano salvate nel browser e, sui dispositivi collegati, finiscono da sole in `data/plan.json` (vedi sopra). In alternativa **Opzioni → Esporta file** (in modalità Modifica) crea il file da mettere al posto di `data/plan.json`. Il formato è lo stesso, con un elemento per riga, così le differenze in git sono leggibili.
+`data/plan.json` è quello che vede chi apre il sito. Le modifiche fatte nell’editor restano salvate nel browser e, sui dispositivi collegati, finiscono da sole in `data/plan.json` (vedi sopra). In alternativa **Impostazioni → Scarica una copia** crea il file da mettere al posto di `data/plan.json`. Il formato è lo stesso, con un elemento per riga, così le differenze in git sono leggibili.
 
 Coordinate in pixel della piantina originale: x verso destra (est), y verso il basso (sud), 1 px = 4 cm.
 
 ### Il file HTML da inviare
 
-**Opzioni → Scarica il file HTML** crea un unico file con stile, codice, three.js e piantina dentro, da allegare a una mail: chi lo riceve lo apre col browser, anche senza internet. Il sito scarica lo scheletro costruito da Vite (`file/index.html`) e ci mette dentro la piantina; da un file già scaricato si riusa il file stesso. Dalla sorgente non costruita (`npm start`) lo scheletro non c'è: per provarlo serve `npm run build` e `npm run anteprima`.
+**Impostazioni → Scarica la casa in un file da inviare** crea un unico file con stile, codice, three.js e piantina dentro, da allegare a una mail: chi lo riceve lo apre col browser, anche senza internet. Il sito scarica lo scheletro costruito da Vite (`file/index.html`) e ci mette dentro la piantina; da un file già scaricato si riusa il file stesso. Dalla sorgente non costruita (`npm start`) lo scheletro non c'è: per provarlo serve `npm run build` e `npm run anteprima`.

@@ -43,7 +43,7 @@ const testo = (p, s) => p.evaluate(s => { const e = document.querySelector(s); r
 const compare = (p, s, che) => finche(async () => che.test(await testo(p, s)), 15000);
 /* «Sincronizza ora», come farebbe una persona: se l'app risponde che sta già controllando, ripreme dopo un momento */
 const sincOra = p => finche(async () => {
-  await p.evaluate(() => { document.getElementById('hint').textContent = ''; document.getElementById('syncNow').click(); });
+  await p.evaluate(() => { document.getElementById('hint').textContent = ''; if (document.getElementById('menu').hidden) document.getElementById('btnMenu').click(); document.getElementById('syncNow').click(); });
   await attendi(100); return !/già controllando/.test(await p.evaluate(() => document.getElementById('hint').textContent));
 });
 

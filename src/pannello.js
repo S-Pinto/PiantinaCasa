@@ -7,7 +7,7 @@ import { $, st } from './core.js';
 const SEZIONI = ['stanze', 'rcard', 'arreda', 'progetta', 'sheet', 'spesa', 'vpanel', 'apanel', 'mostra', 'mpanel', 'menu'];
 const PULSANTE = { vpanel:'btnVar', apanel:'btnAmb', mostra:'btnMostra', mpanel:'btnMis', menu:'btnMenu' };
 /* sul telefono: quanto è alto il foglio appena si apre (basso = solo il titolo, meta, pieno) */
-const ALTEZZA = { stanze:'basso', spesa:'pieno', menu:'pieno' };
+const ALTEZZA = { stanze:'basso', progetta:'basso', spesa:'pieno', menu:'pieno' };
 const pan = $('pannello'), corpo = $('corpo');
 const stretto = matchMedia('(max-width:719px) and (min-height:501px), (max-width:559px)');
 const ascolta = {};
@@ -31,7 +31,7 @@ function aggiorna(){
   SEZIONI.forEach(id => { $(id).hidden = id !== q; });
   Object.keys(PULSANTE).forEach(id => $(PULSANTE[id]).setAttribute('aria-pressed', String(id === q)));
   pan.hidden = !q; document.body.dataset.pannello = q || '';
-  if (q) altezza(ALTEZZA[q] || 'meta');
+  if (q) altezza(q === 'arreda' && !st.stanza ? 'basso' : ALTEZZA[q] || 'meta');
   if (prima && ascolta[prima] && ascolta[prima].chiudi) ascolta[prima].chiudi();
   if (q && ascolta[q] && ascolta[q].apri) ascolta[q].apri();
   spazio();
@@ -49,6 +49,7 @@ function altezza(h){
   pan.style.height = ''; pan.dataset.h = h;
   $('sheet').dataset.collapsed = h === 'basso' ? '1' : '0';
   spazio();
+  document.dispatchEvent(new Event('piantina:foglio'));      /* la casa si reinquadra nello spazio rimasto (views.js) */
 }
 /* quanto schermo copre il foglio: gli strumenti della vista ci stanno sopra (css) e la casa va inquadrata nel resto (views.js) */
 function coperto(){ return narrowUI() && !pan.hidden ? pan.offsetHeight : 0; }

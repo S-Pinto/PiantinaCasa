@@ -2,7 +2,7 @@ import { $ } from './core.js';
 import { flash } from './editor.js';
 
 /* App installabile (PWA): registra il service worker (sw.js) che tiene una copia dei file
-   per aprire la piantina anche senza connessione, e mostra nel menu Opzioni come installarla.
+   per aprire la piantina anche senza connessione, e mostra nelle Impostazioni come installarla.
    Nel file HTML scaricato (tutto in uno, con la piantina dentro) non fa nulla. */
 
 let installEvt = null;

@@ -4,7 +4,7 @@ import { el, typing } from './dom.js';
 import { camera, canvas, scene } from './scene.js';
 import { FURN } from './furniture.js';
 import { floorElev } from './build.js';
-import { controls, dirPianta, fitShot, insets, preset, setMode, updateLow } from './views.js';
+import { casaIntera, controls, dirPianta, fitShot, insets, preset, setMode, updateLow } from './views.js';
 import { EYE } from './walk.js';
 import { amb } from './ambiente.js';
 import { OUTDOOR, SKIP, misFmtA, nomeStanza, roomInfo, selectRoom, setMeasures } from './misure.js';
@@ -157,8 +157,7 @@ function focusRoom(f){
 function inquadra(id){
   const f = id && st.plan.floors.find(q => q.id === id);
   if (f){ focusRoom(f); return; }
-  const p = preset('plan');
-  st.tween = { t:0, dur:.7, fp:camera.position.clone(), ft:controls.target.clone(), tp:p.pos, tt:p.tgt, ff:camera.fov, tf:p.fov };
+  casaIntera('plan', .7);
 }
 /* tornando in Casa: di nuovo la scheda della stanza che si stava arredando */
 function riapri(id){
@@ -216,7 +215,7 @@ cardEl.addEventListener('touchend', e => {
   if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) stepCard(dx < 0 ? 1 : -1);
 }, { passive:true });
 
-/* un tocco breve su una stanza (non in modifica, né con le misure o il panorama) apre la scheda */
+/* un tocco breve su una stanza (non in modifica, né con le misure) apre la scheda */
 const cardRay = new THREE.Raycaster(), cardNdc = new THREE.Vector2(), cardPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.06), cardHit = new THREE.Vector3();
 let cardDown = null;
 canvas.addEventListener('pointerdown', e => { cardDown = e.isPrimary && e.button === 0 ? [e.clientX, e.clientY, performance.now()] : null; });
