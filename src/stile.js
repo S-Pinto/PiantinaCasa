@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import { $, st } from './core.js';
 import { scene, sun } from './scene.js';
 
-/* Stile della casa: «Realistico» (materiali, colori e foto dei materiali) oppure «Plastico», come il modellino
-   bianco di un architetto: tutto in bianco opaco, pavimenti appena più scuri, vetri e luci come sono.
+/* «Modellino bianco» (in Mostra): la casa come il plastico di un architetto, tutto in bianco opaco, pavimenti appena più scuri, vetri e luci come sono.
    Serve a leggere spazi e volumi senza distrarsi con colori e trame.
 
    Non tocco i materiali: a ogni mesh metto da parte il suo (userData.stileOrig) e le do uno dei tre bianchi.
@@ -67,11 +66,11 @@ function stileFrame(){
 function setStile(s){
   stile = s === 'plastico' ? 'plastico' : 'realistico';
   try { localStorage.setItem(KEY, stile); } catch(_){}
-  document.querySelectorAll('#ambStile button').forEach((/** @type {HTMLElement} */ b) => b.setAttribute('aria-pressed', String(b.dataset.stile === stile)));
+  $('optPlastico').checked = stile === 'plastico';
   applica();
 }
 function initStile(){
-  document.querySelectorAll('#ambStile button').forEach((/** @type {HTMLElement} */ b) => b.addEventListener('click', () => setStile(b.dataset.stile)));
+  $('optPlastico').addEventListener('change', e => setStile(e.target.checked ? 'plastico' : 'realistico'));
   setStile(stile);
 }
 const stileAttuale = () => stile;

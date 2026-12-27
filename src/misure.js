@@ -4,7 +4,8 @@ import { el } from './dom.js';
 import { MAING, camera, canvas, scene } from './scene.js';
 import { isH, wallT } from './model.js';
 import { OUTDOOR, SKIP, boundSegs, nomeStanza, roomWalls } from './stanze.js';
-import { controls } from './views.js';
+import { controls, dirPianta, fitShot, insets, setMode } from './views.js';
+import { apri, chiudi, registra } from './pannello.js';
 
 /* Misure: quote interne delle stanze (luce netta fra i muri), superfici, ingombro totale della casa,
    e un metro per misurare a mano fra due punti qualsiasi (muri, pavimento, arredi). */
@@ -25,12 +26,12 @@ function textSprite(text, kind){
   const hpx = kind === 'area' ? 54 : 46;
   if (!tex){
     const cv = document.createElement('canvas'), g = cv.getContext('2d');
-    const font = (kind === 'area' ? '600 ' : '700 ') + (hpx * 0.56) + 'px Figtree, system-ui, sans-serif';
+    const font = (kind === 'area' ? '600 ' : '700 ') + (hpx * 0.56) + 'px Archivo, system-ui, sans-serif';
     g.font = font;
     const w = Math.ceil(g.measureText(text).width + hpx * 0.8);
     cv.width = w; cv.height = hpx;
     g.font = font;
-    const bg = { total:'#1f5f8b', tape:'#c2410c', area:'rgba(255,255,255,.92)', wall:'#7c3aed', op:'#0f766e' }[kind] || 'rgba(22,29,37,.86)';
+    const bg = { total:'#14563f', tape:'#c2410c', area:'rgba(255,255,255,.92)', wall:'#7c3aed', op:'#0f766e' }[kind] || 'rgba(22,29,37,.86)';
     const fg = kind === 'area' ? '#1c2630' : '#ffffff';
     g.fillStyle = bg;
     const r = hpx / 2;
@@ -51,7 +52,7 @@ function textSprite(text, kind){
 /* ---------- linee di quota ---------- */
 const lineMats = {
   dim: new THREE.LineBasicMaterial({ color:'#1c2630', depthTest:false, transparent:true, opacity:.85, toneMapped:false }),
-  total: new THREE.LineBasicMaterial({ color:'#1f5f8b', depthTest:false, transparent:true, toneMapped:false }),
+  total: new THREE.LineBasicMaterial({ color:'#14563f', depthTest:false, transparent:true, toneMapped:false }),
   tape: new THREE.LineBasicMaterial({ color:'#c2410c', depthTest:false, transparent:true, toneMapped:false }),
   wall: new THREE.LineBasicMaterial({ color:'#7c3aed', depthTest:false, transparent:true, toneMapped:false }),
   op:   new THREE.LineBasicMaterial({ color:'#0f766e', depthTest:false, transparent:true, opacity:.9, toneMapped:false }),
@@ -179,32 +180,19 @@ function buildMeasures(){
 }
 
 /* ---------- pannello con l’elenco delle superfici e la scheda della stanza scelta ---------- */
-const mpanel = $('mpanel'), btnMis = $('btnMis');
 function selectRoom(id){
   selRoom = id; buildMeasures();
   if (id){ $('mroom').scrollIntoView({ block:'nearest' }); const f = st.plan.floors.find(q => q.id === id); if (f) frameRoom(f); }
 }
-/* inquadro la stanza dall’alto nella parte di vista che il pannello lascia libera (a destra, o sopra sul telefono) */
+/* inquadro la stanza dall’alto nella parte di vista che il pannello lascia libera (sopra al foglio, sul telefono) */
 function frameRoom(f){
   if (st.mode === 'walk' || st.cmpId) return;
   const xs = f.pts.map(p => X(p[0])), zs = f.pts.map(p => Z(p[1]));
   const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
-  const cr = canvas.getBoundingClientRect(), W = cr.width || 1, Hh = cr.height || 1;
-  let fx0 = 0, fx1 = W, fy0 = 64, fy1 = Hh - 40;
-  if (!mpanel.hidden){
-    const pr = mpanel.getBoundingClientRect();
-    if (pr.width < W * 0.6) fx0 = Math.max(fx0, pr.right - cr.left + 8);
-    else fy1 = Math.min(fy1, pr.top - cr.top - 8);
-  }
-  const vt = $('vtools'); if (vt && !vt.hidden){ const vr = vt.getBoundingClientRect(); if (vr.width) fx1 = Math.min(fx1, vr.left - cr.left - 8); }
-  const fw = Math.max(80, fx1 - fx0), fh = Math.max(80, fy1 - fy0);
-  const t = Math.tan(camera.fov * Math.PI / 360), m = 1.5;     /* margine attorno alla stanza, per le quote */
-  const D = Math.max(6, ((z1 - z0) * m * 1.25) / (2 * t) * Hh / fh, ((x1 - x0) * m) / (2 * t) * Hh / fw);
-  const wpp = 2 * D * t / Hh;
-  const dx = (fx0 + fx1) / 2 - W / 2, dy = (fy0 + fy1) / 2 - Hh / 2;
-  const tt = new THREE.Vector3((x0 + x1) / 2 - dx * wpp, 0, (z0 + z1) / 2 - dy * wpp * 1.1);
-  const tp = tt.clone().add(new THREE.Vector3(0, 1, 0.42).normalize().multiplyScalar(D));
-  st.tween = { t:0, dur:.8, fp:camera.position.clone(), ft:controls.target.clone(), tp, tt };
+  /* margine attorno alla stanza, per le quote; guardo dallo stesso lato della pianta (sul telefono è girata) */
+  const mx = Math.max(.6, (x1 - x0) * .18), mz = Math.max(.6, (z1 - z0) * .18), d = dirPianta(), tall = Math.abs(d.x) > Math.abs(d.z);
+  const p = fitShot(new THREE.Vector3(tall ? -.42 : 0, 1, tall ? 0 : .42).normalize(), camera.fov, false, { x0:x0 - mx, x1:x1 + mx, z0:z0 - mz, z1:z1 + mz }, insets(), 0);
+  st.tween = { t:0, dur:.8, fp:camera.position.clone(), ft:controls.target.clone(), tp:p.pos, tt:p.tgt };
 }
 function fillPanel(rooms, sel){
   const list = $('mlist'); list.textContent = '';
@@ -246,18 +234,11 @@ function fillPanel(rooms, sel){
   const open = rw.walls.filter(w => w.kind === 'open' && w.len >= 0.2).length;
   if (open) wl.append(el('li', 'note', open === 1 ? 'Un lato è aperto verso la stanza accanto.' : open + ' lati sono aperti verso le stanze accanto.'));
 }
-function setMeasures(on){
-  measOn = on; st.measOn = on;
-  btnMis.setAttribute('aria-pressed', String(on));
-  mpanel.hidden = !on;
-  if (!on) setTape(false);
-  if (on && measRev !== st.rev) buildMeasures();
-}
-btnMis.addEventListener('click', () => setMeasures(!measOn));
-$('mclose').addEventListener('click', () => setMeasures(false));
-$('mcollapse').addEventListener('click', () => {
-  const c = mpanel.dataset.collapsed === '1'; mpanel.dataset.collapsed = c ? '0' : '1';
-  $('mcollapse').setAttribute('aria-label', c ? 'Riduci' : 'Espandi');
+function setMeasures(on){ if (on) apri('mpanel'); else chiudi('mpanel'); }
+registra('mpanel', {
+  apri(){ measOn = st.measOn = true; if (measRev !== st.rev) buildMeasures(); },
+  chiudi(){ measOn = st.measOn = false; setTape(false);
+    if (selRoom){ selRoom = null; measRev = -1; if (!st.editing && st.mode !== 'walk') setMode(st.mode); } }      /* di nuovo tutta la casa */
 });
 
 /* ---------- metro: due clic, distanza in pianta (e dislivello se c’è) ---------- */

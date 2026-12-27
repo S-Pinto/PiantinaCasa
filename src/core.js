@@ -59,9 +59,12 @@ const st = {
   redraw: 12,            // fotogrammi ancora da disegnare: se la scena è ferma non ridisegno (all’avvio ne bastano pochi)
   fastMotion: false,     // su schede video lente, mentre la camera si muove salto l’occlusione ambientale
   velocita: false,       // prova velocità in corso (velocita.js)
-  quartiere: true,       // palazzi e strade intorno anche in Prospettiva (scelta nel menu)
-  pano: false,           // Panorama 3D attivo
-  foto: false            // Foto realistica aperta (foto.js disegna al posto del ciclo normale)
+  quartiere: false,      // palazzi e strade intorno anche in 3D (scelta in Mostra)
+  vuoto: false,          // niente quartiere: la casa sta su un fondo di colore pieno
+  area: 'casa',          // 'casa' | 'arreda' | 'spesa' | 'progetta' (aree.js)
+  stanza: /** @type {string | null} */ (null),     // stanza su cui si lavora, la stessa in Casa e in Arreda
+  extra: /** @type {string | null} */ (null),      // pannello aperto a mano sopra quello dell'area (pannello.js)
+  scheda: false          // in modifica: c'è una scheda da mostrare (elemento scelto o catalogo)
 };
 
 export { $, CX, CY, H, HEAD, S, SILL, WELL, X, Z, byId, clamp, clone, isRectPts, pointInPoly, polyArea, segDist, st };

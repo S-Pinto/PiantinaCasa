@@ -4,23 +4,27 @@ import { el, typing } from './dom.js';
 import { camera, canvas, scene } from './scene.js';
 import { FURN } from './furniture.js';
 import { floorElev } from './build.js';
-import { controls, fitShot, insets, setMode, updateLow } from './views.js';
+import { controls, dirPianta, fitShot, insets, preset, setMode, updateLow } from './views.js';
 import { EYE } from './walk.js';
 import { amb } from './ambiente.js';
 import { OUTDOOR, SKIP, misFmtA, nomeStanza, roomInfo, selectRoom, setMeasures } from './misure.js';
 import { roomTags } from './nomi.js';
 import { LAYERS, SYS } from './catalogo-impianti.js';
-import { setLayer } from './impianti.js';
+import { activeVar } from './model.js';
+import { spesaSum } from './spesa.js';
+import { daComprare, eur, gruppi, quanti, riga, rigaArredi } from './elenchi.js';
+import { aggiorna, registra } from './pannello.js';
+import { vaiArea } from './aree.js';
 
-/* Casa: la bussola che riporta la vista su tutta la casa, la scheda di una stanza quando la tocchi,
-   e la pagina «Casa» con le stanze e gli impianti, primo passo verso l’app per la domotica. */
+/* Casa: la bussola che riporta la vista su tutta la casa, l’elenco delle stanze
+   e la scheda di una stanza quando la tocchi. */
 
 /* ---------- bussola: la N segue il nord vero (impostato nel pannello Luce); un tocco inquadra tutta la casa ---------- */
 const compassEl = $('bussola'), needle = $('bago');
 const cmpV = new THREE.Vector3(), cmpF = new THREE.Vector3();
 let compassAng = null;
 function compassFrame(){
-  compassEl.hidden = st.mode === 'walk' || st.pano || !!st.cmpId;
+  compassEl.hidden = st.mode === 'walk' || !!st.cmpId;
   if (compassEl.hidden) return;
   /* direzione “verso l’alto dello schermo” sul piano orizzontale */
   const e = camera.matrixWorld.elements;
@@ -32,14 +36,14 @@ function compassFrame(){
   compassAng = ang;
   needle.setAttribute('transform', 'rotate(' + (ang * 180 / Math.PI).toFixed(1) + ' 24 24)');
 }
-compassEl.addEventListener('click', () => { if (st.mode === 'walk') return; closeCard(false); setMode(st.mode); });
+compassEl.addEventListener('click', () => { if (st.mode === 'walk') return; closeCard(false); if (st.editing) inquadra(null); else setMode(st.mode); });
 
 /* ---------- scheda della stanza ----------
    Un tocco su una stanza: la vista ci entra (muri a metà altezza), gli altri nomi si spengono e la scheda dice
    quanto è grande, che arredi ci sono e quanto costano, con le versioni di arredo da cambiare al volo
    e le frecce per passare alla stanza vicina. Chiudendo la vista torna dov’era. */
 const cardEl = $('rcard'), cardHl = new THREE.Group(); scene.add(cardHl);
-const hlMat = new THREE.LineBasicMaterial({ color:'#1f5f8b', depthTest:false, transparent:true, opacity:.6, toneMapped:false });
+const hlMat = new THREE.LineBasicMaterial({ color:'#14563f', depthTest:false, transparent:true, opacity:.6, toneMapped:false });
 const pickMat = new THREE.LineBasicMaterial({ color:'#e0457b', depthTest:false, transparent:true, toneMapped:false });
 let cardRoom = null, cardRev = -1, cardPick = null, cardBack = null;
 /* il nome che si legge sul cartellino */
@@ -51,9 +55,7 @@ const inRoom = (f, x, y) => pointInPoly(x, y, f.pts);
 function furnIn(f, list){ return (list || st.plan.furniture).filter(o => inRoom(f, o.x, o.y)); }
 function sysIn(f){ return (st.plan.sys || []).filter(o => inRoom(f, o.x, o.y)); }
 function countBy(list, key){ const m = {}; list.forEach(o => { const k = key(o); m[k] = (m[k] || 0) + 1; }); return m; }
-const euro = v => v.toLocaleString('it-IT', { style:'currency', currency:'EUR', maximumFractionDigits:v % 1 ? 2 : 0 });
-const furnName = o => (FURN[o.type] && FURN[o.type].n) || o.type;
-const toBuy = list => list.reduce((a, o) => a + (!o.own && o.pr > 0 ? o.pr : 0), 0);
+const chiaveGruppo = g => g.map(o => o.id).join();
 const varList = v => v.id === st.plan.active ? st.plan.furniture : (v.furniture || []);
 
 /* le stanze nell’ordine delle frecce: prima quelle di casa da ovest a est, poi balconi e veranda */
@@ -69,37 +71,29 @@ function cardRooms(){
 function fillCard(f){
   const info = roomInfo().find(r => r.f === f), out = OUTDOOR.test(f.name);
   const net = info ? info.net : polyArea(f.pts) * S * S;
-  const fl = furnIn(f), spend = toBuy(fl);
+  const fl = furnIn(f), spend = daComprare(fl);
   $('rcname').textContent = roomLabel(f);
-  $('rcsub').textContent = [misFmtA(net), fl.length ? fl.length + (fl.length === 1 ? ' arredo' : ' arredi') : 'vuota', spend ? euro(spend) + ' da comprare' : ''].filter(Boolean).join(' · ');
+  $('rcsub').textContent = [misFmtA(net), quanti(fl.length), spend ? eur(spend) : ''].filter(Boolean).join(' · ');
   /* versioni di arredo: un tocco cambia quella attiva, con il costo di questa stanza in ognuna */
   const vb = $('rcvars'); vb.textContent = '';
   const vars = st.plan.variants || [];
   vb.hidden = vars.length < 2;
   vars.forEach(v => {
     const b = el('button', 'rcvar'); b.type = 'button';
-    const on = v.id === st.plan.active, c = toBuy(furnIn(f, varList(v)));
+    const on = v.id === st.plan.active, c = daComprare(furnIn(f, varList(v)));
     b.setAttribute('aria-pressed', String(on));
-    b.append(el('span', 'vn', v.name), el('small', null, c ? euro(c) : furnIn(f, varList(v)).length + ' arredi'));
+    b.append(el('span', 'vn', v.name), el('small', null, c ? eur(c) : quanti(furnIn(f, varList(v)).length)));
     b.title = on ? 'Versione attiva' : 'Mostra la versione «' + v.name + '»';
     if (!on) b.addEventListener('click', () => document.dispatchEvent(new CustomEvent('piantina:versione', { detail:v.id })));
     vb.appendChild(b);
   });
-  /* arredi raggruppati per tipo, con il prezzo: un tocco li fa lampeggiare nella stanza */
+  /* arredi uguali su una riga sola, con il prezzo: un tocco li fa vedere nella stanza */
   const fu = $('rcfurn'); fu.textContent = '';
-  $('rcfn').textContent = fl.length ? '(' + fl.length + ')' : '';
-  const groups = {};
-  fl.forEach(o => { const n = furnName(o); (groups[n] || (groups[n] = [])).push(o); });
-  Object.keys(groups).sort((x, y) => toBuy(groups[y]) - toBuy(groups[x]) || x.localeCompare(y, 'it')).forEach(n => {
-    const g = groups[n], li = el('li'), b = el('button', 'chip'); b.type = 'button';
-    const p = toBuy(g), mine = g.every(o => o.own);
-    b.append(el('span', null, n + (g.length > 1 ? ' × ' + g.length : '')));
-    if (p) b.append(el('small', null, euro(p))); else if (mine) b.append(el('small', null, 'già c’è'));
-    b.setAttribute('aria-pressed', String(cardPick === n));
-    b.addEventListener('click', () => { cardPick = cardPick === n ? null : n; fillCard(f); });
-    li.appendChild(b); fu.appendChild(li);
+  gruppi(fl).forEach(g => {
+    const k = chiaveGruppo(g), r = rigaArredi(g, () => { cardPick = cardPick === k ? null : k; fillCard(f); });
+    r.firstElementChild.setAttribute('aria-pressed', String(cardPick === k)); fu.append(r);
   });
-  if (!fl.length) fu.appendChild(el('li', 'note', st.viewOnlyFile ? 'Nessun arredo in questa stanza.' : 'Nessun arredo in questa stanza: aggiungili da Modifica › Arredi.'));
+  if (!fl.length) fu.appendChild(el('li', 'note', st.viewOnlyFile ? 'Nessun arredo in questa stanza.' : 'Nessun arredo in questa stanza: con Arreda ne aggiungi dal catalogo.'));
   /* misure e impianti, piegati sotto */
   const tots = $('rctots'); tots.textContent = '';
   const tile = (k, v) => { const d = el('div'); d.append(el('span', 'k', k), el('b', null, v)); tots.appendChild(d); };
@@ -116,7 +110,7 @@ function fillCard(f){
     li.append(dot, el('span', 'mn', LAYERS[L].n + ': ' + Object.keys(c).map(n => n + (c[n] > 1 ? ' × ' + c[n] : '')).join(', ')));
     su.appendChild(li);
   });
-  if (!sl.length) su.appendChild(el('li', 'note', 'Ancora nessuna presa, luce o sensore: aggiungili da Modifica › Impianti.'));
+  if (!sl.length) su.appendChild(el('li', 'note', 'Ancora nessuna presa, luce o sensore: si mettono da Progetta › Impianti.'));
   const rooms = cardRooms();
   $('rcprev').disabled = $('rcnext').disabled = rooms.length < 2;
   cardRev = st.rev;
@@ -129,7 +123,7 @@ function drawHl(f, fl){
   cardHl.children.slice().forEach((/** @type {any} */ o) => { cardHl.remove(o); if (o.geometry !== boxGeo) o.geometry.dispose(); });
   const p = f.pts.map(q => new THREE.Vector3(X(q[0]), 0.14, Z(q[1]))); p.push(p[0].clone());
   const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(p), hlMat); ln.renderOrder = 12; cardHl.add(ln);
-  if (cardPick) fl.filter(o => furnName(o) === cardPick).forEach(o => {
+  if (cardPick) fl.filter(o => cardPick.split(',').includes(o.id)).forEach(o => {
     const d = FURN[o.type] || {}, b = new THREE.LineSegments(boxGeo, pickMat);
     b.scale.set(o.w + .06, Math.max(o.h, .05) + .06, o.d + .06);
     b.position.set(X(o.x), floorElev(o.x, o.y) + (d.z || 0) + o.h / 2, Z(o.y)); b.rotation.y = -o.rot * Math.PI / 180;
@@ -146,13 +140,10 @@ function focusRoom(f){
   /* un po’ di margine intorno: nelle stanze piccole (cucina, bagno) la camera non finisce dentro ai pensili */
   const mx = Math.max(.8, (Math.max(...xs) - Math.min(...xs)) * .12), mz = Math.max(.8, (Math.max(...zs) - Math.min(...zs)) * .12);
   const box = { x0:Math.min(...xs) - mx, x1:Math.max(...xs) + mx, z0:Math.min(...zs) - mz, z1:Math.max(...zs) + mz };
-  const ins = insets(), cr = canvas.getBoundingClientRect(), pr = cardEl.getBoundingClientRect();
-  if (pr.width && pr.width < cr.width * .6) ins.l = Math.max(ins.l, pr.right - cr.left + 10);
-  else if (pr.height) ins.b = Math.max(ins.b, cr.bottom - pr.top + 10);
-  ins.t += 6;
+  const ins = insets(); ins.t += 6;
   const cur = camera.position.clone().sub(controls.target);
   let dir, fov = camera.fov, top = st.mode === 'plan';
-  if (top) dir = cur.normalize();
+  if (top) dir = dirPianta();
   else {
     const az = Math.atan2(cur.x, cur.z), elv = 52 * Math.PI / 180;
     dir = new THREE.Vector3(Math.sin(az) * Math.cos(elv), Math.sin(elv), Math.cos(az) * Math.cos(elv));
@@ -162,18 +153,33 @@ function focusRoom(f){
   st.tween = { t:0, dur:.8, fp:camera.position.clone(), ft:controls.target.clone(), tp:p.pos, tt:p.tgt, ff:camera.fov, tf:fov };
 }
 
+/* in modifica (vista dall'alto): inquadra la stanza scelta, o tutta la casa */
+function inquadra(id){
+  const f = id && st.plan.floors.find(q => q.id === id);
+  if (f){ focusRoom(f); return; }
+  const p = preset('plan');
+  st.tween = { t:0, dur:.7, fp:camera.position.clone(), ft:controls.target.clone(), tp:p.pos, tt:p.tgt, ff:camera.fov, tf:p.fov };
+}
+/* tornando in Casa: di nuovo la scheda della stanza che si stava arredando */
+function riapri(id){
+  const f = st.plan.floors.find(q => q.id === id); if (!f) return;
+  openCard(f);
+  const p = preset(st.mode); cardBack = { pos:p.pos, tgt:p.tgt, fov:p.fov, mode:st.mode };
+}
 function openCard(f){
   if (!cardRoom) cardBack = st.mode === 'walk' ? null : { pos:camera.position.clone(), tgt:controls.target.clone(), fov:camera.fov, mode:st.mode };
   if (cardRoom !== f) cardPick = null;
-  cardRoom = f; st.cardOpen = true;
-  cardEl.hidden = false; document.body.dataset.card = '1';
+  cardRoom = f; st.cardOpen = true; st.stanza = f.id; st.extra = null; st.area = 'casa'; aggiorna();
+  document.body.dataset.card = '1'; cardEl.querySelector('.pcorpo').scrollTop = 0;
   fillCard(f);
   st.roomFocus = true; updateLow();
   focusRoom(f);
 }
-function closeCard(back){
+/* tieni: la stanza resta scelta anche a scheda chiusa (si va ad arredarla) */
+function closeCard(back, tieni){
   const was = !!cardRoom;
-  cardEl.hidden = true; cardRoom = null; cardPick = null; st.cardOpen = false; document.body.dataset.card = '0';
+  if (was && !tieni && !st.editing) st.stanza = null;
+  cardRoom = null; cardPick = null; st.cardOpen = false; aggiorna(); document.body.dataset.card = '0';
   cardHl.children.slice().forEach((/** @type {any} */ o) => { cardHl.remove(o); if (o.geometry !== boxGeo) o.geometry.dispose(); });
   if (st.roomFocus){ st.roomFocus = false; updateLow(); }
   /* la vista torna dov’era prima di entrare nella stanza */
@@ -192,6 +198,7 @@ $('rcclose').addEventListener('click', () => closeCard());
 $('rcprev').addEventListener('click', () => stepCard(-1));
 $('rcnext').addEventListener('click', () => stepCard(1));
 $('rcmis').addEventListener('click', () => { const f = cardRoom; closeCard(false); if (!f) return; setMeasures(true); selectRoom(f.id); });
+$('rcarreda').addEventListener('click', () => vaiArea('arreda'));
 $('rcwalk').addEventListener('click', () => {
   const f = cardRoom; closeCard(false); if (!f) return;
   let x = 0, y = 0; f.pts.forEach(p => { x += p[0]; y += p[1]; }); x /= f.pts.length; y /= f.pts.length;
@@ -203,7 +210,7 @@ window.addEventListener('keydown', e => {
 });
 /* sul telefono: scorrendo la scheda di lato si passa alla stanza vicina */
 let swipe = null;
-cardEl.addEventListener('touchstart', e => { const t = e.touches[0]; swipe = e.touches.length === 1 && !e.target.closest('.rcfurn,.rcvars') ? [t.clientX, t.clientY] : null; }, { passive:true });
+cardEl.addEventListener('touchstart', e => { const t = e.touches[0]; swipe = e.touches.length === 1 && !e.target.closest('.rcvars') ? [t.clientX, t.clientY] : null; }, { passive:true });
 cardEl.addEventListener('touchend', e => {
   if (!swipe) return; const t = e.changedTouches[0], dx = t.clientX - swipe[0], dy = t.clientY - swipe[1]; swipe = null;
   if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) stepCard(dx < 0 ? 1 : -1);
@@ -214,7 +221,7 @@ const cardRay = new THREE.Raycaster(), cardNdc = new THREE.Vector2(), cardPlane 
 let cardDown = null;
 canvas.addEventListener('pointerdown', e => { cardDown = e.isPrimary && e.button === 0 ? [e.clientX, e.clientY, performance.now()] : null; });
 canvas.addEventListener('pointerup', e => {
-  if (!cardDown || !st.plan || st.editing || st.measOn || st.pano || st.mode === 'walk' || st.cmpId) return;
+  if (!cardDown || !st.plan || st.editing || st.measOn || st.mode === 'walk' || st.cmpId) return;
   if (Math.hypot(e.clientX - cardDown[0], e.clientY - cardDown[1]) > 6 || performance.now() - cardDown[2] > 600) return;
   const r = canvas.getBoundingClientRect();
   cardNdc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -227,61 +234,35 @@ canvas.addEventListener('pointerup', e => {
   if (!best || best === cardRoom) closeCard(); else openCard(best);
 });
 
-/* ---------- pagina «Casa» ---------- */
-const homeEl = $('home');
-const HOME_TILES = [
-  { n:'Luci', t:['luce_soff', 'luce_par', 'rele'], l:'el', d:'punti luce e relè' },
-  { n:'Prese', t:['presa', 'schuko', 'presa_usb', 'presa_ded', 'presa_tv', 'presa_lan'], l:'el', d:'prese' },
-  { n:'Telecamere', t:['cam', 'citofono'], l:'dom', d:'telecamere e videocitofono' },
-  { n:'Sicurezza', t:['pir', 'contatto', 'fumo', 'gas', 'allag', 'sirena'], l:'dom', d:'sensori e sirena' },
-  { n:'Clima', t:['clima', 'radiatore', 'caldaia'], l:'h2o', d:'termostati, radiatori, caldaia' },
-  { n:'Tapparelle', t:['tapparella'], l:'dom', d:'attuatori' },
-  { n:'Consumi', t:['energia', 'quadro'], l:'el', d:'misuratori e quadro' },
-  { n:'Rete', t:['hub', 'ap'], l:'dom', d:'hub e Wi-Fi' }
-];
-function fillHome(){
-  const rooms = roomInfo(), tin = rooms.filter(r => !r.out).reduce((a, r) => a + r.net, 0), tout = rooms.filter(r => r.out).reduce((a, r) => a + r.net, 0);
-  const tags = roomTags();
-  const stats = $('hstats'); stats.textContent = '';
-  const stat = (k, v) => { const d = el('div'); d.append(el('span', 'k', k), el('b', null, v)); stats.appendChild(d); };
-  stat('Superficie interna', misFmtA(tin)); stat('Balconi e veranda', misFmtA(tout));
-  stat('Stanze', String(tags.filter(t => !OUTDOOR.test(t.name)).length)); stat('Arredi', String(st.plan.furniture.length));
-  const grid = $('hrooms'); grid.textContent = '';
-  tags.slice().sort((a, b) => Number(OUTDOOR.test(a.name)) - Number(OUTDOOR.test(b.name)) || b.area - a.area).forEach(t => {
-    const f = st.plan.floors.find(q => q.name && !SKIP.test(q.name) && pointInPoly(t.x, t.y, q.pts)); if (!f) return;
-    const b = el('button', 'hroom'); b.type = 'button';
-    b.append(el('b', null, t.name), el('span', null, t.sub || ''));
-    const nf = furnIn(f).length; if (nf) b.appendChild(el('small', null, nf + (nf === 1 ? ' arredo' : ' arredi')));
-    b.addEventListener('click', () => { showHome(false); if (st.mode === 'walk') setMode('orbit'); openCard(f); });
-    grid.appendChild(b);
+/* ---------- «Le stanze»: l'elenco da cui si comincia ---------- */
+let elencoRev = -1;
+function fillStanze(){
+  elencoRev = st.rev;
+  const info = roomInfo(), somma = out => info.filter(r => r.out === out).reduce((a, r) => a + r.net, 0);
+  $('stsub').textContent = misFmtA(somma(false)) + ' interni, ' + misFmtA(somma(true)) + ' di balconi e veranda';
+  const ul = $('stlista'); ul.textContent = '';
+  cardRooms().forEach(f => {
+    const i = info.find(r => r.f === f), fl = furnIn(f), buy = fl.filter(o => !o.own), con = buy.filter(o => o.pr > 0).length, p = daComprare(fl);
+    ul.append(riga({ nome:roomLabel(f), sotto:misFmtA(i ? i.net : 0) + ' · ' + quanti(fl.length), valore:p ? eur(p) : '',
+      nota:!fl.length ? '' : !buy.length ? 'C’è già tutto' : con ? con + ' di ' + buy.length + ' con prezzo' : '', ok:!!con, freccia:true, fn:() => openCard(f) }));
   });
-  const sys = st.plan.sys || [], tiles = $('htiles'); tiles.textContent = '';
-  HOME_TILES.forEach(T => {
-    const n = sys.filter(o => T.t.includes(o.t)).length;
-    const b = el('button', 'htile'); b.type = 'button';
-    const dot = el('span', 'sdot'); dot.style.background = LAYERS[T.l].c;
-    const head = el('div', 'hth'); head.append(dot, el('b', null, T.n));
-    b.append(head, el('span', 'hn', n ? n + ' nel progetto' : 'Da progettare'), el('small', null, n ? T.d : 'Aggiungili da Modifica › Impianti'), el('span', 'hst', 'Non ancora collegato'));
-    b.addEventListener('click', () => { showHome(false); setLayer(T.l, true); });
-    tiles.appendChild(b);
-  });
+  const s = spesaSum(activeVar(st.plan));
+  $('sttot').textContent = s.tot ? eur(s.tot) : '';
+  $('stnota').textContent = s.priced ? s.priced + ' arredi su ' + s.buy + ' con il prezzo' : 'Nessun prezzo ancora inserito';
 }
-function showHome(on){
-  homeEl.hidden = !on; $('btnHome').setAttribute('aria-pressed', String(on));
-  if (on){ closeCard(); fillHome(); $('hclose').focus(); }
-}
-$('btnHome').addEventListener('click', () => showHome(homeEl.hidden));
-$('hclose').addEventListener('click', () => showHome(false));
-homeEl.addEventListener('click', e => { if (e.target === homeEl) showHome(false); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape'){ if (!homeEl.hidden) showHome(false); else if (!cardEl.hidden) closeCard(); } });
+$('stspesa').addEventListener('click', () => vaiArea('spesa'));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && cardRoom && !st.extra) closeCard(); });
 
 function casaFrame(){
   compassFrame();
-  if (!cardEl.hidden && (st.editing || st.measOn || st.mode === 'walk' || st.pano || st.cmpId)) closeCard(false);
+  if (cardRoom && st.measOn){ const id = cardRoom.id; closeCard(false); selectRoom(id); }      /* Misure dalla scheda: i muri di quella stanza */
+  if (cardRoom && (st.editing || st.mode === 'walk' || st.cmpId)) closeCard(false);
   if (cardRoom && !st.plan.floors.includes(cardRoom)) closeCard(false);
   if (cardRoom && cardBack && cardBack.mode !== st.mode) closeCard(false);     /* Prospettiva ↔ Pianta: la nuova vista inquadra tutta la casa */
   if (cardRoom && cardRev !== st.rev) fillCard(cardRoom);     /* cambio di versione o arredi spostati: la scheda si aggiorna */
-  cardHl.visible = !cardEl.hidden;
+  cardHl.visible = !!cardRoom;
+  if (elencoRev !== st.rev && !st.drag && !$('stanze').hidden) fillStanze();
 }
+registra('stanze', { apri:() => { if (st.plan) fillStanze(); } });
 
-export { casaFrame, roomLabel };
+export { cardRooms, casaFrame, closeCard, furnIn, inquadra, riapri, roomLabel };

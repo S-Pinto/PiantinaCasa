@@ -7,29 +7,13 @@ import { controls, preset, setHint } from './views.js';
 import { flash, mutate, setEditing } from './editor.js';
 import { refreshProps } from './props.js';
 import { scheduleSave } from './storage.js';
-import { toggleSysMenu } from './impianti.js';
-import { eur, openSpesa, spesaSum } from './spesa.js';
-
-/* ---------- menu opzioni ---------- */
-const menuEl = $('menu'), btnMenu = $('btnMenu');
-function toggleMenu(open){ menuEl.hidden = !open; btnMenu.setAttribute('aria-expanded', String(open)); if (open) toggleVar(false); }
-btnMenu.addEventListener('click', () => { if (menuEl.hidden) toggleSysMenu(false); toggleMenu(menuEl.hidden); });
-document.addEventListener('pointerdown', e => {
-  if (!menuEl.hidden && !menuEl.contains(e.target) && !btnMenu.contains(e.target)) toggleMenu(false);
-});
-window.addEventListener('keydown', e => { if (e.key === 'Escape' && !menuEl.hidden) toggleMenu(false); });
+import { spesaSum } from './spesa.js';
+import { eur, quanti } from './elenchi.js';
+import { aggiorna, narrowUI, registra } from './pannello.js';
 
 /* ---------- versioni di arredo ---------- */
-const vpanel = $('vpanel'), btnVar = $('btnVar');
-function toggleVar(open){
-  vpanel.hidden = !open; btnVar.setAttribute('aria-expanded', String(open));
-  if (open){ toggleMenu(false); toggleSysMenu(false); renderVarPanel(); }
-}
-btnVar.addEventListener('click', () => toggleVar(vpanel.hidden));
-document.addEventListener('pointerdown', e => {
-  if (!vpanel.hidden && !vpanel.contains(e.target) && !btnVar.contains(e.target)) toggleVar(false);
-});
-window.addEventListener('keydown', e => { if (e.key === 'Escape' && !vpanel.hidden) toggleVar(false); });
+const vpanel = $('vpanel'), vcorpo = $('vcorpo');
+registra('vpanel', { apri:() => renderVarPanel() });
 
 function switchVariant(id){
   if (id === st.plan.active || !st.plan.variants.some(v => v.id === id)) return;
@@ -75,6 +59,8 @@ function setCompare(id){
   st.cmpId = (id && id !== st.plan.active && st.plan.variants.some(v => v.id === id)) ? id : null;
   if (st.cmpId && st.editing) setEditing(false);
   syncVariants();
+  if (st.cmpId && narrowUI()) st.extra = null;      /* sul telefono il pannello coprirebbe metà del confronto */
+  aggiorna();
   if (!st.cmpId) resize();
   setHint();
   if (st.mode !== 'walk'){            /* reinquadro la casa per la nuova forma della vista */
@@ -82,11 +68,12 @@ function setCompare(id){
     st.tween = { t:0, dur:.7, fp:camera.position.clone(), ft:controls.target.clone(), tp:p.pos, tt:p.tgt, ff:camera.fov, tf:p.fov };
   }
 }
+$('cmpx').addEventListener('click', () => setCompare(null));
 /* Chiamata a ogni ricostruzione: aggiorna etichetta, confronto e pannello */
 function syncVariants(){
   const a = activeVar(st.plan);
   $('varLbl').textContent = a.name;
-  btnVar.title = 'Versione di arredo: ' + a.name;
+  $('btnVar').title = 'Versione di arredo: ' + a.name;
   if (st.cmpId && (st.cmpId === st.plan.active || !st.plan.variants.some(v => v.id === st.cmpId))) st.cmpId = null;
   if (st.cmpId) buildCmp(); else { clearGroup(CMPG.f); clearGroup(CMPG.w); clearGroup(CMPG.u); }
   $('cmpui').hidden = !st.cmpId;
@@ -96,23 +83,20 @@ function syncVariants(){
 function renderVarPanel(focusName){
   if (vpanel.hidden) return;
   const ro = st.viewOnlyFile;
-  vpanel.textContent = '';
-  const add = n => vpanel.appendChild(n);
-  add(section('Versioni di arredo'));
+  vcorpo.textContent = '';
+  const add = n => vcorpo.appendChild(n);
   const list = el('div','vlist');
   st.plan.variants.forEach(v => {
     const b = el('button','vrow'); b.type = 'button';
     b.setAttribute('aria-pressed', String(v.id === st.plan.active));
     const n = v.id === st.plan.active ? st.plan.furniture.length : (v.furniture || []).length;
     const sp = spesaSum(v);
-    b.append(el('span','vn', v.name), el('span','vc', n === 1 ? '1 arredo' : n + ' arredi'));
+    b.append(el('span','vn', v.name), el('span','vc', quanti(n)));
     if (sp.tot > 0) b.append(el('span','vp', eur(sp.tot)));
     b.addEventListener('click', () => switchVariant(v.id));
     list.appendChild(b);
   });
   add(list);
-  const lb = btn('Lista della spesa', () => openSpesa(st.plan.active), 'primary'); lb.style.width = '100%'; lb.style.marginTop = '8px';
-  add(lb);
   if (!ro){
     const nm = txtIn(activeVar(st.plan).name, v => { if (v) mutate(() => { activeVar(st.plan).name = v; }); });
     add(fld('Nome', nm));
@@ -134,7 +118,7 @@ function renderVarPanel(focusName){
     add(cb);
   }
   add(note('Muri, porte, finestre e forma delle stanze sono uguali in tutte le versioni. Cambiano arredi, pavimenti, colori e rivestimenti.' +
-    (ro ? '' : ' Per modificare la versione attiva usa Modifica.')));
+    (ro ? '' : ' In Arreda e Progetta modifichi la versione attiva.')));
 }
 
-export { setCompare, syncVariants, toggleMenu, toggleVar };
+export { setCompare, syncVariants };

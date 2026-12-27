@@ -7,7 +7,7 @@ import { getHandles, selItem, snapLines } from './editor.js';
 import { sysOverlay } from './impianti.js';
 
 /* ---------- evidenziazioni 3D ---------- */
-const ACC = 0x2f8fff, ORG = 0xff9f1a, SNAPC = 0xff2d8a;
+const ACC = 0x1fa06e, ORG = 0xff9f1a, SNAPC = 0xff2d8a;
 const ovMat = (c,o) => new THREE.MeshBasicMaterial({ color:c, transparent:true, opacity:o, depthTest:false, side:THREE.DoubleSide });
 function ovRot(cx, cy, wp, hp, rot, h, c, o){
   const m = new THREE.Mesh(new THREE.BoxGeometry(wp*S, h, hp*S), ovMat(c, o));

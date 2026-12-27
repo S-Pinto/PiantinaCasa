@@ -16,10 +16,14 @@ import { measFrame } from './misure.js';
 import { namesFrame } from './nomi.js';
 import { sunFrame } from './sole.js';
 import { casaFrame } from './casa.js';
-import { initPano } from './panorama.js';
 import { hoverSys, initImpianti, updSysSprites } from './impianti.js';
 import { initPwa } from './pwa.js';
-import { fotoFrame, initFoto } from './foto.js';
+import { aggiorna } from './pannello.js';
+import { initAree } from './aree.js';
+import { arredaFrame } from './arreda.js';
+import { miniFrame } from './miniature.js';
+import { spesaFrame } from './spesa.js';
+import './immagine.js';
 import { indietroFrame, initIndietro } from './indietro.js';
 import { initStile, stileFrame } from './stile.js';
 import { velocitaFrame } from './velocita.js';
@@ -64,18 +68,16 @@ canvas.addEventListener('pointercancel', e => { if (!st.plan) return; walkPointe
 
 /* ------------------------- Ciclo di render ------------------------- */
 
-const vtoolsEl = $('vtools');
 const timer = new THREE.Timer();
 timer.connect(document);      /* niente salto di tempo quando la scheda torna visibile */
-/* Il quartiere serve a capire luce e vista: in passeggiata, nel panorama e in Prospettiva (si può spegnere dal menu).
+/* Il quartiere serve a capire luce e vista: in passeggiata e, se lo si accende da Mostra, in 3D.
    In Pianta e in Modifica coprirebbe solo la lettura della casa, e pesa tre quarti dei triangoli. */
-const conQuartiere = () => st.mode === 'walk' || st.pano || st.mode === 'orbit' && !st.editing && st.quartiere;
+const conQuartiere = () => st.mode === 'walk' || st.mode === 'orbit' && !st.editing && st.quartiere;
 function ease(t){ return t<.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2,3)/2; }
 function frame(time){
   timer.update(time);
   const passato = timer.getDelta(), dt = Math.min(passato, .05);
   if (st.velocita) velocitaFrame(passato * 1000);
-  if (st.foto){ fotoFrame(); requestAnimationFrame(frame); return; }      /* Foto realistica: disegna lei */
   if (st.tween){
     st.tween.t += dt / st.tween.dur;
     const k = ease(Math.min(1, st.tween.t));
@@ -103,9 +105,10 @@ function frame(time){
   namesFrame();
   sunFrame();
   casaFrame();
+  arredaFrame();
+  spesaFrame();
   stileFrame();
   indietroFrame();
-  vtoolsEl.hidden = st.editing;
   /* Piano vicino della camera: da lontano (prospettiva, pianta) lo allontano insieme alla camera.
      La precisione della profondità dipende da lui: con 20 cm fisso, a 60 m di distanza due facce a 1 mm
      non si distinguevano più e sul telefono mobili e muri «farfallavano». In passeggiata resta vicino. */
@@ -129,6 +132,7 @@ function frame(time){
     /* fermi: un ultimo fotogramma a risoluzione piena */
     if (st.cmpId) renderSplit(); else renderView();
   } else if (time - mossoT > 350) preparaIntanto();
+  if (time - mossoT > 200) miniFrame();
   requestAnimationFrame(frame);
 }
 let mossoT = 0, lastMoveT = 0, occlusione = creaOcclusione(), lastQ = '';
@@ -191,8 +195,6 @@ function start(){
   st.tween = null; controls.update();
   histBtns();
   initAmbiente();
-  initPano();
-  initFoto();
   initStile();
   initRoof();
   /* tutto quello che il primo fotogramma costruirebbe (luci di casa, quartiere, tetto) lo preparo subito,
@@ -201,13 +203,15 @@ function start(){
   prewarm().then(() => frame());
   initStorage();
   initIndietro();
+  initAree();
+  aggiorna();
   initArtifact();
   initPwa();
 }
 async function boot(){
   /* attendo il font per le etichette (con tempo massimo) mentre carico la piantina */
   const font = (document.fonts && document.fonts.load)
-    ? Promise.race([ document.fonts.load('700 84px Figtree'), new Promise(r => setTimeout(r, 1500)) ]).catch(() => {})
+    ? Promise.race([ document.fonts.load('600 84px Archivo'), new Promise(r => setTimeout(r, 1500)) ]).catch(() => {})
     : Promise.resolve();
   const ok = await loadPlan();
   await font;

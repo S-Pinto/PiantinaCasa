@@ -372,8 +372,8 @@ function labelTexture(text, color){
   if (labelTexCache[key]) return labelTexCache[key];
   const cv = document.createElement('canvas'); cv.width = 768; cv.height = 192;
   const cx = cv.getContext('2d');
-  let size = 84; cx.font = '700 ' + size + 'px Figtree, system-ui, sans-serif';
-  while (cx.measureText(text).width > 730 && size > 20){ size -= 4; cx.font = '700 ' + size + 'px Figtree, system-ui, sans-serif'; }
+  let size = 84; cx.font = '700 ' + size + 'px Archivo, system-ui, sans-serif';
+  while (cx.measureText(text).width > 730 && size > 20){ size -= 4; cx.font = '700 ' + size + 'px Archivo, system-ui, sans-serif'; }
   cx.textAlign = 'center'; cx.textBaseline = 'middle';
   if (!/^rgba\(244/.test(color)){      /* alone chiaro: il nome si legge anche sul parquet scuro */
     cx.lineJoin = 'round'; cx.lineWidth = size * 0.16; cx.strokeStyle = 'rgba(255,255,255,.75)'; cx.strokeText(text, cv.width/2, cv.height/2 + 4);
@@ -495,8 +495,9 @@ function holedPlane(poly, y, m){
   const mesh = new THREE.Mesh(g, m); mesh.position.y = y; mesh.receiveShadow = true;
   return mesh;
 }
-const plate = holedSlab(rectPoly(X(-130), X(830), Z(20), Z(450)), -0.4, -0.02, mat('#d7dee4')); staticG.add(plate);
-const road  = box(-130,830,378,450,-0.05,-0.01,mat('#a9b3bc'),staticG,false,true);
+/* senza il quartiere intorno: un piano che non si vede e raccoglie solo l'ombra della casa */
+const suolo = new THREE.Mesh(new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity:.16, depthWrite:false }));
+suolo.position.y = -.4; suolo.receiveShadow = true; staticG.add(suolo);
 /* Scala condominiale: dal pianerottolo (al livello del pavimento di casa) scende nel pozzo accanto
    all’ascensore, gira con i gradini a ventaglio, corre lungo il muro ovest e rigira sotto il pianerottolo */
 function stairStep(pts, y0, y1){
@@ -556,7 +557,7 @@ const wellMat = mat('#e6e2da'), railMat = mat('#4a5058', { roughness:.45, metaln
   rail(W.x1 + 1, W.x1 + 2.2, W.y0, yS);
   collide(W.x0, W.x1 + 2.2, W.y0, yS, staticColliders);
 })();
-plate.userData.keep = road.userData.keep = true;     /* si accendono e spengono col contesto */
+suolo.userData.keep = true;     /* si accendono e spengono col contesto */
 mergeStatic(staticG);
 
-export { buildCmp, clearGroup, colliders, floorElev, holedPlane, holedSlab, labelTexture, labelWpx, plate, rebuild, rebuildFurn, road };
+export { buildCmp, clearGroup, colliders, floorElev, holedPlane, holedSlab, labelTexture, labelWpx, rebuild, rebuildFurn, suolo };

@@ -41,8 +41,7 @@ export async function controlloTelefono(env, soglie, solo){
   await Promise.all([
     prova('gesti e tasto Indietro', async ({ ctx, page, ok }) => {
       const d = await dita(ctx, page);
-      await premi(page, '#btnEdit'); await page.evaluate(() => import('./src/editor.js').then(m => m.setTool('select'))); await ferma(page, 1000);
-      await page.evaluate(() => [...document.querySelectorAll('#levels button')].find(b => /Arredi/.test(b.textContent))?.click()); await ferma(page, 400);
+      await premi(page, '[data-area=arreda]'); await ferma(page, 1000);
       const ids = await page.evaluate(() => window.__piantina.plan.furniture.filter(f => f.w * f.d > 1).slice(0, 6).map(f => f.id)), prima = await mobili(page);
       for (const id of ids){ const q = await schermo(page, id); await d.trascina(q, 30, 20); await d.trascina([q[0] + 30, q[1] + 20], -30, -20); }
       ok(prima === await mobili(page), 'scorrendo la pianta si sposta un mobile');
@@ -56,7 +55,7 @@ export async function controlloTelefono(env, soglie, solo){
       ok(visti.join(', ') === 'modifica con scelta, modifica, vista', `Indietro non chiude un livello per volta (${visti.join(', ')})`);
     }),
     prova('porte e mobili', async ({ page, ok }) => {
-      await premi(page, '#btnEdit'); await ferma(page, 600);
+      await premi(page, '[data-area=progetta]'); await ferma(page, 600);
       const e = await page.evaluate(async () => {
         const ed = await import('./src/editor.js'), { st } = await import('./src/core.js'), p = st.plan;
         const freccia = (n, key) => { for (let i = 0; i < n; i++) window.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey:true, bubbles:true })); };

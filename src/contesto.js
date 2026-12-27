@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WELL, X, Z, st } from './core.js';
 import { labelsG, scene } from './scene.js';
-import { holedPlane, holedSlab, labelTexture, plate, road } from './build.js';
+import { holedPlane, holedSlab, labelTexture, suolo } from './build.js';
 import { bakeUvTransforms, mergeDeep } from './prestazioni.js';
 import { ambState } from './ambiente.js';
 import { plantTrees, seedRng } from './verde.js';
@@ -651,7 +651,7 @@ function contextFrame(on){
     mergeDeep(ctxG); ctxBuilt = true;
   }
   if (on !== ctxOn){
-    ctxOn = on; ctxG.visible = on; plate.visible = road.visible = !on;
+    ctxOn = on; ctxG.visible = on; suolo.visible = !on; st.vuoto = !on;
     ctxRev = -1; st.shadowDirty = true;
   }
   const ni = ambState.night * ambState.night * 0.3;

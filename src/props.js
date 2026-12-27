@@ -8,24 +8,21 @@ import { activeVar, isH } from './model.js';
 import { labelWpx } from './build.js';
 import { setHint } from './views.js';
 import { dilloScontri, limitiMuro, scontri, trattoDi } from './spazio.js';
-import { clearTxt, clearances, controllaPosto, deleteSel, flash, misuraArredo, duplicateSel, fmtLen, furnHalf, mutate, obstacleFaces, revealSel, rightAngle, selItem, selectStacked, setSel, splitRail, wallGaps } from './editor.js';
+import { clearTxt, clearances, controllaPosto, deleteSel, flash, misuraArredo, duplicateSel, fmtLen, furnHalf, mutate, obstacleFaces, rightAngle, selItem, selectStacked, setSel, setTool, splitRail, wallGaps } from './editor.js';
 import { RUNK, SYS } from './catalogo-impianti.js';
 import { buildRunCatalog, buildSysCatalog, runKind, setCatLayer, sysProps, sysType } from './impianti.js';
 import { buildGroupPanel, wallGroupLinks } from './gruppi.js';
-import { eur, spesaSum } from './spesa.js';
+import { spesaSum } from './spesa.js';
+import { eur } from './elenchi.js';
+import { miniTipo } from './miniature.js';
+import { aggiorna, altezza, narrowUI } from './pannello.js';
 
 /* ---------- scheda delle proprietà ---------- */
-const propsEl = $('props'), sheetEl = $('sheet'), actsEl = $('sacts'), stackEl = $('sstack');
+const propsEl = $('props'), actsEl = $('sacts'), stackEl = $('sstack');
 
-/* Sul telefono la scheda sta in basso sopra la pianta: quando scegli qualcosa resta ridotta a una riga
-   (nome e pulsanti principali), così l'arredo si vede e si trascina; le altre opzioni si aprono col titolo. */
-const narrowUI = () => !!(window.matchMedia && matchMedia('(max-width:719px)').matches);
-function setSheetCollapsed(c){
-  sheetEl.dataset.collapsed = c ? '1' : '0';
-  $('scollapse').setAttribute('aria-label', c ? 'Apri la scheda' : 'Riduci la scheda');
-  $('scollapse').title = c ? 'Altre opzioni' : 'Riduci';
-  $('scollapse').style.transform = c ? 'rotate(180deg)' : '';
-}
+/* Sul telefono la scheda sta nel foglio in basso: quando scegli qualcosa resta bassa (nome e pulsanti principali),
+   così l'arredo si vede e si trascina; le altre opzioni si aprono tirandola su o toccando il titolo. */
+const setSheetCollapsed = c => altezza(c ? 'basso' : 'meta');
 let sheetKey = '';
 
 const PALETTE = ['#ffffff','#efede8','#e6d9c3','#d3bf9a','#c4a98a','#b9c7b2','#9db4c9','#d5dde2','#9aa5b1','#69707b','#3a4048','#1d252d','#d98b73','#a63a2b','#2f6f8f','#4b7f52','#e2bd4f','#e8c6c6'];
@@ -159,10 +156,9 @@ function buildCatalog(){
   });
   propsEl.append(q, chips);
   order.forEach(c => {
-    const head = section(c), row = el('div','tex');
+    const head = section(c), row = el('div','griglia');
     cats[c].forEach(k => {
-      const b = el('button','tx none', FURN[k].n); b.type = 'button'; b.dataset.k = norm(FURN[k].n + ' ' + k + ' ' + c);
-      b.style.height = 'auto'; b.style.padding = '12px 4px'; b.style.lineHeight = '1.15';
+      const b = el('button','cat'); b.type = 'button'; b.append(miniTipo(k), el('span', null, FURN[k].n)); b.dataset.k = norm(FURN[k].n + ' ' + k + ' ' + c);
       b.setAttribute('aria-pressed', String(k === st.furnType));
       b.addEventListener('click', () => { st.furnType = k; furnCat = c; furnQuery = ''; refreshProps(); if (narrowUI()) setSheetCollapsed(true); });
       row.appendChild(b);
@@ -196,11 +192,15 @@ function refreshProps(){
   propsEl.textContent = ''; actsEl.textContent = ''; stackEl.textContent = ''; stackEl.hidden = true;
   const it = (st.editing && st.tool === 'select') ? selItem() : null;
   const cat = st.editing && st.tool === 'furn', gcat = st.editing && st.tool === 'groups' && !!st.wset, scat = st.editing && st.tool === 'sys', rcat = st.editing && st.tool === 'run';
-  sheetEl.hidden = !(it || cat || gcat || scat || rcat);
+  st.scheda = !!(it || cat || gcat || scat || rcat);
   const key = it ? it.type + ':' + st.sel.id + ':' + (st.sel.i || 0) : cat ? 'cat' : gcat ? 'gcat' : scat ? 'scat' : rcat ? 'rcat' : '';
-  if (key !== sheetKey){ sheetKey = key; if (key && narrowUI()) setSheetCollapsed(!!it); }
+  const nuova = key !== sheetKey; sheetKey = key;
+  if (nuova && key) st.extra = null;
+  aggiorna();
+  if (nuova && key){ propsEl.scrollTop = 0; if (narrowUI()) setSheetCollapsed(!!it); }
+  $('storna').textContent = st.area === 'progetta' ? 'Strumenti' : st.stanza ? 'Arredi della stanza' : 'Le stanze';
   setHint();
-  if (cat){ $('stitle').textContent = FURN[st.furnType] ? 'Aggiungi: ' + FURN[st.furnType].n : 'Arredi'; buildCatalog(); return; }
+  if (cat){ $('stitle').textContent = FURN[st.furnType] ? 'Metti: ' + FURN[st.furnType].n : 'Arredi'; buildCatalog(); return; }
   if (gcat){ buildGroupPanel(); return; }
   if (scat){ setCatLayer(SYS[sysType].l); $('stitle').textContent = 'Impianti: ' + SYS[sysType].n; buildSysCatalog(); return; }
   if (rcat){ $('stitle').textContent = 'Tracciati: ' + RUNK[runKind].n; buildRunCatalog(); return; }
@@ -375,7 +375,7 @@ function buyFields(f, add){
   own.append(cb, el('span', null, 'Già ce l’ho (non conta nella spesa)'));
   add(own);
   const s = spesaSum(activeVar(st.plan));
-  add(note('Versione «' + activeVar(st.plan).name + '»: ' + eur(s.tot) + ' da comprare. Tutta la lista da Versioni › Lista della spesa.'));
+  add(note('Versione «' + activeVar(st.plan).name + '»: ' + eur(s.tot) + ' da comprare. L’elenco completo è in Spesa.'));
 }
 /* più misure affiancate in una riga (larghezza, profondità, altezza) */
 function dims(list){
@@ -396,9 +396,6 @@ function stackPicker(f){
   });
   stackEl.hidden = false;
 }
-$('sclose').addEventListener('click', () => setSel(null));
-function toggleSheet(){ setSheetCollapsed(sheetEl.dataset.collapsed !== '1'); revealSel(); }
-$('scollapse').addEventListener('click', toggleSheet);
-$('stitle').addEventListener('click', () => { if (narrowUI()) toggleSheet(); });
+$('sclose').addEventListener('click', () => { if (st.tool !== 'select') setTool('select'); setSel(null); });
 
-export { colorRow, narrowUI, propsEl, refreshProps, setSheetCollapsed, tileRow };
+export { colorRow, propsEl, refreshProps, setSheetCollapsed, tileRow };

@@ -150,7 +150,7 @@ function drawMap(){
   mapKey = mk;
   if (bk !== baseKey){
     baseKey = bk; base.width = W; base.height = Hh;
-    const g = base.getContext('2d'), ink = cssVar('--ink') || '#1c2630'; acc = cssVar('--accent') || '#1f5f8b';
+    const g = base.getContext('2d'), ink = cssVar('--tinta') || '#16201b'; acc = cssVar('--persiana') || '#14563f';
     g.globalAlpha = .1; g.fillStyle = ink;
     st.plan.floors.forEach(f => {
       g.beginPath();

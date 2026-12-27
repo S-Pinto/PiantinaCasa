@@ -6,7 +6,8 @@ import { FURN } from './furniture.js';
 import { isH, normalize, snapWallEnds, uid, wallJoin, wallT } from './model.js';
 import { labelWpx, rebuild } from './build.js';
 import { controls, hintEl, setEditLow, setHint, setMode, updateLow } from './views.js';
-import { narrowUI, refreshProps } from './props.js';
+import { refreshProps } from './props.js';
+import { aggiorna, coperto, narrowUI } from './pannello.js';
 import { setCompare } from './variants.js';
 import { flushSave, scheduleSave } from './storage.js';
 import { storia } from './storia.js';
@@ -36,10 +37,10 @@ const LEVELS = {
 const LEVEL_KEY = 'piantina-livello-modifica';
 const levelOf = type => Object.keys(LEVELS).find(k => LEVELS[k].types.indexOf(type) >= 0);
 const LEVEL_TIPS = {
-  pareti:'Livello Pareti: muri, porte, finestre e vetrate. Gli arredi sono nascosti (pulsante Arredi per vederli).',
-  pavimenti:'Livello Pavimenti: stanze e nomi. Muri e arredi sono bloccati.',
-  arredi:'Livello Arredi: muri e pavimenti sono bloccati. Tocca un arredo per sceglierlo, poi trascinalo; oppure Aggiungi.',
-  impianti:'Livello Impianti: prese, luci, tubi e sensori. Il resto della casa è bloccato.'
+  pareti:'Pareti: muri, porte, finestre e vetrate. Gli arredi sono nascosti.',
+  pavimenti:'Pavimenti: stanze e nomi. Muri e arredi sono bloccati.',
+  arredi:'Tocca un arredo per sceglierlo, poi trascinalo. Muri e pavimenti qui sono bloccati.',
+  impianti:'Impianti: prese, luci, tubi e sensori. Il resto della casa è bloccato.'
 };
 const TIPS = {
   wallE:'Trascina per disegnare un muro esterno. Puoi disegnarne quanti vuoi di fila; Esc per finire.',
@@ -532,7 +533,8 @@ function setLevel(l){
   buildTools();
   st.sel = null;
   setTool('select');
-  updateLow();
+  if (st.editing) st.area = l === 'arredi' ? 'arreda' : 'progetta';
+  aggiorna(); updateLow();
 }
 const ICONS = {
   select:'<svg class="i" viewBox="0 0 24 24"><path d="M5 3l14 8-6.2 2L16.5 20l-3 1.4-3.6-6.8L5 19z" fill="currentColor" stroke="none"/></svg>',
@@ -552,19 +554,10 @@ const ICONS = {
   furn:'<svg class="i" viewBox="0 0 24 24"><path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3"/><path d="M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v4H3z"/><path d="M6 17v2M18 17v2"/></svg>',
   label:'<svg class="i" viewBox="0 0 24 24"><path d="M4 18l4.5-11L13 18M5.7 14h5.6M16 9.5h4M18 9.5V18"/></svg>',
   sys:'<svg class="i" viewBox="0 0 24 24"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></svg>',
-  run:'<svg class="i" viewBox="0 0 24 24"><path d="M4 18h7V7h9"/><circle cx="4" cy="18" r="1.8" fill="currentColor"/><circle cx="20" cy="7" r="1.8" fill="currentColor"/></svg>',
-  wallLow:'<svg class="i" viewBox="0 0 24 24"><path d="M3 19h18"/><rect x="5" y="14" width="5" height="5" fill="currentColor" stroke="none"/><rect x="14" y="14" width="5" height="5" fill="currentColor" stroke="none"/><path d="M12 5v6M9.5 8.5L12 11l2.5-2.5"/></svg>',
-  wallHigh:'<svg class="i" viewBox="0 0 24 24"><path d="M3 21h18"/><rect x="5" y="6" width="5" height="15" fill="currentColor" stroke="none"/><rect x="14" y="6" width="5" height="15" fill="currentColor" stroke="none"/></svg>',
-  eye:'<svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
-  eyeOff:'<svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" opacity=".5"/><circle cx="12" cy="12" r="3" opacity=".5"/><path d="M4 4l16 16"/></svg>',
-  snap:'<svg class="i" viewBox="0 0 24 24"><path d="M6 4v8a6 6 0 0 0 12 0V4"/><path d="M6 4h3.5v8a2.5 2.5 0 0 0 5 0V4H18"/><path d="M6 8h3.5M14.5 8H18"/></svg>',
-  pareti:'<svg class="i" viewBox="0 0 24 24"><path d="M3 4h18v16H3z"/><path d="M3 11h9v9M12 4v3"/></svg>',
-  pavimenti:'<svg class="i" viewBox="0 0 24 24"><path d="M3 9l9-5 9 5-9 5z"/><path d="M7.5 6.5l9 5M16.5 6.5l-9 5" opacity=".55"/><path d="M3 13.5l9 5 9-5"/></svg>',
-  arredi:'<svg class="i" viewBox="0 0 24 24"><path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3"/><path d="M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v4H3z"/><path d="M6 17v2M18 17v2"/></svg>',
-  impianti:'<svg class="i" viewBox="0 0 24 24"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></svg>'
+  run:'<svg class="i" viewBox="0 0 24 24"><path d="M4 18h7V7h9"/><circle cx="4" cy="18" r="1.8" fill="currentColor"/><circle cx="20" cy="7" r="1.8" fill="currentColor"/></svg>'
 };
-const TOOLN = { select:'Seleziona', wallE:'Muro esterno', wallI:'Muro interno', door:'Porta', win:'Finestra', pf:'Porta-finestra', open:'Varco',
-  column:'Colonna', floor:'Pavimento', rail:'Parapetto', glazed:'Vetrata', fence:'Ringhiera', cut:'Dividi', furn:'Aggiungi', label:'Nome stanza', groups:'Gruppi', sys:'Punti', run:'Tracciati' };
+const TOOLN = { select:'Scegli e sposta', wallE:'Muro esterno', wallI:'Muro interno', door:'Porta', win:'Finestra', pf:'Porta-finestra', open:'Varco',
+  column:'Colonna', floor:'Pavimento', rail:'Parapetto', glazed:'Vetrata', fence:'Ringhiera', cut:'Dividi', furn:'Aggiungi', label:'Nome stanza', groups:'Pareti insieme', sys:'Punti', run:'Tracciati' };
 function toolBtn(t, name){
   const b = el('button','tl'); b.type = 'button'; b.dataset.tool = t;
   b.setAttribute('aria-pressed', String(t === st.tool)); b.title = name;
@@ -572,42 +565,28 @@ function toolBtn(t, name){
   b.addEventListener('click', () => setTool(t));
   return b;
 }
-/* Barra degli strumenti: in alto gli strumenti del livello, divisi in gruppi con un titolo; in fondo, staccati,
-   gli interruttori di vista (aggancio, muri alti o bassi, arredi visibili), che non sono strumenti.
-   Sul telefono la barra è una riga che scorre: con l'ordine CSS gli interruttori vanno subito dopo Seleziona. */
+/* Gli strumenti del livello stanno nel pannello, divisi in gruppi con un titolo; gli aiuti (aggancio, muri alti o bassi,
+   arredi visibili) non sono strumenti e stanno sulla vista, in basso. */
 function buildTools(){
-  const d = $('dock'); d.textContent = '';
-  const tools = el('div','dtools'), view = el('div','dview');
+  const d = $('dock'), view = $('dview'); d.textContent = ''; view.textContent = '';
   LEVELS[st.level].tools.forEach(t => {
-    if (t[0] === '#') tools.appendChild(el('p','dgl', t.slice(1)));
-    else { const b = toolBtn(t, TOOLN[t]); if (t === 'select' || t === 'groups') b.classList.add('first'); tools.appendChild(b); }
+    if (t[0] === '#') d.appendChild(el('p','sl', t.slice(1)));
+    else d.appendChild(toolBtn(t, TOOLN[t]));
   });
-  d.append(tools, view);
-  view.appendChild(el('p','dgl', 'Vista'));
-  const sb = el('button','tl tg snap'); sb.type = 'button'; sb.id = 'btnSnap'; sb.title = 'Aggancio automatico a muri, arredi e griglia (tieni premuto Alt per staccarlo)';
-  sb.innerHTML = ICONS.snap; sb.appendChild(el('span', null, 'Aggancio'));
-  sb.setAttribute('aria-pressed', String(opt.snap));
-  sb.addEventListener('click', () => setSnap(!opt.snap));
-  /* muri alti o bassi mentre modifichi */
-  const hb = el('button','tl tg'); hb.type = 'button'; hb.id = 'btnWallH';
-  const syncH = () => { hb.innerHTML = st.editLow ? ICONS.wallLow : ICONS.wallHigh; hb.appendChild(el('span', null, st.editLow ? 'Muri bassi' : 'Muri alti'));
-    hb.title = st.editLow ? 'Muri bassi: tocca per vederli alti' : 'Muri alti: tocca per abbassarli'; };
-  syncH();
-  hb.addEventListener('click', () => { setEditLow(!st.editLow); syncH(); flash(st.editLow ? 'Muri bassi: vedi meglio la pianta.' : 'Muri alti, come nella realtà.'); });
-  view.append(sb, hb);
-  if (st.level === 'pareti'){
-    /* gli arredi qui sono nascosti: si possono riaccendere */
-    const fb = el('button','tl tg'); fb.type = 'button'; fb.id = 'btnWallFurn';
-    const syncF = () => { fb.innerHTML = st.wallFurn ? ICONS.eye : ICONS.eyeOff; fb.appendChild(el('span', null, 'Arredi'));
-      fb.title = st.wallFurn ? 'Arredi visibili: tocca per nasconderli' : 'Arredi nascosti mentre modifichi i muri: tocca per vederli'; };
-    syncF();
-    fb.addEventListener('click', () => { st.wallFurn = !st.wallFurn; syncF(); updateLow(); });
-    view.appendChild(fb);
-  }
-  d.dataset.cols = LEVELS[st.level].tools.length > 6 ? '2' : '1';
+  $('primpianti').hidden = st.level !== 'impianti';
+  $('prsub').textContent = LEVEL_TIPS[st.level];
+  const seg = el('div','seg'); view.appendChild(seg);
+  const aiuto = (id, nome, titolo, acceso, fn) => {
+    const b = el('button', null, nome); b.type = 'button'; b.id = id; b.title = titolo;
+    b.setAttribute('aria-pressed', String(acceso)); b.addEventListener('click', () => { const on = fn(); if (on !== undefined) b.setAttribute('aria-pressed', String(on)); });
+    seg.appendChild(b);
+  };
+  aiuto('btnSnap', 'Aggancio', 'Aggancio automatico a muri, arredi e griglia (tieni premuto Alt per staccarlo)', opt.snap, () => { setSnap(!opt.snap); return opt.snap; });
+  aiuto('btnWallH', 'Muri alti', 'Muri alti come nella realtà, oppure bassi per vedere meglio la pianta', !st.editLow, () => { setEditLow(!st.editLow); return !st.editLow; });
+  if (st.level === 'pareti') aiuto('btnWallFurn', 'Arredi', 'Mostra gli arredi mentre modifichi i muri', st.wallFurn, () => { st.wallFurn = !st.wallFurn; updateLow(); return st.wallFurn; });
 }
 function setSnap(on){
-  opt.snap = on; $('optSnap').checked = on;
+  opt.snap = on;
   const b = $('btnSnap'); if (b) b.setAttribute('aria-pressed', String(on));
   flash(on ? 'Aggancio acceso: gli elementi si allineano a muri, arredi e griglia.' : 'Aggancio spento: movimenti liberi.');
 }
@@ -617,17 +596,17 @@ function buildDock(){
   st.level = LEVELS[l] ? l : 'arredi';
   const bar = $('levels');
   Object.keys(LEVELS).forEach((k, i) => {
+    if (k === 'arredi') return;                        /* gli arredi hanno la loro area */
     const b = el('button'); b.type = 'button'; b.dataset.level = k;
     b.title = LEVELS[k].n + ' (tasto ' + (i + 1) + ')';
     b.setAttribute('aria-pressed', String(k === st.level));
-    b.innerHTML = ICONS[k]; b.appendChild(el('span', null, LEVELS[k].n));
+    b.textContent = LEVELS[k].n;
     b.addEventListener('click', () => setLevel(k));
     bar.appendChild(b);
   });
   document.body.dataset.level = st.level;
   buildTools();
 }
-$('optSnap').addEventListener('change', e => setSnap(e.target.checked));
 $('optLink').addEventListener('change', e => { opt.link = e.target.checked; });
 
 /* ---------- interazione col puntatore ----------
@@ -884,7 +863,7 @@ function revealSel(){
       return [r.left + (revV.x + 1) / 2 * r.width, r.top + (1 - revV.y) / 2 * r.height]; };
     const c = toScr(f.x, f.y), e = toScr(f.x + Math.max(f.w, f.d) / S / 2 + 6, f.y);
     const rad = Math.min(Math.abs(e[0] - c[0]), r.height / 5);
-    const lv = $('levels'), top = (lv && !lv.hidden ? lv.getBoundingClientRect().bottom : r.top) + 8, bot = sh.getBoundingClientRect().top - 8;
+    const top = r.top + 8, bot = r.bottom - coperto() - 8;
     if (bot - top < 80) return;
     const ty = clamp(c[1], Math.min(top + rad, (top + bot) / 2), Math.max(bot - rad, (top + bot) / 2));
     const tx = clamp(c[0], r.left + 8 + rad, r.right - 8 - rad);
@@ -941,7 +920,7 @@ function finishDraw(d){
     /* resto nello strumento: si disegnano più muri di fila, partendo dalla fine del precedente */
     const w = { id:uid(), x1:Math.min(dr.x0,dr.x1), y1:Math.min(dr.y0,dr.y1), x2:Math.max(dr.x0,dr.x1), y2:Math.max(dr.y0,dr.y1), k:st.tool === 'wallE' ? 'e' : 'i', ops:[] };
     st.plan.walls.push(w); joinWalls([w.id]); st.plan = normalize(st.plan); pushUndo(before); rebuild();
-    flash('Muro di ' + fmtLen(len) + ' aggiunto. Trascina ancora per il prossimo, Esc o Seleziona per finire.', 3500);
+    flash('Muro di ' + fmtLen(len) + ' aggiunto. Trascina ancora per il prossimo, Esc o «Scegli e sposta» per finire.', 3500);
   } else {
     const r = { id:uid(), kind:st.tool === 'glazed' ? 'glazed' : st.tool === 'fence' ? 'fence' : 'rail', pts:[[dr.x0,dr.y0],[dr.x1,dr.y1]] };
     if (r.kind === 'glazed') r.pw = .5;
@@ -1042,8 +1021,9 @@ function setEditing(on){
   if (on && st.cmpId) setCompare(null);
   document.querySelectorAll('.edit-only').forEach((/** @type {HTMLElement} */ e) => { e.hidden = !on; });
   document.body.dataset.editing = on ? '1' : '0';
-  $('btnEdit').setAttribute('aria-pressed', String(on));
-  $('editLbl').textContent = on ? 'Fine' : 'Modifica';
+  $('vista').hidden = on;
+  st.extra = null; st.scheda = false;
+  st.area = !on ? 'casa' : st.level === 'arredi' ? 'arreda' : 'progetta';
   if (on){
     setMode('plan');                                   /* reinquadro anche se ero già in Pianta: ora ci sono barra e strumenti */
     controls.enableRotate = false;
@@ -1051,10 +1031,9 @@ function setEditing(on){
   } else {
     controls.enableRotate = true;
     st.sel = null; st.draft = null; st.drag = null; pointers.clear(); canvas.style.cursor = ''; snapLines.length = 0; readout('');
-    flushSave();                                       /* premendo Fine le modifiche sono già al sicuro */
+    flushSave();                                       /* uscendo le modifiche sono già al sicuro */
   }
-  updateLow(); st.overlayDirty = true; refreshProps(); histBtns();
+  updateLow(); st.overlayDirty = true; refreshProps(); aggiorna(); histBtns();
 }
-$('btnEdit').addEventListener('click', () => setEditing(!st.editing));
 
-export { GRID, LEVEL_TIPS, TIPS, buildDock, clearTxt, clearances, controllaPosto, deleteSel, duplicateSel, ditoSposta, editorDown, editorMove, editorUp, flash, fmtLen, furnHalf, getHandles, ground, histBtns, hitTestWall, misuraArredo, mutate, obstacleFaces, opt, pushUndo, revealSel, rightAngle, selItem, selectStacked, setEditing, setSel, setTool, snapLines, splitRail, tolPx, validateSel, wallGaps };
+export { GRID, LEVEL_TIPS, TIPS, buildDock, clearTxt, clearances, controllaPosto, deleteSel, duplicateSel, ditoSposta, editorDown, editorMove, editorUp, flash, fmtLen, furnHalf, getHandles, ground, histBtns, hitTestWall, misuraArredo, mutate, obstacleFaces, opt, pushUndo, revealSel, rightAngle, selItem, selectStacked, setEditing, setLevel, setSel, setTool, snapLines, splitRail, tolPx, validateSel, wallGaps };

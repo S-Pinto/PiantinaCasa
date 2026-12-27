@@ -5,6 +5,7 @@ import { storia } from './storia.js';
 import { rebuild } from './build.js';
 import { flash, pushUndo, validateSel } from './editor.js';
 import { refreshProps } from './props.js';
+import { apri } from './pannello.js';
 
 /* Salvataggi (dispositivo, account Claude), file condiviso, file HTML da inviare, import/export. */
 
@@ -21,7 +22,7 @@ let dbDoc = null, saveTimer = null, userEdited = false, dirty = false;
 /* quieto: messaggi di routine (salvato alle…), si leggono nel menu e non compaiono sulla casa */
 function statusMsg(t, quieto){
   $('status').textContent = t;
-  /* la riga di stato sta nel menu Opzioni: se il menu è chiuso il messaggio compare in basso per qualche secondo */
+  /* la riga di stato sta nelle Impostazioni: se sono chiuse il messaggio compare in basso per qualche secondo */
   if (!quieto && t && ($('status').hidden || $('menu').hidden)) flash(t, 3500);
 }
 /* La piantina pubblicata, come contenuto: i confronti non dipendono dall'ordine dei campi né dalla versione che si guarda */
@@ -40,7 +41,7 @@ function updateFileNote(){
     note = tok ? 'Le modifiche fatte qui si salvano da sole su tutti i dispositivi, e quelle fatte altrove arrivano qui da sole.'
                : 'Le modifiche fatte sui dispositivi collegati arrivano qui da sole. Quelle fatte qui restano su questo dispositivo: collegalo per salvarle per tutti.';
   } else note = st.artifactApi === false && !gh
-    ? 'Le modifiche si salvano da sole su questo dispositivo. Da qui non si può aggiornare la piantina del sito: usa Esporta per portarle altrove.'
+    ? 'Le modifiche si salvano da sole su questo dispositivo. Da qui non si può aggiornare la piantina del sito: usa «Scarica una copia» per portarle altrove.'
     : same ? 'La piantina del sito è aggiornata: telefono, computer e chi apre il link vedono questa versione.'
            : gh ? 'Le modifiche sono salvate solo su questo dispositivo. Premi il pulsante per metterle sul sito e ritrovarle anche sugli altri.'
                 : 'Ci sono modifiche non ancora nel file condiviso. Premi il pulsante per farle vedere a chi apre il link.';
@@ -55,7 +56,7 @@ function updateFileNote(){
 function syncState(){
   const gh = !st.artifactApi && ghAvailable(), sync = gh && syncOn(), tok = gh && !!ghToken();
   $('syncState').hidden = !sync;
-  if (!sync) return;
+  if (!sync){ segno('ok', 'Salvato qui'); return; }
   const t = ts => new Date(ts).toLocaleTimeString('it-IT', { hour:'2-digit', minute:'2-digit' });
   let s = 'ok', txt;
   if (syncErr){ s = 'err'; txt = syncErr; }
@@ -63,7 +64,10 @@ function syncState(){
   else if (!tok && daSalvare()){ s = 'wait'; txt = 'Modifiche solo su questo dispositivo'; }
   else txt = lastOk ? 'Uguale su tutti i dispositivi (controllato alle ' + t(lastOk) + ')' : 'Controllo le novità…';
   $('syncDot').dataset.s = s; $('syncText').textContent = txt;
+  segno(s, syncErr ? 'Non salvato' : s === 'ok' ? 'Salvato' : tok ? 'Salvo…' : 'Solo su questo dispositivo', txt);
 }
+/* lo stesso, in breve, nella barra in alto */
+function segno(s, breve, lungo){ $('btnSalv').dataset.s = s; $('salvTxt').textContent = breve; $('btnSalv').title = lungo || 'Le modifiche si salvano da sole'; }
 function scheduleSave(){
   updateFileNote();
   userEdited = true; dirty = true; statusMsg('Modifiche non ancora salvate…', true);
@@ -145,7 +149,7 @@ async function saveNow(){
   const v = activeVar(st.plan), vn = (v && st.plan.variants.length > 1) ? ' (versione «' + v.name + '»)' : '';
   statusMsg(remote ? 'Salvato alle ' + t + ' sul tuo account' + vn + '.'
           : local  ? 'Salvato alle ' + t + ' su questo dispositivo' + vn + '.'
-                   : 'Non sono riuscito a salvare. Usa Esporta per conservare la piantina.', true);
+                   : 'Non sono riuscito a salvare. Usa «Scarica una copia» per conservare la piantina.', true);
 }
 /* salvataggio immediato quando la pagina va in secondo piano o si chiude (sul telefono il timer non partirebbe più) */
 /* esco: la pagina sta per chiudersi o andare in secondo piano */
@@ -228,7 +232,6 @@ async function initStorage(){
     } else if (localTs && !userEdited) saveNow();
   } catch(e){}
 }
-$('save').addEventListener('click', saveNow);
 
 /* ---------- salvataggio dentro il file (versione condivisa) ---------- */
 /* Un unico file HTML con stile, codice, three.js e piantina dentro: si apre anche senza internet.
@@ -259,7 +262,7 @@ async function fetchText(url){
 }
 async function saveToFile(){
   if (!st.artifactApi){
-    if (!ghAvailable()){ statusMsg('Da qui non si può aggiornare la piantina del sito: usa Esporta per conservarla.'); return; }
+    if (!ghAvailable()){ statusMsg('Da qui non si può aggiornare la piantina del sito: usa «Scarica una copia» per conservarla.'); return; }
     if (!ghToken()){ showGhBox(true); return; }
     return saveToGitHub();
   }
@@ -274,7 +277,7 @@ async function saveToFile(){
     const c = e && e.code;
     statusMsg(c === 'conflict' ? 'Nel frattempo è stata pubblicata un’altra versione: la pagina si ricarica.'
       : (c === 'not_writer' || c === 'not_granted' || c === 'not_declared' || c === 'capability_disabled' || c === 'capability_removed' || c === 'consent_required')
-        ? 'Da questa vista non puoi salvare nel file condiviso. Le modifiche restano su questo dispositivo: usa Esporta per conservarle.'
+        ? 'Da questa vista non puoi salvare nel file condiviso. Le modifiche restano su questo dispositivo: usa «Scarica una copia» per conservarle.'
       : c === 'too_large' ? 'La piantina è troppo grande per essere salvata nel file.'
       : 'Salvataggio non riuscito. Riprova fra poco.');
   }
@@ -394,7 +397,7 @@ function chiaveBuona(){ chiaveKo = syncErr = ''; avviso('sync', ''); }
 function chiavePersa(testo){
   pushWanted = false; clearTimeout(pushTimer);
   syncErr = chiaveKo = testo;
-  avviso('sync', testo + ' Le modifiche fatte qui restano solo su questo dispositivo.', 'Ricollega', () => { if ($('menu').hidden) $('btnMenu').click(); showGhBox(true); });
+  avviso('sync', testo + ' Le modifiche fatte qui restano solo su questo dispositivo.', 'Ricollega', () => { apri('menu'); showGhBox(true); });
 }
 /* cosa dire e quando riprovare dopo un errore di GitHub, uguale per letture e scritture */
 function erroreGh(e, scrivo){
@@ -510,7 +513,7 @@ function finishGh(plan, newPublished, merged, wrote, auto, inizio, arrivata, sha
 /* il pulsante principale del riquadro: collega questo dispositivo, oppure mostra il QR per collegarne un altro */
 function syncButton(){
   if (st.artifactApi) return saveToFile();
-  if (!ghAvailable()){ statusMsg('Da qui non si può aggiornare la piantina del sito: usa Esporta per conservarla.'); return; }
+  if (!ghAvailable()){ statusMsg('Da qui non si può aggiornare la piantina del sito: usa «Scarica una copia» per conservarla.'); return; }
   if (!ghToken()){ showGhBox($('ghbox').hidden); return; }
   if (syncOn()) return showQr();
   return saveToGitHub(false);
@@ -601,7 +604,11 @@ async function downloadHtml(){
 }
 $('dlfile').addEventListener('click', downloadHtml);
 /* Da chiamare dopo aver caricato la piantina: nel file "solo da guardare" niente strumenti */
-function initFileUi(){ if (st.viewOnlyFile){ $('btnEdit').hidden = true; $('dlbox').hidden = true; } }
+function initFileUi(){
+  if (!st.viewOnlyFile) return;
+  ['dlbox', 'avmod', 'copie', 'rcarreda', 'btnSalv'].forEach(id => { $(id).hidden = true; });
+  document.querySelectorAll('[data-area=arreda], [data-area=progetta]').forEach((/** @type {HTMLElement} */ b) => { b.hidden = true; });
+}
 async function initArtifact(){
   try {
     if (!window.claude || !window.claude.use){ st.artifactApi = false; }
