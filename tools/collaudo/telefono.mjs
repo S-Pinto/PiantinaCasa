@@ -26,6 +26,71 @@ async function dita(ctx, page){
   };
 }
 
+/* Arredi in 3D, col mouse o col dito: gli stessi passi e lo stesso risultato */
+async function arredaIn3D({ ctx, page, ok }, col){
+  const vedi = (f, a) => page.evaluate(f, a), d = col === 'dito' ? await dita(ctx, page) : {
+    async tocca([x, y]){ await page.mouse.click(x, y); await attendi(400); },
+    async trascina([x, y], dx, dy){ await page.mouse.move(x, y); await page.mouse.down(); for (let i = 1; i <= 6; i++) await page.mouse.move(x + dx * i / 6, y + dy * i / 6); await page.mouse.up(); await attendi(400); }
+  };
+  /* un punto della piantina a una certa altezza da terra, sullo schermo */
+  const punto = (x, y, h) => vedi(async ([x, y, h]) => { const [{ X, Z }, { camera, canvas }, T] = await Promise.all([import('./src/core.js'), import('./src/scene.js'), import('three')]);
+    const v = new T.Vector3(X(x), h, Z(y)).project(camera), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, [x, y, h]);
+  /* la vista è ferma quando la camera non si è mossa per un po' (il foglio che si chiude la fa ripartire) */
+  const dove = () => vedi(() => import('./src/scene.js').then(({ camera }) => camera.position.toArray()));
+  const ferma3 = async () => { let p = await dove(), pari = 0;
+    for (let i = 0; i < 60 && pari < 3; i++){ await attendi(250); const q = await dove(); pari = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < .002 && !await vedi(() => !!window.__piantina.tween) ? pari + 1 : 0; p = q; } };
+  /* si entra in una stanza come fa chi usa l'app: dall'elenco delle stanze */
+  const entra = async f => { const nome = await vedi(async f => (await import('./src/vista3.js')).stanzaDi(f).name, f);
+    if (await page.locator('#artutte').isVisible()){ await premi(page, '#artutte'); await ferma3(); }
+    await vedi(n => { /** @type {HTMLElement} */ ([...document.querySelectorAll('#archips button')].find(b => b.textContent.trim().startsWith(n))).click(); }, nome); await ferma3(); };
+  const uno = t => vedi(t => { const f = window.__piantina.plan.furniture.find(f => f.type === t); return { id:f.id, x:f.x, y:f.y, rot:f.rot, w:f.w, d:f.d }; }, t);
+  const scelto = () => vedi(() => { const s = window.__piantina, f = s.sel && s.plan.furniture.find(f => f.id === s.sel.id); return f ? { id:f.id, type:f.type, x:f.x, y:f.y, rot:f.rot } : null; });
+  const porta = async (da, a) => { const p = await punto(...da), q = await punto(...a); await d.trascina(p, q[0] - p[0], q[1] - p[1]); };
+
+  const letto = await uno('letto2');
+  await premi(page, '[data-area=arreda]'); await attendi(300);
+  await vedi(async () => { const s = window.__piantina; s.plan.furniture = s.plan.furniture.filter(f => f.type !== 'comodino'); (await import('./src/build.js')).rebuild(); });
+  await entra(letto);
+  ok(await vedi(() => window.__piantina.vista3 && window.__piantina.mode === 'orbit' && window.__piantina.editing), 'scelta una stanza non si arreda in 3D');
+  /* un comodino nuovo, lasciato a più di 30 cm dal suo posto */
+  const t = letto.rot * Math.PI / 180, S = .04, qui = (a, b) => [letto.x + (a * Math.cos(t) - b * Math.sin(t)) / S, letto.y + (a * Math.sin(t) + b * Math.cos(t)) / S];
+  const posto = qui(letto.w / 2 + .45 / 2 + .03, .4 / 2 - letto.d / 2), circa = qui(letto.w / 2 + .5, .4 - letto.d / 2);
+  await vedi(async () => { const e = await import('./src/editor.js'); e.setTool('furn'); [...document.querySelectorAll('#props .cat')].find(b => b.textContent === 'Comodino').click(); }); await ferma3();
+  const quanti = () => vedi(() => window.__piantina.plan.furniture.length), prima = await quanti();
+  if (col === 'dito'){
+    const g = await vedi(() => { const a = window.__piantina.anteprima; return a && [a.x, a.y]; }); ok(g, 'scelto un arredo nel catalogo non compare l’anteprima');
+    if (g) await porta([...g, .2], [...circa, .2]);
+  } else { const q = await punto(...circa, 0); await page.mouse.move(q[0] - 40, q[1]); await page.mouse.move(...q); await attendi(200); }
+  const a = await vedi(() => { const s = window.__piantina; return { f:s.anteprima, legame:s.legame }; });
+  ok(a.f && Math.hypot(a.f.x - posto[0], a.f.y - posto[1]) * S < .01 && a.f.rot === letto.rot && /letto/.test(a.legame), 'l’anteprima del comodino non si aggancia al letto');
+  ok(await quanti() === prima, 'l’anteprima finisce nella piantina prima di posarla');
+  if (col === 'dito') await premi(page, '#sacts .primary'); else await d.tocca(await punto(...circa, 0));
+  await attendi(400); const c = await scelto();
+  ok(await quanti() === prima + 1 && c && c.type === 'comodino' && Math.hypot(c.x - posto[0], c.y - posto[1]) * S < .01, 'il comodino posato non sta dove diceva l’anteprima');
+  /* la copia va dall'altro lato */
+  await vedi(() => [...document.querySelectorAll('#sacts button')].find(b => b.textContent === 'Duplica').click()); await attendi(300);
+  const altro = qui(-(letto.w / 2 + .45 / 2 + .03), .4 / 2 - letto.d / 2), c2 = await scelto();
+  ok(c2 && Math.hypot(c2.x - altro[0], c2.y - altro[1]) * S < .01, 'la copia del comodino non va dall’altro lato del letto');
+  /* girare la vista trascinando il pavimento: non muove niente e la scelta resta */
+  await ferma3(); const m = await mobili(page), v = await vedi(() => import('./src/scene.js').then(q => q.camera.position.toArray()));
+  const pav = await punto(...qui(0, letto.d / 2 + .7), 0); await d.trascina(pav, 60, 5); await ferma3();
+  const w = await vedi(() => import('./src/scene.js').then(q => q.camera.position.toArray()));
+  ok(Math.hypot(v[0] - w[0], v[2] - w[2]) > .3, 'trascinando il pavimento la vista non gira');
+  ok(m === await mobili(page), 'girando la vista si sposta un mobile'); ok((await scelto() || {}).id === c2.id, 'girando la vista si perde la scelta');
+  /* una sedia presa per lo schienale e portata al tavolo: lo guarda */
+  const tav = await uno('tavolo'), sed = await vedi(async tav => { const e = await import('./src/editor.js'), f = window.__piantina.plan.furniture.find(f => f.type === 'sedia');
+    e.setSel(null); f.x = tav.x - 45; f.y = tav.y + 92; f.rot = 90; (await import('./src/build.js')).rebuild(); return { id:f.id, x:f.x, y:f.y }; }, tav); await entra(tav);
+  if (col === 'dito'){ await d.tocca(await punto(sed.x, sed.y, .45)); await ferma3(); }
+  await porta([sed.x, sed.y, .45], [tav.x - 9, tav.y - 20, .45]);
+  const s = await vedi(id => { const f = window.__piantina.plan.furniture.find(f => f.id === id); return { x:f.x, y:f.y, rot:f.rot }; }, sed.id), r = s.rot * Math.PI / 180;
+  ok(Math.hypot(s.x - sed.x, s.y - sed.y) > 20, 'la sedia non si trascina in 3D');
+  ok(Math.abs(s.y - tav.y) * S < 1 && (tav.x - s.x) * -Math.sin(r) + (tav.y - s.y) * Math.cos(r) > 0, 'la sedia portata al tavolo non lo guarda');
+  /* dall'alto e ritorno: la scelta resta; in Casa i mobili nascosti tornano */
+  await premi(page, '#btnVAlto'); await ferma3(); ok(await scelto() && await vedi(() => window.__piantina.mode === 'plan'), 'passando dall’alto si perde la scelta');
+  await premi(page, '#btnV3'); await ferma3(); await premi(page, '[data-area=casa]'); await attendi(500);
+  ok(await vedi(() => !window.__piantina.nascosti && !window.__piantina.vista3 && !window.__piantina.anteprima), 'uscendo da Arreda resta qualcosa della vista 3D');
+}
+
 export async function controlloTelefono(env, soglie, solo){
   const r = esito('Telefono'), errori = [];
   async function prova(nome, fn, schermo = SCHERMI.telefono, qualita = 'bassa'){
@@ -74,6 +139,8 @@ export async function controlloTelefono(env, soglie, solo){
       ok(e.muri <= e.prima, `spostando i muri ${e.muri - e.prima} aperture restano fuori`);
       ok(/Così non ci sta/.test(e.avviso), 'nessun avviso per un divano fuori casa');
     }),
+    prova('arredi in 3D col dito', q => arredaIn3D(q, 'dito')),
+    prova('arredi in 3D col mouse', q => arredaIn3D(q, 'mouse'), SCHERMI.computer),
     /* scrivere più dati di fila, annullare da ogni area, un tocco solo sul foglio */
     prova('muri col dito', async ({ ctx, page, ok }) => {
       const d = await dita(ctx, page); await premi(page, '[data-area=progetta]'); await ferma(page, 900);
@@ -112,6 +179,11 @@ export async function controlloTelefono(env, soglie, solo){
       await page.locator('#sacts button', { hasText:'Duplica' }).click(); await attendi(400);
       const f = await vedi(() => { const l = window.__piantina.plan.furniture, u = l[l.length - 1]; return [u.w, u.d, u.h].join(); });
       ok(f === '2.4,1,0.9' && await quanti() === q0 + 1, `misure scritte di fila o Duplica persi (${f}, ${await quanti() - q0} copie)`);
+      /* e scritte senza nessuna pausa, come su un dispositivo lento: le cifre non si perdono e non si accodano */
+      await page.evaluate(async () => (await import('./src/pannello.js')).altezza('pieno')); await attendi(500);
+      const mis2 = page.locator('#props .dim input'); await mis2.nth(0).focus(); for (const t of ['210', '95', '80']){ await page.keyboard.type(t); await page.keyboard.press('Tab'); } await attendi(500);
+      const f2 = await vedi(() => { const l = window.__piantina.plan.furniture, u = l[l.length - 1]; return [u.w, u.d, u.h].join(); });
+      ok(f2 === '2.1,0.95,0.8', `misure scritte in fretta perse (${f2})`);
     }),
     /* di sera in qualità Alta: cambiando stanza le ombre delle lampade si rifanno una per volta e riusano le stesse immagini */
     prova('ombre delle lampade', async ({ page, ok }) => {

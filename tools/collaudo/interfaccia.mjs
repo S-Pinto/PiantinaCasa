@@ -160,6 +160,11 @@ const STATI = [
     await p.evaluate(async () => { const m = await import('./src/core.js'); const f = m.st.plan.furniture.find(x => x.type === 'divano') || m.st.plan.furniture[0];
       const ed = await import('./src/editor.js'); ed.setSel({ type:'furn', id:f.id }); });
     await p.waitForTimeout(600); }],
+  ['arreda-3d-scelto', async p => { await scheda(p); await clic(p, '#rcarreda'); await ferma(p, 600);
+    await p.evaluate(async () => { const { st } = await import('./src/core.js'), { furnIn } = await import('./src/casa.js'), ed = await import('./src/editor.js'); ed.setSel({ type:'furn', id:furnIn(st.plan.floors.find(q => q.id === st.stanza))[0].id }); });
+    await p.waitForTimeout(600); }],
+  ['anteprima', async p => { await scheda(p); await clic(p, '#rcarreda'); await ferma(p, 600); await clic(p, '#aradd'); await p.waitForTimeout(400);
+    await p.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('#props .cat:not([hidden])')).click(); }); await p.waitForTimeout(600); }],
   ['spesa', async p => { await area(p, 'spesa'); await p.waitForTimeout(500); }],
   ['spesa-dettagli', async p => { await area(p, 'spesa'); await p.waitForTimeout(300); await clic(p, '#spesabody .riga'); await p.waitForTimeout(400); }],
   ['progetta-pareti', async p => { await strato(p, 'Pareti'); }],

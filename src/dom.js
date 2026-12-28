@@ -25,7 +25,8 @@ function numIn(val, step, min, fn, leggi = numero, dai = v => v){
    «0,83» poteva diventare 83), e toccandoli il valore è già selezionato, così scrivendo si sostituisce. */
 function numerico(i){
   i.type = 'text'; i.inputMode = 'decimal'; i.autocomplete = 'off'; i.maxLength = 12; i.classList.add('num');
-  i.addEventListener('focus', () => setTimeout(() => { if (document.activeElement === i) i.select(); }, 0));
+  /* subito, così chi scrive in fretta non accoda le cifre al valore di prima; e ancora dopo il tocco, che sposta il cursore */
+  i.addEventListener('focus', () => { const v = i.value; i.select(); setTimeout(() => { if (document.activeElement === i && i.value === v) i.select(); }, 0); });
   i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); });
 }
 function numero(t){

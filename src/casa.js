@@ -16,7 +16,7 @@ import { LAYERS, SYS } from './catalogo-impianti.js';
 import { activeVar } from './model.js';
 import { spesaSum } from './spesa.js';
 import { daComprare, eur, gruppi, quanti, riga, rigaArredi } from './elenchi.js';
-import { aggiorna, registra } from './pannello.js';
+import { aggiorna, coperto, registra } from './pannello.js';
 import { vaiArea } from './aree.js';
 
 /* Casa: la bussola che riporta la vista su tutta la casa, l’elenco delle stanze
@@ -142,32 +142,48 @@ function drawHl(f, fl){
 function focusRoom(f){
   if (st.mode === 'walk' || st.cmpId) return;
   const p = suStanza(f);
-  st.tween = { t:0, dur:.8, fp:camera.position.clone(), ft:controls.target.clone(), tp:p.pos, tt:p.tgt, ff:camera.fov, tf:p.fov };
+  st.tween = suQuesta = { t:0, dur:.8, fp:camera.position.clone(), ft:controls.target.clone(), tp:p.pos, tt:p.tgt, ff:camera.fov, tf:p.fov };
+}
+/* sul telefono, arredando in 3D, il foglio cambia altezza: se nessuno ha mosso la vista reinquadro la stanza nello spazio che resta */
+let suQuesta = null;
+document.addEventListener('piantina:spazio', () => {
+  const f = st.stanza && st.plan.floors.find(q => q.id === st.stanza), q = suQuesta; if (!f || !q || coperto() > canvas.clientHeight * .7) return;
+  if (st.tween ? st.tween !== q : camera.position.distanceTo(q.tp) > .05 || controls.target.distanceTo(q.tt) > .05) return;
+  const vera = camera.position.clone(), mira = controls.target.clone(); camera.position.copy(q.tp); controls.target.copy(q.tt);      /* la direzione è quella d'arrivo */
+  const p = suStanza(f); camera.position.copy(vera); controls.target.copy(mira);
+  if (p.pos.distanceTo(q.tp) > .3) st.tween = suQuesta = { t:0, dur:.45, fp:vera, ft:mira, tp:p.pos, tt:p.tgt, ff:camera.fov, tf:p.fov };
+});
+/* da quale angolo guardare una stanza: quello con meno mobili alti davanti, che la coprirebbero */
+function angoloMigliore(f){
+  const cx = f.pts.reduce((a, p) => a + p[0], 0) / f.pts.length, cy = f.pts.reduce((a, p) => a + p[1], 0) / f.pts.length;
+  const peso = az => furnIn(f).reduce((a, o) => a + Math.max(0, o.h + ((FURN[o.type] || {}).z || 0) - .9) * o.w * Math.max(0, ((o.x - cx) * Math.sin(az) + (o.y - cy) * Math.cos(az)) * S), 0);
+  return [35, -35, 145, -145].map(g => g * Math.PI / 180).reduce((m, az) => peso(az) < peso(m) - .3 ? az : m);
 }
 /* la camera che inquadra una stanza, tenendo la direzione di adesso */
 function suStanza(f){
   const xs = f.pts.map(p => X(p[0])), zs = f.pts.map(p => Z(p[1]));
   /* un po’ di margine intorno: nelle stanze piccole (cucina, bagno) la camera non finisce dentro ai pensili */
-  const mx = Math.max(.8, (Math.max(...xs) - Math.min(...xs)) * .12), mz = Math.max(.8, (Math.max(...zs) - Math.min(...zs)) * .12);
+  const marg = v => st.vista3 ? .1 : Math.max(.8, (Math.max(...v) - Math.min(...v)) * .12), mx = marg(xs), mz = marg(zs);
   const box = { x0:Math.min(...xs) - mx, x1:Math.max(...xs) + mx, z0:Math.min(...zs) - mz, z1:Math.max(...zs) + mz };
   const ins = insets(); ins.t += 6;
   const cur = camera.position.clone().sub(controls.target);
-  let dir, fov = camera.fov, top = st.mode === 'plan';
+  let dir, fov = st.vista3 ? 45 : camera.fov, top = st.mode === 'plan';
   if (top) dir = dirPianta();
   else {
-    const az = Math.atan2(cur.x, cur.z), elv = 52 * Math.PI / 180;
+    /* arrivando dall'alto non c'è una direzione da tenere: guardo dall'angolo da cui si vede meglio la stanza */
+    const alto = Math.hypot(cur.x, cur.z) < cur.y * .2, az = alto ? angoloMigliore(f) : Math.atan2(cur.x, cur.z), elv = 52 * Math.PI / 180;
     dir = new THREE.Vector3(Math.sin(az) * Math.cos(elv), Math.sin(elv), Math.cos(az) * Math.cos(elv));
   }
-  const p = fitShot(dir, fov, top, box, ins, H * .45), MIN = top ? 10 : 9;
+  const p = fitShot(dir, fov, top, box, ins, H * (st.vista3 ? .3 : .45)), MIN = top ? 10 : st.vista3 ? 6.5 : 9;
   if (p.dist < MIN) p.pos.sub(p.tgt).multiplyScalar(MIN / p.dist).add(p.tgt);
   return p;
 }
 
-/* in modifica (vista dall'alto): inquadra la stanza scelta, o tutta la casa */
+/* in modifica: inquadra la stanza scelta, o tutta la casa */
 function inquadra(id){
   const f = id && st.plan.floors.find(q => q.id === id);
   if (f){ focusRoom(f); return; }
-  casaIntera('plan', .7);
+  casaIntera(st.mode === 'orbit' ? 'orbit' : 'plan', .7);
 }
 /* tornando in Casa: di nuovo la scheda della stanza che si stava arredando */
 function riapri(id){

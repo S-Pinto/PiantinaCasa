@@ -4,20 +4,20 @@ import { setEditing, setLevel, setSel, setTool } from './editor.js';
 import { setCompare } from './variants.js';
 import { setMode } from './views.js';
 import { closeCard, inquadra, riapri } from './casa.js';
+import { vistaPerStanza } from './vista3.js';
 
 /* Le quattro aree dell'app: Casa (guardare), Arreda (mobili), Spesa (prezzi), Progetta (muri, pavimenti, impianti).
    La stanza scelta (st.stanza) resta la stessa passando da un'area all'altra. */
 let prima = 'orbit';      /* vista da ritrovare tornando in Casa */
 
-/* vista: come guardare la casa arrivando in Casa ('orbit' per «Vedi in 3D») */
-function vaiArea(a, vista){
+function vaiArea(a){
   if (st.viewOnlyFile && (a === 'arreda' || a === 'progetta')) return;
   const era = st.area; st.extra = null;
   if (a === era){
     /* di nuovo sulla stessa voce: un passo indietro verso l'inizio dell'area */
     if (st.editing){ setTool('select'); setSel(null); }
     if (a === 'casa'){ if (st.mode === 'walk') setMode('orbit'); else if (st.cardOpen) closeCard(); else if (narrowUI()) altezza($('pannello').dataset.h === 'basso' ? 'meta' : 'basso'); }
-    if (a === 'arreda' && st.stanza){ st.stanza = null; inquadra(null); }
+    if (a === 'arreda' && st.stanza){ st.stanza = null; vistaPerStanza(null); }
     aggiorna(); return;
   }
   if (a === 'arreda' || a === 'progetta'){
@@ -25,13 +25,13 @@ function vaiArea(a, vista){
     st.area = a;
     const l = a === 'arreda' ? 'arredi' : st.livello;
     if (st.editing) setLevel(l); else { st.level = l; setEditing(true); }
-    if (a === 'arreda') inquadra(st.stanza); else if (era === 'arreda') inquadra(null);
+    if (a === 'arreda') vistaPerStanza(st.stanza); else if (era === 'arreda') inquadra(null);
   } else {
     const daModifica = st.editing, scheda = st.stanza;
     if (st.cmpId) setCompare(null);
     if (a === 'spesa') closeCard(false, true);
     st.area = a;
-    if (daModifica){ setEditing(false); st.area = a; setMode(vista || prima); }
+    if (daModifica){ setEditing(false); st.area = a; setMode(prima); }
     else if (st.mode === 'walk') setMode('orbit');
     if (a === 'casa' && scheda) riapri(scheda);
   }

@@ -1,14 +1,14 @@
 import { $, st } from './core.js';
 import { btn } from './dom.js';
 import { giaMio, revealSel, setSel, setTool } from './editor.js';
-import { cardRooms, furnIn, inquadra, roomLabel } from './casa.js';
+import { cardRooms, furnIn, roomLabel } from './casa.js';
 import { daComprare, eur, gruppi, quanti, riga, rigaArredi } from './elenchi.js';
 import { altezza, registra } from './pannello.js';
-import { vaiArea } from './aree.js';
+import { vistaPerStanza } from './vista3.js';
 
 /* Arreda: si sceglie una stanza e si vedono i suoi arredi. Toccandone uno, qui o sulla pianta, si apre la sua scheda. */
 let visto = '';
-function scegli(id){ st.stanza = id; altezza(id ? 'meta' : 'basso'); inquadra(id); riempi(); }
+function scegli(id){ st.stanza = id; altezza(id ? 'meta' : 'basso'); vistaPerStanza(id); riempi(); }
 function riempi(){
   if (!st.plan) return;
   const f = st.stanza && st.plan.floors.find(q => q.id === st.stanza);
@@ -36,7 +36,6 @@ function riempi(){
 registra('arreda', { apri:riempi });
 $('artutte').addEventListener('click', () => scegli(null));
 $('aradd').addEventListener('click', () => setTool('furn'));
-$('arvedi').addEventListener('click', () => vaiArea('casa', 'orbit'));
 
 function arredaFrame(){ if (!$('arreda').hidden && !st.drag && visto !== st.rev + '|' + (st.stanza || '')) riempi(); }
 

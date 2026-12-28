@@ -5,7 +5,7 @@ Piantina 3D dell’appartamento di Via Verona: vista in prospettiva, pianta dall
 ## Le quattro aree
 
 - **Casa**: si guarda. Vista in 3D, pianta o passeggiata; l'elenco delle stanze, e per ognuna una scheda con gli arredi di ogni versione. Accanto alla vista: **Luce** (ora, stagione, mappa del sole), **Misure**, **Mostra** (nomi, arredi, pareti basse, tetto, quartiere, modellino bianco, impianti, immagine da salvare).
-- **Arreda**: si scelgono e si spostano i mobili, stanza per stanza, con il catalogo a miniature 3D. La scheda di un arredo dice se ci sta (muri, pilastri, porte da aprire, altri mobili) e quanto spazio resta attorno. **Foglio per il negozio** fa una pagina da stampare con la stanza quotata e le misure degli arredi.
+- **Arreda**: si scelgono e si spostano i mobili, stanza per stanza, con il catalogo a miniature 3D. Scelta una stanza si lavora **in 3D** (o **Dall’alto**): i muri verso chi guarda si abbassano, il mobile nuovo si vede prima di posarlo e si aggancia a quello con cui sta (comodino e letto, sedia e tavolo, tavolino e divano, TV in asse con il divano, lampadario sul tavolo). **Aggancio** o il tasto Alt lo staccano. La scheda di un arredo dice se ci sta (muri, pilastri, porte da aprire, altri mobili) e quanto spazio resta attorno. **Foglio per il negozio** fa una pagina da stampare con la stanza quotata e le misure degli arredi.
 - **Spesa**: gli arredi da comprare, con il prezzo da scrivere nella riga e il totale di ogni versione.
 - **Progetta**: muri, porte e finestre, pavimenti, impianti.
 
@@ -123,6 +123,9 @@ tsconfig.json       controllo dei tipi
 | `aree.js` | le quattro aree e cosa succede passando dall'una all'altra |
 | `casa.js` | elenco delle stanze, scheda di una stanza, bussola |
 | `arreda.js` | arredi della stanza scelta |
+| `vista3.js` | Arreda in 3D: vista della stanza, muri davanti bassi, cosa c’è sotto il puntatore |
+| `agganci.js` | i posti che un mobile offre a un altro (geometria pura, `test/agganci.test.js`) |
+| `quote.js` | contorno, distanze e anteprima del mobile su cui si lavora |
 | `elenchi.js` | le righe degli elenchi di arredi: nome, misure, prezzo, pezzi uguali raggruppati |
 | `miniature.js` | miniature 3D degli arredi |
 | `immagine.js` | salva la vista in PNG |

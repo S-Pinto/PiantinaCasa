@@ -46,7 +46,7 @@ const st = {
   mode: 'orbit',         // 'orbit' | 'plan' | 'walk'
   editing: false,
   tool: 'select', sel: null, wset: null, stack: null, drag: null, draft: null, finishSide: 'both',
-  needRebuild: /** @type {boolean | 'furn'} */ (false), overlayDirty: false,
+  needRebuild: /** @type {boolean | 'furn' | 'arredi'} */ (false), overlayDirty: false,
   cmpId: null,           // versione mostrata nel confronto affiancato
   tween: null,           // animazione della camera
   yaw: Math.PI, pitch: 0,
@@ -66,6 +66,11 @@ const st = {
   extra: /** @type {string | null} */ (null),      // pannello aperto a mano sopra quello dell'area (pannello.js)
   livello: 'pareti',     // ultimo livello usato in Progetta
   cmpStanza: /** @type {string | null} */ (null),  // stanza inquadrata nel confronto (null: tutta la casa)
+  vista3: false,         // in Arreda: si lavora in 3D (vista3.js) invece che dall'alto
+  nascosti: /** @type {Set<string> | null} */ (null),   // arredi tolti dalla vista perché appesi ai muri abbassati
+  anteprima: null,       // mobile del catalogo non ancora posato, nel punto in cui finirebbe
+  legame: '', pari: false,   // a cosa si è agganciato il mobile che si muove; stesso spazio ai due lati
+  colDito: false,        // l'ultimo tocco in modifica era un dito
   scheda: false          // in modifica: c'è una scheda da mostrare (elemento scelto o catalogo)
 };
 

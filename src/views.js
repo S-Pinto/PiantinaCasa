@@ -139,7 +139,7 @@ canvas.addEventListener('pointerdown', () => {
 });
 
 function setMode(m){
-  if (st.editing && m !== 'plan') setEditing(false);
+  if (st.editing && m !== 'plan' && !(st.vista3 && m === 'orbit')) setEditing(false);
   st.mode = m; fermati();
   if (m === 'walk' && st.area === 'spesa') st.area = 'casa';
   aggiorna();
@@ -169,6 +169,7 @@ function casaIntera(m, dur){
   st.tween = intera = { t:0, dur, fp:camera.position.clone(), ft:controls.target.clone(), tp:p.pos, tt:p.tgt, ff:camera.fov, tf:p.fov };
 }
 function reinquadra(){
+  if (st.vista3 && st.editing && narrowUI() && !st.drag){ document.dispatchEvent(new Event('piantina:spazio')); return; }
   if (!intera || !narrowUI() || st.mode === 'walk' || st.cmpId || coperto() > canvas.clientHeight * .7) return;
   if (st.tween ? st.tween !== intera : camera.position.distanceTo(intera.tp) > .05 || controls.target.distanceTo(intera.tt) > .05) return;
   if (preset(st.mode).pos.distanceTo(intera.tp) >= .3) casaIntera(st.mode, .45);
@@ -182,7 +183,9 @@ const EDIT_LOW_KEY = 'piantina-muri-in-modifica';
 try { st.editLow = localStorage.getItem(EDIT_LOW_KEY) !== 'alti'; } catch(_){ st.editLow = true; }
 function updateLow(){
   /* con la scheda di una stanza aperta i muri scendono a metà: si vede dentro, ma restano colori e porte */
-  st.lowTarget = ($('optLow').checked || (st.editing && st.editLow)) ? 0.07 : ((st.roomFocus || st.cmpStanza) && !st.editing && st.mode !== 'walk') ? 0.42 : 1;
+  /* arredando in 3D i muri di una stanza restano alti: si abbassano solo quelli davanti (vista3.js); con tutta la casa, tutti */
+  if (st.vista3 && st.editing) st.lowTarget = st.editLow && !st.stanza ? .17 : 1;
+  else st.lowTarget = ($('optLow').checked || (st.editing && st.editLow)) ? 0.07 : ((st.roomFocus || st.cmpStanza) && !st.editing && st.mode !== 'walk') ? 0.42 : 1;
   const hideFurn = st.editing && st.level === 'pareti' && !st.wallFurn;
   /* in Arreda gli arredi si vedono sempre, anche se in Mostra sono spenti */
   MAING.u.visible = (st.showFurn || st.editing && st.level === 'arredi') && !hideFurn;

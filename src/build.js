@@ -422,12 +422,14 @@ function hoodOver(f){
 }
 function buildFurn(f, noCollide){
   const d = FURN[f.type]; if (!d) return;
-  const g = new THREE.Group();
-  d.draw(g, f.w, f.d, f.h, f.col || d.c, f.col2 || d.c2, Object.assign(furnOptions(f), d.hob ? { cappa:hoodOver(f) } : {}));
-  separateFaces(g);
-  g.position.set(X(f.x), floorElev(f.x, f.y) + (d.z || 0), Z(f.y));
-  g.rotation.y = -f.rot * Math.PI / 180;
-  furnG.add(g);
+  if (!st.nascosti || !st.nascosti.has(f.id)){
+    const g = new THREE.Group();
+    d.draw(g, f.w, f.d, f.h, f.col || d.c, f.col2 || d.c2, Object.assign(furnOptions(f), d.hob ? { cappa:hoodOver(f) } : {}));
+    separateFaces(g);
+    g.position.set(X(f.x), floorElev(f.x, f.y) + (d.z || 0), Z(f.y));
+    g.rotation.y = -f.rot * Math.PI / 180;
+    furnG.add(g);
+  }
   if (!noCollide && f.h >= 0.1 && !(d.z && d.z >= 0.9)){
     const th = f.rot * Math.PI / 180, c = Math.abs(Math.cos(th)), s = Math.abs(Math.sin(th));
     const hx = (f.w * c + f.d * s) / 2 / S, hy = (f.w * s + f.d * c) / 2 / S;
@@ -450,10 +452,12 @@ function rebuild(){
   syncVariants();
 }
 /* Mentre trascini un arredo ricostruisco solo gli arredi (i muri fusi e i pavimenti restano come sono).
-   Gli ostacoli per la passeggiata si aggiornano col rebuild completo, al rilascio. */
-function rebuildFurn(){
+   Gli ostacoli per la passeggiata si aggiornano col rebuild completo, al rilascio.
+   fermi: nessuno sta trascinando, quindi li fondo come fa rebuild (meno chiamate di disegno). */
+function rebuildFurn(fermi){
   clearGroup(furnG);
   st.plan.furniture.forEach(f => buildFurn(f, true));
+  if (fermi) mergeDeep(MAING.u);
   st.shadowDirty = true;
 }
 /* Costruisce la seconda versione nei gruppi del confronto, riusando le stesse funzioni */

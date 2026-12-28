@@ -5,6 +5,8 @@ import { isH, wallT } from './model.js';
 import { clearGroup, labelWpx } from './build.js';
 import { getHandles, selItem, snapLines } from './editor.js';
 import { FURN } from './furniture.js';
+import { disegnaQuote } from './quote.js';
+import { scontri } from './spazio.js';
 import { sysOverlay } from './impianti.js';
 
 /* ---------- evidenziazioni 3D ---------- */
@@ -31,10 +33,11 @@ function ovHandle(x,y,c){
   const grp = new THREE.Group();
   const a = new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.06,24), ovMat(0xffffff,1)); a.renderOrder = 30;
   const b = new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.08,24), ovMat(c,1)); b.renderOrder = 31;
-  grp.add(a,b); grp.position.set(X(x), .5, Z(y)); grp.userData.handle = true; editG.add(grp);
+  grp.add(a,b); grp.position.set(X(x), st.vista3 ? .07 : .5, Z(y)); grp.userData.handle = true; editG.add(grp);
 }
 function drawOverlay(){
   clearGroup(editG, true);
+  disegnaQuote();
   if (!st.editing) return;
   const it = selItem();
   if (it){
@@ -69,7 +72,7 @@ function drawOverlay(){
         }
       }
     } else if (it.type === 'furn'){
-      ovCornice(it.obj, ACC);
+      if (!st.vista3) ovCornice(it.obj, scontri(st.plan, it.obj).length ? 0xd43a1f : ACC);
     } else if (it.type === 'label'){
       const l = it.obj, wp = labelWpx(l), hp = wp/4;
       ovBox(l.x - wp/2, l.x + wp/2, l.y - hp/2, l.y + hp/2, .1, .14, ACC, .3);
@@ -86,9 +89,10 @@ function drawOverlay(){
   });
   sysOverlay(it);
   /* linee guida dell’aggancio: mostrano a cosa si è allineato l’elemento */
+  const q = st.vista3 ? .06 : .5;                        /* in 3D stanno sul pavimento, dove si vede a cosa corrispondono */
   snapLines.forEach(l => {
-    if (l.ax === 'x') ovBox(l.v - .45, l.v + .45, l.a, l.b, .5, .52, SNAPC, .95);
-    else ovBox(l.a, l.b, l.v - .45, l.v + .45, .5, .52, SNAPC, .95);
+    if (l.ax === 'x') ovBox(l.v - .45, l.v + .45, l.a, l.b, q, q + .02, SNAPC, .95);
+    else ovBox(l.a, l.b, l.v - .45, l.v + .45, q, q + .02, SNAPC, .95);
   });
   if (st.draft){
     if (st.draft.kind === 'rect'){

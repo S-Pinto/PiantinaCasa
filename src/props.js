@@ -9,7 +9,7 @@ import { activeVar, isH } from './model.js';
 import { labelWpx } from './build.js';
 import { setHint } from './views.js';
 import { dilloScontri, limitiMuro, scontri, trattoDi } from './spazio.js';
-import { cambiaTipo, clearTxt, controllaPosto, deleteSel, flash, misuraArredo, duplicateSel, fmtLen, mutate, rightAngle, selItem, selectStacked, setSel, setTool, spazioAttorno, splitRail, wallGaps } from './editor.js';
+import { annullaPosa, cambiaTipo, giraAnteprima, posaAnteprima, scegliTipo, clearTxt, controllaPosto, deleteSel, flash, misuraArredo, duplicateSel, fmtLen, mutate, rightAngle, selItem, selectStacked, setSel, setTool, spazioAttorno, splitRail, wallGaps } from './editor.js';
 import { RUNK, SYS } from './catalogo-impianti.js';
 import { buildRunCatalog, buildSysCatalog, runKind, setCatLayer, sysProps, sysType } from './impianti.js';
 import { buildGroupPanel, wallGroupLinks } from './gruppi.js';
@@ -162,7 +162,7 @@ function buildCatalog(){
     cats[c].forEach(k => {
       const b = el('button','cat'); b.type = 'button'; b.append(miniTipo(k), el('span', null, FURN[k].n)); b.dataset.k = norm(FURN[k].n + ' ' + k); b.dataset.c = norm(c); if (SOLO_CERCA.has(k)) b.dataset.cerca = '1';
       b.setAttribute('aria-pressed', String(k === st.furnType));
-      b.addEventListener('click', () => { st.furnType = k; furnCat = c; furnQuery = ''; refreshProps(); if (narrowUI()) setSheetCollapsed(true); });
+      b.addEventListener('click', () => { scegliTipo(k); furnCat = c; furnQuery = ''; refreshProps(); if (narrowUI()) setSheetCollapsed(true); });
       row.appendChild(b);
     });
     secs[c] = { head, row }; propsEl.append(head, row);
@@ -189,17 +189,21 @@ function buildCatalog(){
   }
   q.addEventListener('input', () => { furnQuery = q.value; apply(); });
   apply();
-  propsEl.appendChild(note('Scegli un arredo e tocca la pianta per metterlo. Gli oggetti piccoli, come un tostapane, si trovano con la ricerca.'));
+  propsEl.appendChild(note('Scegli un arredo: nella stanza si vede dove finirebbe, prima di posarlo. Gli oggetti piccoli, come un tostapane, si trovano con la ricerca.'));
 }
 /* Scrivendo in un campo della scheda e passando al successivo (Tab, o toccando un pulsante) la scheda va rifatta con i valori nuovi:
-   lo faccio appena finito il gesto, e rimetto il cursore dov'era arrivato. Rifarla subito toglierebbe da sotto il campo o il pulsante. */
+   lo faccio appena finito il gesto, e rimetto il cursore dov'era arrivato. Rifarla subito toglierebbe da sotto il campo o il pulsante.
+   Se nel campo nuovo si sta già scrivendo aspetto che si finisca: rifacendola le cifre andrebbero perse. */
+let sporco = /** @type {EventTarget | null} */ (null);
+propsEl.addEventListener('input', e => { sporco = e.target; }, true);
+propsEl.addEventListener('focusout', () => { sporco = null; if (daRifare) setTimeout(rifaiScheda); });
 let inCampo = false, premuto = false, daRifare = false;
 propsEl.addEventListener('change', e => { if (e.target instanceof HTMLInputElement && /^(text|url)$/.test(e.target.type)){ inCampo = true; setTimeout(() => { inCampo = false; }); } }, true);
 window.addEventListener('pointerdown', () => { premuto = true; }, true);
 ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, () => { premuto = false; if (daRifare) setTimeout(rifaiScheda, 60); }, true));
 const fuochi = () => /** @type {HTMLElement[]} */ ([...$('sheet').querySelectorAll('input,select,button,a[href]')]);
 function rifaiScheda(){
-  if (!daRifare || premuto) return;
+  if (!daRifare || premuto || sporco && sporco === document.activeElement) return;
   const i = fuochi().indexOf(/** @type {HTMLElement} */ (document.activeElement));
   refreshProps();
   if (i >= 0 && fuochi()[i]) fuochi()[i].focus({ preventScroll:true });
@@ -219,7 +223,10 @@ function refreshProps(){
   if (nuova && key){ propsEl.scrollTop = 0; if (narrowUI()) setSheetCollapsed(!!it); }
   $('storna').textContent = st.area === 'progetta' ? 'Strumenti' : st.stanza ? 'Arredi della stanza' : 'Le stanze';
   setHint();
-  if (cat){ $('stitle').textContent = FURN[st.furnType] ? 'Metti: ' + FURN[st.furnType].n : 'Arredi'; buildCatalog(); return; }
+  if (cat){ $('stitle').textContent = FURN[st.furnType] ? 'Metti: ' + FURN[st.furnType].n : 'Arredi'; buildCatalog();
+    /* col dito il mobile si sistema e poi si posa da qui, dove stanno i comandi di un arredo scelto */
+    if (st.anteprima && st.colDito){ const a = el('div','acts'); a.append(btn('Metti qui', posaAnteprima, 'primary'), btn('Ruota 90°', giraAnteprima), btn('Annulla', annullaPosa)); actsEl.append(a); }
+    return; }
   if (gcat){ buildGroupPanel(); return; }
   if (scat){ setCatLayer(SYS[sysType].l); $('stitle').textContent = 'Impianti: ' + SYS[sysType].n; buildSysCatalog(); return; }
   if (rcat){ $('stitle').textContent = 'Tracciati: ' + RUNK[runKind].n; buildRunCatalog(); return; }

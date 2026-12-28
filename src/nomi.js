@@ -136,7 +136,7 @@ function namesFrame(){
   if (floating) layoutNames();
   /* nomi scritti sul pavimento: solo in modifica. Mentre si cammina erano scritte giganti per terra davanti
      ai piedi: il nome della stanza c'è già accanto alla mappa */
-  const flat = st.editing;
+  const flat = st.editing && !st.vista3;
   /* in modifica (vista dall’alto) i nomi stanno sopra agli arredi, così non spariscono sotto un divano */
   /* e restano leggibili anche con tutta la casa in vista: sotto una certa misura li ingrandisco; sul telefono girano con la pianta */
   const mpx = flat ? 2 * camera.position.y * Math.tan(camera.fov * Math.PI / 360) / (canvas.clientHeight || 1) : 0, gira = flat && camera.aspect < .8 ? -Math.PI / 2 : 0;

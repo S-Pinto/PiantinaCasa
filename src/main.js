@@ -21,6 +21,8 @@ import { initPwa } from './pwa.js';
 import { aggiorna, tastiStoria } from './pannello.js';
 import { initAree } from './aree.js';
 import { arredaFrame } from './arreda.js';
+import { muriDavanti } from './vista3.js';
+import { quoteFrame } from './quote.js';
 import { miniFrame } from './miniature.js';
 import { spesaFrame } from './spesa.js';
 import './immagine.js';
@@ -88,7 +90,8 @@ function frame(time){
     if (st.tween.t >= 1) st.tween = null;
   }
   if (st.mode === 'walk') walk(Math.min(passato, .12)); else controls.update();
-  if (st.needRebuild){ if (st.needRebuild === 'furn') rebuildFurn(); else rebuild(); st.needRebuild = false; }
+  if (st.needRebuild){ if (st.needRebuild === 'furn' || st.needRebuild === 'arredi') rebuildFurn(st.needRebuild === 'arredi' && !st.drag); else rebuild(); st.needRebuild = false; }
+  muriDavanti();
   if (st.overlayDirty){ drawOverlay(); st.overlayDirty = false; }
   updSysSprites();
   if (st.editing){
@@ -107,6 +110,7 @@ function frame(time){
   sunFrame();
   casaFrame();
   arredaFrame();
+  quoteFrame();
   spesaFrame();
   stileFrame();
   indietroFrame();
