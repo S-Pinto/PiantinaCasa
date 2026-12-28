@@ -3,8 +3,9 @@ import { btn, el, fld, note, section, selIn, txtIn } from './dom.js';
 import { CMPG, camera, resize } from './scene.js';
 import { activeVar, loadVariant, storeActive, uid } from './model.js';
 import { buildCmp, clearGroup, rebuild } from './build.js';
-import { controls, preset, setHint } from './views.js';
-import { flash, mutate, setEditing } from './editor.js';
+import { controls, preset, setHint, updateLow } from './views.js';
+import { suStanza } from './casa.js';
+import { flash, giaMio, mutate, setEditing } from './editor.js';
 import { refreshProps } from './props.js';
 import { scheduleSave } from './storage.js';
 import { spesaSum } from './spesa.js';
@@ -20,7 +21,7 @@ function switchVariant(id){
   if (st.cmpId === id) st.cmpId = st.plan.active;      /* nel confronto le due metà si scambiano */
   /* quale versione si guarda non è una modifica: resta su questo dispositivo e Annulla non la conta */
   storeActive(st.plan); loadVariant(st.plan, id); rebuild(); scheduleSave();
-  st.sel = null; st.overlayDirty = true; refreshProps();
+  delArmed = false; st.sel = null; st.overlayDirty = true; refreshProps();
   flash('Versione: ' + activeVar(st.plan).name);
 }
 /* dalla scheda della stanza */
@@ -55,17 +56,22 @@ function deleteVariant(b){
   st.sel = null; st.overlayDirty = true; refreshProps();
   flash('Versione eliminata. Puoi ancora annullare.');
 }
-function setCompare(id){
+/* stanza: confronta solo quella, inquadrata allo stesso modo nelle due versioni */
+function setCompare(id, stanza){
+  st.cmpStanza = stanza || null;
   st.cmpId = (id && id !== st.plan.active && st.plan.variants.some(v => v.id === id)) ? id : null;
+  if (!st.cmpId) st.cmpStanza = null;
   if (st.cmpId && st.editing) setEditing(false);
+  if (st.cmpId) st.area = 'casa';
+  controls.zoomToCursor = !st.cmpId;      /* il puntatore sta in una delle due metà: lì si ingrandisce verso il centro */
   syncVariants();
   if (st.cmpId && narrowUI()) st.extra = null;      /* sul telefono il pannello coprirebbe metà del confronto */
-  aggiorna();
+  aggiorna(); updateLow();
   if (!st.cmpId) resize();
   setHint();
   if (st.mode !== 'walk'){            /* reinquadro la casa per la nuova forma della vista */
-    const p = preset(st.mode);
-    st.tween = { t:0, dur:.7, fp:camera.position.clone(), ft:controls.target.clone(), tp:p.pos, tt:p.tgt, ff:camera.fov, tf:p.fov };
+    const f = st.cmpStanza && st.plan.floors.find(q => q.id === st.cmpStanza), p = f ? suStanza(f) : preset(st.mode);
+    st.tween = { t:0, dur:.7, fp:camera.position.clone(), ft:controls.target.clone(), tp:p.pos, tt:p.tgt, ff:camera.fov, tf:p.fov || camera.fov };
   }
 }
 $('cmpx').addEventListener('click', () => setCompare(null));
@@ -106,13 +112,15 @@ function renderVarPanel(focusName){
       const d = btn(delArmed ? 'Confermi?' : 'Elimina', () => deleteVariant(d), 'danger'); acts.append(d);
     }
     add(acts);
+    const fl = st.plan.furniture, tutti = fl.length > 0 && fl.every(f => f.own);
+    if (fl.length) add(btn(tutti ? 'Segna tutti gli arredi come da comprare' : 'Segna tutti gli arredi come già presenti', () => { giaMio(fl, !tutti); renderVarPanel(); }, 'largo'));
     if (focusName){ nm.focus(); nm.select(); }
   }
   if (st.plan.variants.length > 1){
     add(section('Confronto affiancato'));
     const others = st.plan.variants.filter(v => v.id !== st.plan.active);
     let pick = (st.cmpId && others.some(v => v.id === st.cmpId)) ? st.cmpId : others[0].id;
-    add(fld('Accanto a', selIn(others.map(v => [v.id, v.name]), pick, v => { pick = v; if (st.cmpId) setCompare(v); })));
+    add(fld('Accanto a', selIn(others.map(v => [v.id, v.name]), pick, v => { pick = v; if (st.cmpId) setCompare(v, st.cmpStanza); })));
     const cb = btn(st.cmpId ? 'Chiudi il confronto' : 'Confronta affiancate', () => setCompare(st.cmpId ? null : pick), st.cmpId ? '' : 'primary');
     cb.style.width = '100%'; cb.style.marginTop = '6px';
     add(cb);

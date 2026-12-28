@@ -4,11 +4,13 @@ import { miniatura } from './miniature.js';
 
 /* Le righe degli elenchi (stanze, arredi, spesa): miniatura, nome, dettaglio e valore a destra, tutte uguali. */
 
-const eur = v => v.toLocaleString('it-IT', { style:'currency', currency:'EUR', maximumFractionDigits:v % 1 ? 2 : 0 });
+const eur = v => v.toLocaleString('it-IT', { style:'currency', currency:'EUR', useGrouping:'always', maximumFractionDigits:v % 1 ? 2 : 0 });
 const nomeArredo = f => (FURN[f.type] && FURN[f.type].n) || f.type;
 const quanti = n => n === 0 ? 'nessun arredo' : n === 1 ? '1 arredo' : n + ' arredi';
 const cm = v => Math.round(v * 100);
 const misureTxt = f => cm(f.w) + ' × ' + cm(f.d) + ' cm';
+/** larghezza × profondità × altezza, come le chiedono in negozio */
+const misure3 = f => cm(f.w) + ' × ' + cm(f.d) + ' × ' + cm(f.h) + ' cm';
 const daComprare = list => list.reduce((a, f) => a + (!f.own && f.pr > 0 ? f.pr : 0), 0);
 
 /** arredi uguali (stesso modello, misure, colori e dati di acquisto) su una riga sola */
@@ -35,4 +37,4 @@ function rigaArredi(g, fn){
     valore:p ? eur(p) : '', nota:f.own ? 'Già c’è' : p ? f.shop || '' : '', ok:!!f.own, fn });
 }
 
-export { daComprare, eur, gruppi, misureTxt, nomeArredo, quanti, riga, rigaArredi };
+export { daComprare, eur, gruppi, misure3, misureTxt, nomeArredo, quanti, riga, rigaArredi };

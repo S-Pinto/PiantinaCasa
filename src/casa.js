@@ -1,13 +1,16 @@
 import * as THREE from 'three';
 import { $, CX, CY, H, S, X, Z, pointInPoly, polyArea, st } from './core.js';
-import { el, typing } from './dom.js';
+import { btn, el, typing } from './dom.js';
 import { camera, canvas, scene } from './scene.js';
 import { FURN } from './furniture.js';
 import { floorElev } from './build.js';
 import { casaIntera, controls, dirPianta, fitShot, insets, preset, setMode, updateLow } from './views.js';
 import { EYE } from './walk.js';
 import { amb } from './ambiente.js';
-import { OUTDOOR, SKIP, misFmtA, nomeStanza, roomInfo, selectRoom, setMeasures } from './misure.js';
+import { OUTDOOR, SKIP, misFmtA, roomInfo, selectRoom, setMeasures } from './misure.js';
+import { nomeDi as roomLabel } from './stanze.js';
+import { revealSel, setSel } from './editor.js';
+import { setCompare } from './variants.js';
 import { roomTags } from './nomi.js';
 import { LAYERS, SYS } from './catalogo-impianti.js';
 import { activeVar } from './model.js';
@@ -46,11 +49,6 @@ const cardEl = $('rcard'), cardHl = new THREE.Group(); scene.add(cardHl);
 const hlMat = new THREE.LineBasicMaterial({ color:'#14563f', depthTest:false, transparent:true, opacity:.6, toneMapped:false });
 const pickMat = new THREE.LineBasicMaterial({ color:'#e0457b', depthTest:false, transparent:true, toneMapped:false });
 let cardRoom = null, cardRev = -1, cardPick = null, cardBack = null;
-/* il nome che si legge sul cartellino */
-function roomLabel(f){
-  const l = st.plan.labels.find(q => !q.g && q.text && pointInPoly(q.x, q.y, f.pts));
-  return nomeStanza(l, f);
-}
 const inRoom = (f, x, y) => pointInPoly(x, y, f.pts);
 function furnIn(f, list){ return (list || st.plan.furniture).filter(o => inRoom(f, o.x, o.y)); }
 function sysIn(f){ return (st.plan.sys || []).filter(o => inRoom(f, o.x, o.y)); }
@@ -87,11 +85,18 @@ function fillCard(f){
     if (!on) b.addEventListener('click', () => document.dispatchEvent(new CustomEvent('piantina:versione', { detail:v.id })));
     vb.appendChild(b);
   });
+  $('rccmp').hidden = vars.length < 2;
   /* arredi uguali su una riga sola, con il prezzo: un tocco li fa vedere nella stanza */
   const fu = $('rcfurn'); fu.textContent = '';
   gruppi(fl).forEach(g => {
     const k = chiaveGruppo(g), r = rigaArredi(g, () => { cardPick = cardPick === k ? null : k; fillCard(f); });
     r.firstElementChild.setAttribute('aria-pressed', String(cardPick === k)); fu.append(r);
+    if (cardPick !== k) return;
+    /* scelto: dalla scheda si va a modificarlo o alla pagina del prodotto */
+    const az = el('li', 'azioni');
+    if (!st.viewOnlyFile) az.append(btn(g.length > 1 ? 'Modifica il primo' : 'Modifica', () => { vaiArea('arreda'); setSel({ type:'furn', id:g[0].id }); revealSel(); }, 'sm'));
+    if (g[0].url){ const a = el('a', 'btn sm', 'Apri il prodotto'); a.href = g[0].url; a.target = '_blank'; a.rel = 'noopener'; az.append(a); }
+    if (az.childElementCount) fu.append(az);
   });
   if (!fl.length) fu.appendChild(el('li', 'note', st.viewOnlyFile ? 'Nessun arredo in questa stanza.' : 'Nessun arredo in questa stanza: con Arreda ne aggiungi dal catalogo.'));
   /* misure e impianti, piegati sotto */
@@ -110,7 +115,7 @@ function fillCard(f){
     li.append(dot, el('span', 'mn', LAYERS[L].n + ': ' + Object.keys(c).map(n => n + (c[n] > 1 ? ' × ' + c[n] : '')).join(', ')));
     su.appendChild(li);
   });
-  if (!sl.length) su.appendChild(el('li', 'note', 'Ancora nessuna presa, luce o sensore: si mettono da Progetta › Impianti.'));
+  if (!sl.length) su.appendChild(el('li', 'note', 'Ancora nessuna presa, luce o sensore' + (st.viewOnlyFile ? '.' : ': si mettono da Progetta › Impianti.')));
   const rooms = cardRooms();
   $('rcprev').disabled = $('rcnext').disabled = rooms.length < 2;
   cardRev = st.rev;
@@ -136,6 +141,11 @@ function drawHl(f, fl){
    che la scheda lascia libera */
 function focusRoom(f){
   if (st.mode === 'walk' || st.cmpId) return;
+  const p = suStanza(f);
+  st.tween = { t:0, dur:.8, fp:camera.position.clone(), ft:controls.target.clone(), tp:p.pos, tt:p.tgt, ff:camera.fov, tf:p.fov };
+}
+/* la camera che inquadra una stanza, tenendo la direzione di adesso */
+function suStanza(f){
   const xs = f.pts.map(p => X(p[0])), zs = f.pts.map(p => Z(p[1]));
   /* un po’ di margine intorno: nelle stanze piccole (cucina, bagno) la camera non finisce dentro ai pensili */
   const mx = Math.max(.8, (Math.max(...xs) - Math.min(...xs)) * .12), mz = Math.max(.8, (Math.max(...zs) - Math.min(...zs)) * .12);
@@ -150,7 +160,7 @@ function focusRoom(f){
   }
   const p = fitShot(dir, fov, top, box, ins, H * .45), MIN = top ? 10 : 9;
   if (p.dist < MIN) p.pos.sub(p.tgt).multiplyScalar(MIN / p.dist).add(p.tgt);
-  st.tween = { t:0, dur:.8, fp:camera.position.clone(), ft:controls.target.clone(), tp:p.pos, tt:p.tgt, ff:camera.fov, tf:fov };
+  return p;
 }
 
 /* in modifica (vista dall'alto): inquadra la stanza scelta, o tutta la casa */
@@ -198,6 +208,19 @@ $('rcprev').addEventListener('click', () => stepCard(-1));
 $('rcnext').addEventListener('click', () => stepCard(1));
 $('rcmis').addEventListener('click', () => { const f = cardRoom; closeCard(false); if (!f) return; setMeasures(true); selectRoom(f.id); });
 $('rcarreda').addEventListener('click', () => vaiArea('arreda'));
+/* questa stanza in due versioni, fianco a fianco: quella attiva e un'altra che qui abbia arredi */
+$('rccmp').addEventListener('click', () => {
+  const f = cardRoom, altre = st.plan.variants.filter(v => v.id !== st.plan.active); if (!f || !altre.length) return;
+  const v = altre.find(x => furnIn(f, varList(x)).length) || altre[0];
+  closeCard(false); setCompare(v.id, f.id);
+});
+/* dalla lista della spesa: la stanza in 3D con quegli arredi in evidenza */
+function vediArredi(g){
+  const f = st.plan.floors.filter(q => q.name && inRoom(q, g[0].x, g[0].y)).sort((a, b) => polyArea(a.pts) - polyArea(b.pts))[0];
+  if (f) st.stanza = f.id;
+  vaiArea('casa'); if (!f || cardRoom !== f) return;
+  const suo = gruppi(furnIn(f)).find(x => x.some(o => o.id === g[0].id)); cardPick = suo ? chiaveGruppo(suo) : null; fillCard(f);
+}
 $('rcwalk').addEventListener('click', () => {
   const f = cardRoom; closeCard(false); if (!f) return;
   let x = 0, y = 0; f.pts.forEach(p => { x += p[0]; y += p[1]; }); x /= f.pts.length; y /= f.pts.length;
@@ -264,4 +287,4 @@ function casaFrame(){
 }
 registra('stanze', { apri:() => { if (st.plan) fillStanze(); } });
 
-export { cardRooms, casaFrame, closeCard, furnIn, inquadra, riapri, roomLabel };
+export { cardRooms, casaFrame, closeCard, furnIn, inquadra, riapri, roomLabel, suStanza, vediArredi };

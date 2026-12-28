@@ -586,9 +586,15 @@ $('ghForget').addEventListener('click', () => {
 });
 
 /* ---------- scarica un file HTML da inviare ---------- */
+/* una copia senza prezzi, negozi e link, da dare a chi non deve vederli */
+function senzaPrezzi(p){
+  const q = JSON.parse(JSON.stringify(p));
+  [q.furniture].concat(q.variants.map(v => v.furniture || [])).forEach(l => l.forEach(f => { delete f.pr; delete f.shop; delete f.url; }));
+  return q;
+}
 async function downloadHtml(){
   let html;
-  try { html = await buildHtml(st.plan, { view:$('optViewOnly').checked }); }
+  try { html = await buildHtml($('optSenzaPrezzi').checked ? senzaPrezzi(st.plan) : st.plan, { view:$('optViewOnly').checked }); }
   catch(e){ console.error(e); statusMsg('Non riesco a preparare il file: serve la connessione al sito.'); return; }
   const name = 'piantina-via-verona.html';
   try {
@@ -606,7 +612,7 @@ $('dlfile').addEventListener('click', downloadHtml);
 /* Da chiamare dopo aver caricato la piantina: nel file "solo da guardare" niente strumenti */
 function initFileUi(){
   if (!st.viewOnlyFile) return;
-  ['dlbox', 'avmod', 'copie', 'rcarreda', 'btnSalv'].forEach(id => { $(id).hidden = true; });
+  ['syncbox', 'dlbox', 'avmod', 'copie', 'rcarreda', 'btnSalv'].forEach(id => { $(id).hidden = true; });
   document.querySelectorAll('[data-area=arreda], [data-area=progetta]').forEach((/** @type {HTMLElement} */ b) => { b.hidden = true; });
 }
 async function initArtifact(){
@@ -645,7 +651,6 @@ async function importText(text){
   statusMsg('Piantina importata: ' + riassunto(n) + '.'); return true;
 }
 $('dlgapply').addEventListener('click', async () => { if (await importText($('dlgtext').value)) $('dlg').hidden = true; });
-$('text').addEventListener('click', () => openDlg(planToJson(st.plan)));
 $('import').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', e => {
   const f = e.target.files && e.target.files[0]; if (!f) return;

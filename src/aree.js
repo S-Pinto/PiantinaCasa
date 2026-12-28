@@ -7,9 +7,10 @@ import { closeCard, inquadra, riapri } from './casa.js';
 
 /* Le quattro aree dell'app: Casa (guardare), Arreda (mobili), Spesa (prezzi), Progetta (muri, pavimenti, impianti).
    La stanza scelta (st.stanza) resta la stessa passando da un'area all'altra. */
-let livello = 'pareti', prima = 'orbit';      /* ultimo livello usato in Progetta; vista da ritrovare tornando in Casa */
+let prima = 'orbit';      /* vista da ritrovare tornando in Casa */
 
-function vaiArea(a){
+/* vista: come guardare la casa arrivando in Casa ('orbit' per «Vedi in 3D») */
+function vaiArea(a, vista){
   if (st.viewOnlyFile && (a === 'arreda' || a === 'progetta')) return;
   const era = st.area; st.extra = null;
   if (a === era){
@@ -22,7 +23,7 @@ function vaiArea(a){
   if (a === 'arreda' || a === 'progetta'){
     if (!st.editing) prima = st.mode === 'plan' ? 'plan' : 'orbit';
     st.area = a;
-    const l = a === 'arreda' ? 'arredi' : livello;
+    const l = a === 'arreda' ? 'arredi' : st.livello;
     if (st.editing) setLevel(l); else { st.level = l; setEditing(true); }
     if (a === 'arreda') inquadra(st.stanza); else if (era === 'arreda') inquadra(null);
   } else {
@@ -30,7 +31,7 @@ function vaiArea(a){
     if (st.cmpId) setCompare(null);
     if (a === 'spesa') closeCard(false, true);
     st.area = a;
-    if (daModifica){ setEditing(false); st.area = a; setMode(prima); }
+    if (daModifica){ setEditing(false); st.area = a; setMode(vista || prima); }
     else if (st.mode === 'walk') setMode('orbit');
     if (a === 'casa' && scheda) riapri(scheda);
   }
@@ -39,7 +40,6 @@ function vaiArea(a){
 function initAree(){
   document.querySelectorAll('#aree button').forEach((/** @type {HTMLElement} */ b) => b.addEventListener('click', () => vaiArea(b.dataset.area)));
   $('btnSalv').addEventListener('click', () => $('btnMenu').click());
-  $('levels').addEventListener('click', () => { livello = st.level; });
 }
 
 export { initAree, vaiArea };

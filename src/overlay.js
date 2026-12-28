@@ -4,14 +4,18 @@ import { editG } from './scene.js';
 import { isH, wallT } from './model.js';
 import { clearGroup, labelWpx } from './build.js';
 import { getHandles, selItem, snapLines } from './editor.js';
+import { FURN } from './furniture.js';
 import { sysOverlay } from './impianti.js';
 
 /* ---------- evidenziazioni 3D ---------- */
 const ACC = 0x1fa06e, ORG = 0xff9f1a, SNAPC = 0xff2d8a;
 const ovMat = (c,o) => new THREE.MeshBasicMaterial({ color:c, transparent:true, opacity:o, depthTest:false, side:THREE.DoubleSide });
-function ovRot(cx, cy, wp, hp, rot, h, c, o){
-  const m = new THREE.Mesh(new THREE.BoxGeometry(wp*S, h, hp*S), ovMat(c, o));
-  m.position.set(X(cx), h/2, Z(cy)); m.rotation.y = -rot * Math.PI / 180; m.renderOrder = 20; editG.add(m);
+/* arredo scelto: solo il contorno, così colore e materiale che si stanno scegliendo si vedono */
+function ovCornice(f, c){
+  const w = f.w + .06, d = f.d + .06, s = .05, g = new THREE.Group(), h = f.h + ((FURN[f.type] && FURN[f.type].z) || 0) + .02;
+  [[w, s, 0, d/2], [w, s, 0, -d/2], [s, d, w/2, 0], [s, d, -w/2, 0]].forEach(q => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(q[0] + (q[0] === s ? 0 : s), .02, q[1]), ovMat(c, .95)); m.position.set(q[2], h, q[3]); m.renderOrder = 20; g.add(m); });
+  g.position.set(X(f.x), 0, Z(f.y)); g.rotation.y = -f.rot * Math.PI / 180; editG.add(g);
 }
 function ovBox(x0,x1,y0,y1,h0,h1,c,o){
   const m = new THREE.Mesh(new THREE.BoxGeometry((x1-x0)*S, h1-h0, (y1-y0)*S), ovMat(c,o));
@@ -65,7 +69,7 @@ function drawOverlay(){
         }
       }
     } else if (it.type === 'furn'){
-      const f = it.obj; ovRot(f.x, f.y, f.w / S + 2, f.d / S + 2, f.rot, .06, ACC, .45);
+      ovCornice(it.obj, ACC);
     } else if (it.type === 'label'){
       const l = it.obj, wp = labelWpx(l), hp = wp/4;
       ovBox(l.x - wp/2, l.x + wp/2, l.y - hp/2, l.y + hp/2, .1, .14, ACC, .3);

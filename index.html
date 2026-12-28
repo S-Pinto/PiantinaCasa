@@ -93,7 +93,9 @@
         <div class="ptit" aria-live="polite"><h2 id="rcname"></h2><p id="rcsub"></p></div></div>
       <div class="pcorpo">
         <div class="rcvars" id="rcvars" role="group" aria-label="Versioni di arredo"></div>
+        <button type="button" class="linkbtn" id="rccmp" hidden>Confronta questa stanza in due versioni</button>
         <ul class="righe" id="rcfurn"></ul>
+        <button type="button" class="btn largo" data-foglio-stanza>Foglio per il negozio</button>
         <details class="rcmore" id="rcmore">
           <summary>Misure e impianti</summary>
           <div class="mtots" id="rctots"></div>
@@ -110,8 +112,10 @@
     <section class="ps " id="arreda" hidden>
       <div class="ptesta"><div class="prec" id="arprec"><button type="button" class="torna" id="artutte"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"></path></svg><span>Le stanze</span></button></div>
         <div class="ptit"><h2 id="artit">Arreda</h2><p id="arsub"></p></div></div>
+      <nav class="archips" id="archips" aria-label="Stanze"></nav>
       <div class="pcorpo">
         <ul class="righe" id="arlista"></ul>
+        <div id="arstanza" hidden><button type="button" class="btn largo" id="arown"></button><button type="button" class="btn largo" data-foglio-stanza>Foglio per il negozio</button></div>
       </div>
       <div class="ppiede">
         <button type="button" class="btn primary" id="aradd">Aggiungi un arredo</button>
@@ -201,8 +205,8 @@
         <div><span class="k">Balconi e veranda</span><b id="mout"></b></div>
         <div><span class="k">Altezza soffitti</span><b id="mh"></b></div>
       </div>
-      <p class="note mcat">Superficie catastale: <b id="mcat"></b> (comprende muri e, in quota, balconi).</p>
       <p class="note" id="mtapehint" hidden="">Clicca o tocca due punti: muri, pavimento o arredi. Vedi la distanza in pianta e, se c’è, il dislivello.</p>
+      <p class="mtaperes" id="mtaperes" aria-live="polite"></p>
       <p class="mpick" id="mpick">Tocca una stanza, nella vista o nell’elenco, per vedere quanto è lungo ogni suo muro.</p>
       <section class="mroom" id="mroom" hidden="" aria-live="polite">
         <div class="mrhead"><b id="mrname"></b><button type="button" class="btn sm" id="mback">Tutta la casa</button></div>
@@ -221,6 +225,7 @@
         <ul class="mlist" id="mlist"></ul>
         <p class="note">Quote interne al netto dei muri; per le stanze non rettangolari solo la superficie.</p>
       </details>
+      <p class="note mcat">Superficie catastale: <b id="mcat"></b> (comprende muri e, in quota, balconi).</p>
       </div>
       <div class="ppiede">
         <button type="button" class="btn primary" id="mtape" aria-pressed="false">Misura una distanza</button>
@@ -266,6 +271,7 @@
         <div id="dlbox">
           <button type="button" class="btn largo" id="dlfile">Scarica la casa in un file da inviare</button>
           <label class="fchk"><input type="checkbox" id="optViewOnly"> <span>Solo da guardare, senza strumenti di modifica</span></label>
+          <label class="fchk"><input type="checkbox" id="optSenzaPrezzi"> <span>Senza prezzi, negozi e link</span></label>
           <p class="note">È un file da allegare a una mail: chi lo riceve lo apre col browser.</p>
         </div>
         <div class="mgrid" id="copie">
@@ -287,7 +293,6 @@
           <p class="note">Un giro automatico di un minuto che misura quanto è fluida l’app su questo dispositivo.</p></div>
           <div id="avmod">
             <label class="mrow"><span>Allunga i muri collegati</span><input type="checkbox" id="optLink" checked></label>
-            <button type="button" class="btn largo" id="text">Vedi i dati della piantina</button>
             <button type="button" class="btn largo danger" id="reset">Torna alla versione del sito</button>
           </div>
         </details>
@@ -301,8 +306,6 @@
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"></path></symbol>
     <symbol id="i-sunset" viewBox="0 0 24 24"><path d="M7 16a5 5 0 0 1 10 0"></path><path d="M3 16h18M6 20h12M12 4v4M4.9 8.9l1.4 1.4M19.1 8.9l-1.4 1.4"></path></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path></symbol>
-    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"></path></symbol>
-    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"></path></symbol>
   </svg>
 
   <div class="avviso" id="avviso" role="alert" hidden=""></div>
@@ -353,6 +356,13 @@
         <button type="button" class="btn" id="qtycsv">Scarica CSV</button>
         <button type="button" class="btn" id="qtyclose">Chiudi</button>
       </div>
+    </div>
+  </div>
+
+  <div id="foglio" hidden="">
+    <div class="box" role="dialog" aria-modal="true" aria-label="Foglio per il negozio">
+      <div class="fbarra"><button type="button" class="btn primary" id="fogliostampa">Stampa o salva in PDF</button><button type="button" class="btn" id="fogliochiudi">Chiudi</button></div>
+      <div class="ftesto" id="fogliotesto"></div>
     </div>
   </div>
 </div></template>

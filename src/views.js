@@ -23,14 +23,15 @@ function initTheme(){
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI/2 - 0.03;
+controls.zoomToCursor = true;                           /* rotella e pizzico ingrandiscono il punto che si sta guardando */
 controls.minDistance = 3; controls.maxDistance = 110;
 
 
 const coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
 const hints = {
-  orbit:'Trascina per ruotare, rotella o pizzico per zoomare.',
-  plan:'Vista dall’alto, con Via Mantova in basso. Rotella o pizzico per zoomare.',
-  planTall:'Vista dall’alto, girata per lo schermo in verticale: Via Mantova è a destra. Pizzico per zoomare.',
+  orbit:'Trascina per ruotare, ' + (coarse ? 'pizzica' : 'usa la rotella') + ' per ingrandire.',
+  plan:'Vista dall’alto, con Via Mantova in basso. ' + (coarse ? 'Pizzica' : 'Usa la rotella') + ' per ingrandire.',
+  planTall:'Vista dall’alto, girata per lo schermo in verticale: Via Mantova è a destra. Pizzica per ingrandire.',
   walk: coarse ? 'Tocca dove vuoi andare o usa il joystick. Trascina per guardare.'
                : 'Clicca la scena per guardare col mouse (Esc per liberarlo), muoviti con W A S D, Maiusc per correre. Clicca la mappa per spostarti.'
 };
@@ -116,7 +117,7 @@ function setHint(){
   let t = hints[st.mode === 'plan' && planTall() ? 'planTall' : st.mode];
   if (st.editing) t = st.tool !== 'select' ? TIPS[st.tool] : (st.sel || st.level !== 'arredi' || narrowUI() || levelSeen[st.level] ? '' : LEVEL_TIPS[st.level]);
   if (st.cmpId) t = '';
-  hintEl.textContent = t || ''; hintEl.hidden = !t;
+  delete hintEl.dataset.avviso; hintEl.textContent = t || ''; hintEl.hidden = !t;
   /* i suggerimenti di navigazione servono solo all’inizio: spariscono dopo qualche secondo o al primo gesto */
   clearTimeout(hintTimer);
   /* in modifica il suggerimento del livello si legge una volta e poi lascia libera la pianta;
@@ -181,9 +182,10 @@ const EDIT_LOW_KEY = 'piantina-muri-in-modifica';
 try { st.editLow = localStorage.getItem(EDIT_LOW_KEY) !== 'alti'; } catch(_){ st.editLow = true; }
 function updateLow(){
   /* con la scheda di una stanza aperta i muri scendono a metà: si vede dentro, ma restano colori e porte */
-  st.lowTarget = ($('optLow').checked || (st.editing && st.editLow)) ? 0.07 : (st.roomFocus && !st.editing && st.mode !== 'walk') ? 0.42 : 1;
+  st.lowTarget = ($('optLow').checked || (st.editing && st.editLow)) ? 0.07 : ((st.roomFocus || st.cmpStanza) && !st.editing && st.mode !== 'walk') ? 0.42 : 1;
   const hideFurn = st.editing && st.level === 'pareti' && !st.wallFurn;
-  MAING.u.visible = st.showFurn && !hideFurn;
+  /* in Arreda gli arredi si vedono sempre, anche se in Mostra sono spenti */
+  MAING.u.visible = (st.showFurn || st.editing && st.level === 'arredi') && !hideFurn;
   st.redraw = Math.max(st.redraw || 0, 4); st.shadowDirty = true;
 }
 function setEditLow(on){ st.editLow = on; try { localStorage.setItem(EDIT_LOW_KEY, on ? 'bassi' : 'alti'); } catch(_){} updateLow(); }

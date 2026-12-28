@@ -74,6 +74,45 @@ export async function controlloTelefono(env, soglie, solo){
       ok(e.muri <= e.prima, `spostando i muri ${e.muri - e.prima} aperture restano fuori`);
       ok(/Così non ci sta/.test(e.avviso), 'nessun avviso per un divano fuori casa');
     }),
+    /* scrivere più dati di fila, annullare da ogni area, un tocco solo sul foglio */
+    prova('muri col dito', async ({ ctx, page, ok }) => {
+      const d = await dita(ctx, page); await premi(page, '[data-area=progetta]'); await ferma(page, 900);
+      /* un muro interno corto: preso un po' di lato dal centro si sposta, non si accorcia */
+      const m = await page.evaluate(async () => { const ed = await import('./src/editor.js'), { X, Z } = await import('./src/core.js'), { camera, canvas } = await import('./src/scene.js'), T = await import('three');
+        const p = window.__piantina.plan, w = p.walls.filter(w => w.k === 'i' && !w.ops.length).map(w => [Math.hypot(w.x2 - w.x1, w.y2 - w.y1), w]).filter(q => q[0] > 25).sort((a, b) => a[0] - b[0])[0][1];
+        ed.setSel({ type:'wall', id:w.id }); const r = canvas.getBoundingClientRect(), k = .62;
+        const v = new T.Vector3(X(w.x1 + (w.x2 - w.x1) * k), 0, Z(w.y1 + (w.y2 - w.y1) * k)).project(camera);
+        return { id:w.id, len:Math.hypot(w.x2 - w.x1, w.y2 - w.y1), q:[r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height] }; });
+      await d.trascina(m.q, 14, 14);
+      const len = await page.evaluate(id => { const w = window.__piantina.plan.walls.find(w => w.id === id); return Math.hypot(w.x2 - w.x1, w.y2 - w.y1); }, m.id);
+      ok(Math.abs(len - m.len) < 1, `trascinando un muro corto si cambia la sua lunghezza (${m.len.toFixed(0)}, ${len.toFixed(0)})`);
+    }),
+    prova('prezzi, schede e Annulla', async ({ ctx, page, ok }) => {
+      const d = await dita(ctx, page), vedi = f => page.evaluate(f);
+      /* un tocco sul titolo alza il foglio e basta: non preme quello che compare sotto il dito */
+      const t = await page.locator('#stanze h2').boundingBox(); await d.tocca([t.x + 40, t.y + 10]); await attendi(400);
+      ok(await vedi(() => document.getElementById('pannello').dataset.h === 'meta' && window.__piantina.area === 'casa' && !window.__piantina.cardOpen), 'alzando il foglio si preme qualcos’altro');
+      await premi(page, '[data-area=spesa]'); await attendi(600);
+      const campi = page.locator('#spesabody input'), prima = await vedi(() => [...document.querySelectorAll('#spesabody input')].map(i => i.dataset.k).join('|'));
+      await campi.nth(0).focus(); await attendi(80); await page.keyboard.type('1.200'); await page.keyboard.press('Enter'); await attendi(300);
+      ok(await vedi(() => document.activeElement === document.querySelectorAll('#spesabody input')[1]), 'dopo un prezzo Invio non porta al successivo');
+      const n = await campi.nth(0).getAttribute('data-k').then(k => k.split(',').length);
+      await page.keyboard.type('50'); await page.keyboard.press('Enter'); await attendi(300);
+      ok(await vedi(() => window.__piantina.plan.furniture.filter(f => f.pr === 1200).length) === n, '«1.200» non vale milleduecento');
+      ok(prima === await vedi(() => [...document.querySelectorAll('#spesabody input')].map(i => i.dataset.k).join('|')), 'le righe cambiano ordine mentre si scrive');
+      /* Annulla si vede e funziona anche in Casa */
+      await premi(page, '[data-area=casa]'); await attendi(500); ok(await page.locator('#undo').isVisible(), 'in Casa manca Annulla');
+      await page.keyboard.press('Control+z'); await page.keyboard.press('Control+z'); await attendi(300);
+      ok(!await vedi(() => window.__piantina.plan.furniture.some(f => f.pr)), 'Ctrl+Z in Casa non annulla');
+      /* nella scheda di un arredo: tre misure di fila, poi Duplica toccato mentre si scrive */
+      await premi(page, '[data-area=arreda]'); await ferma(page, 500);
+      await page.evaluate(async () => { const ed = await import('./src/editor.js'), p = await import('./src/pannello.js'); ed.setSel({ type:'furn', id:window.__piantina.plan.furniture.find(f => f.type === 'divano').id }); p.altezza('pieno'); });
+      const mis = page.locator('#props .dim input'); await mis.nth(0).focus(); await attendi(80); await page.keyboard.type('2,40'); await page.keyboard.press('Tab'); await attendi(200); await page.keyboard.type('100'); await page.keyboard.press('Tab'); await attendi(200); await page.keyboard.type('90');
+      const quanti = () => vedi(() => window.__piantina.plan.furniture.length), q0 = await quanti();
+      await page.locator('#sacts button', { hasText:'Duplica' }).click(); await attendi(400);
+      const f = await vedi(() => { const l = window.__piantina.plan.furniture, u = l[l.length - 1]; return [u.w, u.d, u.h].join(); });
+      ok(f === '2.4,1,0.9' && await quanti() === q0 + 1, `misure scritte di fila o Duplica persi (${f}, ${await quanti() - q0} copie)`);
+    }),
     /* di sera in qualità Alta: cambiando stanza le ombre delle lampade si rifanno una per volta e riusano le stesse immagini */
     prova('ombre delle lampade', async ({ page, ok }) => {
       const e = await page.evaluate(async () => {

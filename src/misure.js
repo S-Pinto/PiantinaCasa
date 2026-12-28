@@ -3,9 +3,9 @@ import { $, CX, CY, H, HEAD, S, SILL, X, Z, isRectPts, pointInPoly, polyArea, st
 import { el } from './dom.js';
 import { MAING, camera, canvas, scene } from './scene.js';
 import { isH, wallT } from './model.js';
-import { OUTDOOR, SKIP, boundSegs, nomeStanza, roomWalls } from './stanze.js';
+import { OUTDOOR, SKIP, boundSegs, nomeDi, roomWalls } from './stanze.js';
 import { controls, dirPianta, fitShot, insets, setMode } from './views.js';
-import { apri, chiudi, registra } from './pannello.js';
+import { altezza, apri, chiudi, narrowUI, registra } from './pannello.js';
 
 /* Misure: quote interne delle stanze (luce netta fra i muri), superfici, ingombro totale della casa,
    e un metro per misurare a mano fra due punti qualsiasi (muri, pavimento, arredi). */
@@ -152,8 +152,8 @@ function buildMeasures(){
     else if (r.rect){
       const w = r.w, d = r.d;
       const yq = w.y0 + (w.y1 - w.y0) * 0.24, xq = d.x0 + (d.x1 - d.x0) * 0.2;
-      /* nei corridoi e negli spazi piccoli basta la superficie: le quote affollerebbero la pianta */
-      if (Math.min(w.len, d.len) >= 1.5 && r.net >= 4){
+      /* nei corridoi, negli spazi piccoli e sul telefono basta la superficie: le quote si coprirebbero fra loro */
+      if (Math.min(w.len, d.len) >= 1.5 && r.net >= 4 && !narrowUI()){
         dimLine(measG, X(w.lo), Z(yq), X(w.hi), Z(yq), y, 'dim', misFmtM(w.len));
         dimLine(measG, X(xq), Z(d.lo), X(xq), Z(d.hi), y, 'dim', misFmtM(d.len));
       }
@@ -161,6 +161,7 @@ function buildMeasures(){
     /* la superficie va sotto il nome della stanza (con le misure accese i nomi in 3D si spengono) */
     const lab = st.plan.labels.find(l => !l.g && pointInPoly(l.x, l.y, f.pts));
     const ax = lab ? lab.x : cx, ay = lab ? lab.y + 13 : cy;
+    if (narrowUI() && !sel && r.net < 7) return;      /* sul telefono i numeri delle stanze piccole si leggono nell'elenco */
     const s = textSprite(misFmtA(r.net), 'area'); s.position.set(X(ax), y, Z(ay)); measG.add(s);
   });
   if (!sel){
@@ -200,7 +201,7 @@ function fillPanel(rooms, sel){
   rooms.slice().sort((a, b) => (a.out - b.out) || (b.net - a.net)).forEach(r => {
     if (r.out) tout += r.net; else tin += r.net;
     const li = el('li', (r.out ? 'out' : '') + (r === sel ? ' on' : ''));
-    li.append(el('span', 'mn', r.f.name), el('span', 'md', r.rect ? (misFmtM(r.w.len).replace(' m', '') + ' × ' + misFmtM(r.d.len)) : ''), el('span', 'ma', misFmtA(r.net)));
+    li.append(el('span', 'mn', nomeDi(r.f)), el('span', 'md', r.rect ? (misFmtM(r.w.len).replace(' m', '') + ' × ' + misFmtM(r.d.len)) : ''), el('span', 'ma', misFmtA(r.net)));
     li.tabIndex = 0; li.setAttribute('role', 'button');
     li.addEventListener('click', () => selectRoom(r === sel ? null : r.f.id));
     li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); li.click(); } });
@@ -212,10 +213,10 @@ function fillPanel(rooms, sel){
   $('mout').textContent = misFmtA(tout);
   $('mcat').textContent = CATASTO + ' m²';
   const box = $('mroom'), wl = $('mwalls');
-  box.hidden = !sel; $('mpick').hidden = !!sel;
+  box.hidden = !sel; $('mpick').hidden = !!sel || tapeOn;
   wl.textContent = '';
   if (!sel) return;
-  $('mrname').textContent = sel.f.name;
+  $('mrname').textContent = nomeDi(sel.f);
   const rw = sel.rw;
   $('mrarea').textContent = misFmtA(sel.net);
   $('mrper').textContent = rw ? misFmtM(rw.per) : '–';
@@ -249,7 +250,7 @@ function setTape(on){
   tapeOn = on; tapeA = null;
   $('mtape').setAttribute('aria-pressed', String(on));
   $('mtape').textContent = on ? 'Fine misura' : 'Misura una distanza';
-  $('mtapehint').hidden = !on;
+  $('mtapehint').hidden = !on; $('mpick').hidden = on || !!selRoom; if (on && narrowUI()) altezza('meta');
   canvas.style.cursor = on ? 'crosshair' : '';
 }
 $('mtape').addEventListener('click', () => setTape(!tapeOn));
@@ -257,7 +258,7 @@ $('mback').addEventListener('click', () => selectRoom(null));
 $('mall').addEventListener('change', e => { allWalls = e.target.checked; buildMeasures(); });
 $('mclear').addEventListener('click', () => {
   tapeG.children.slice().forEach((/** @type {any} */ o) => { tapeG.remove(o); if (o.geometry && o.geometry !== dotGeo) o.geometry.dispose(); });
-  tapeA = null;
+  tapeA = null; $('mtaperes').textContent = '';
 });
 function pick(e){
   const r = canvas.getBoundingClientRect();
@@ -288,20 +289,22 @@ canvas.addEventListener('pointerup', e => {
   if (!tapeOn){ pickRoom(e); return; }
   const p = pick(e); if (!p) return;
   const dot = new THREE.Mesh(dotGeo, dotMat); dot.position.copy(p); dot.renderOrder = 13; tapeG.add(dot);
-  if (!tapeA){ tapeA = p; return; }
+  if (!tapeA){ tapeA = p; $('mtaperes').textContent = 'Ora il secondo punto.'; return; }
   const a = tapeA, dh = Math.hypot(p.x - a.x, p.z - a.z), dy = Math.abs(p.y - a.y);
   const txt = misFmtM(dh) + (dy > 0.05 ? '  ↕ ' + misFmtM(dy) : '');
   const g = new THREE.BufferGeometry().setFromPoints([a, p]);
   const l = new THREE.Line(g, lineMats.tape); l.renderOrder = 13; tapeG.add(l);
   const s = textSprite(txt, 'tape'); s.position.copy(a).lerp(p, .5); tapeG.add(s);
+  $('mtaperes').textContent = 'Distanza: ' + misFmtM(dh) + (dy > .05 ? ', dislivello ' + misFmtM(dy) : '');
   tapeA = null;
 });
 
 function measFrame(){
   if (st.editing && measOn) setMeasures(false);      /* in modifica il pannello coprirebbe gli strumenti */
   const vis = st.mode !== 'walk';
-  measG.visible = measOn && vis; tapeG.visible = vis;
+  measG.visible = tapeG.visible = measOn && vis;
+  if ($('mtape').disabled === vis){ $('mtape').disabled = $('mclear').disabled = !vis; if (!vis) setTape(false); }      /* camminando il dito serve a muoversi */
   if (measOn && measRev !== st.rev) buildMeasures();
 }
 
-export { nomeStanza, OUTDOOR, SKIP, boundSegs, measFrame, misFmtA, roomInfo, roomWalls, selectRoom, setMeasures };
+export { OUTDOOR, SKIP, measFrame, misFmtA, roomInfo, selectRoom, setMeasures };

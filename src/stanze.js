@@ -15,6 +15,25 @@ function nomeStanza(l, f){
   return f.name && st.plan.labels.some(q => q !== l && !q.g && q.text && q.text.trim() === t) ? f.name : t;
 }
 
+/* la scritta che dà il nome a un pavimento: quella che ci sta sopra o, se è un pezzo senza scritta (il corridoio è fatto di più
+   pavimenti), la più vicina fra quelle dei pavimenti con lo stesso nome */
+const sopra = l => st.plan.floors.filter(f => f.name && pointInPoly(l.x, l.y, f.pts)).sort((a, b) => polyArea(a.pts) - polyArea(b.pts))[0];
+const scritte = () => st.plan.labels.filter(l => !l.g && l.text);
+/** nome da mostrare per una scritta della pianta; due stanze con lo stesso nome prendono un numero, da ovest a est */
+function nomeScritta(l){
+  const n = nomeStanza(l, sopra(l)), pari = scritte().filter(q => nomeStanza(q, sopra(q)) === n).sort((a, b) => a.x - b.x || a.y - b.y);
+  return pari.length > 1 ? n + ' ' + (pari.indexOf(l) + 1) : n;
+}
+/** nome di un pavimento, lo stesso negli elenchi, nella scheda e sulla pianta */
+function nomeDi(f){
+  let l = scritte().find(q => pointInPoly(q.x, q.y, f.pts));
+  if (!l){
+    const cx = f.pts.reduce((a, p) => a + p[0], 0) / f.pts.length, cy = f.pts.reduce((a, p) => a + p[1], 0) / f.pts.length;
+    l = scritte().filter(q => { const s = sopra(q); return s && s.name === f.name; }).sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))[0];
+  }
+  return l ? nomeScritta(l) : f.name;
+}
+
 function boundSegs(){
   const out = [];
   st.plan.walls.forEach(w => { const h = isH(w);
@@ -38,6 +57,12 @@ function coperto(segs, lo, hi){
     tot += s[1] - Math.max(da, s[0]); da = s[1];
   });
   return tot && hi - da <= GIUNTO ? tot + hi - da : tot;
+}
+/* i tratti di lo–hi dove non c'è niente: si passa nella stanza accanto */
+function buchi(segs, lo, hi){
+  const out = []; let da = lo;
+  segs.map(s => [s.a, s.b]).sort((p, q) => p[0] - q[0]).concat([[hi, hi]]).forEach(s => { const a = Math.min(s[0], hi); if (a - da > 6) out.push([da, a]); da = Math.max(da, s[1]); });
+  return out;
 }
 function roomWalls(f, segs){
   let pts = f.pts.filter((p, i, a) => { const q = a[(i + 1) % a.length]; return Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) > 0.01; });
@@ -75,7 +100,7 @@ function roomWalls(f, segs){
     const len = (hi - lo) * S;
     /* quanto di questo lato è muro davvero: dove il muro si interrompe si passa nella stanza accanto (o c'è una vetrata) */
     const muro = coperto(e.hits.filter(s => s.kind === 'wall'), lo, hi) * S, vuoto = len - coperto(e.hits, lo, hi) * S;
-    const w = { A, B, h:e.h, sgn:e.sgn, len, muro, vuoto, kind:e.kind, ops, id:'' };
+    const w = { A, B, h:e.h, sgn:e.sgn, len, muro, vuoto, buchi:buchi(e.hits, lo, hi), kind:e.kind, ops, id:'' };
     if (e.kind !== 'open' && len >= 0.2) w.id = String.fromCharCode(65 + letter++);
     return w;
   });
@@ -87,4 +112,4 @@ function roomWalls(f, segs){
   return { V, walls, area, per, paint };
 }
 
-export { OUTDOOR, SKIP, boundSegs, nomeStanza, railThick, roomWalls };
+export { OUTDOOR, SKIP, boundSegs, nomeDi, nomeScritta, nomeStanza, railThick, roomWalls };

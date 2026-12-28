@@ -7,7 +7,7 @@ import { flash } from './editor.js';
 $('btnImmagine').addEventListener('click', () => {
   renderView();                      /* il disegno va letto subito: dopo il fotogramma il browser lo butta */
   const a = document.createElement('a');
-  a.href = canvas.toDataURL('image/png'); a.download = 'casa-via-verona.png';
+  a.href = canvas.toDataURL('image/png'); a.download = 'casa.png';
   document.body.appendChild(a); a.click(); a.remove();
   st.redraw = 10; flash('Immagine salvata.');
 });

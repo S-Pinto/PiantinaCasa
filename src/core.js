@@ -64,6 +64,8 @@ const st = {
   area: 'casa',          // 'casa' | 'arreda' | 'spesa' | 'progetta' (aree.js)
   stanza: /** @type {string | null} */ (null),     // stanza su cui si lavora, la stessa in Casa e in Arreda
   extra: /** @type {string | null} */ (null),      // pannello aperto a mano sopra quello dell'area (pannello.js)
+  livello: 'pareti',     // ultimo livello usato in Progetta
+  cmpStanza: /** @type {string | null} */ (null),  // stanza inquadrata nel confronto (null: tutta la casa)
   scheda: false          // in modifica: c'è una scheda da mostrare (elemento scelto o catalogo)
 };
 

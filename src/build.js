@@ -5,7 +5,7 @@ import { TEXDEF, toTex } from './textures.js';
 import { FLOORS, doorColorMat, doorMat, finishMat, finishMatD, flatMat, floorMatFor, frameMatFor, glassMat, mat, parSide, parTop, stairMat, tileOf, wallMatsFor, wallTop } from './materials.js';
 import { FURN, furnOptions, separateFaces } from './furniture.js';
 import { isH, variantPlan, wallRenderEnds, wallT } from './model.js';
-import { railThick } from './stanze.js';
+import { nomeScritta, railThick } from './stanze.js';
 import { syncVariants } from './variants.js';
 import { mergeDeep, mergeStatic } from './prestazioni.js';
 import { rebuildSys } from './impianti.js';
@@ -389,7 +389,7 @@ function buildLabel(l){
   if (!l.text) return;
   const color = l.g ? 'rgba(244,246,248,.9)' : 'rgba(36,46,58,.92)';
   const wm = labelWpx(l) * S;
-  const m = new THREE.MeshBasicMaterial({ map:labelTexture(l.text, color), transparent:true, depthWrite:false });
+  const m = new THREE.MeshBasicMaterial({ map:labelTexture(l.g ? l.text : nomeScritta(l), color), transparent:true, depthWrite:false });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wm, wm*0.25), m);
   mesh.rotation.set(-Math.PI/2, 0, 0);
   mesh.position.set(X(l.x), l.g ? 0.0 : 0.085, Z(l.y));

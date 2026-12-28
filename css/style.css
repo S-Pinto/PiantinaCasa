@@ -149,6 +149,10 @@ button.riga:hover b{ color:var(--persiana); }
 .rcvar .vn{ display:block; font-weight:600; line-height:1.25; overflow-wrap:anywhere; }
 .rcvar small{ font-size:13px; color:var(--tinta2); }
 .rcvar[aria-pressed="true"]{ border-color:var(--persiana); box-shadow:inset 0 0 0 1px var(--persiana); }
+#rccmp{ margin:-8px 0 8px; color:var(--persiana); }
+.righe > li.azioni{ display:flex; flex-wrap:wrap; gap:8px; padding:0 0 12px; border-top:0; }
+.archips{ display:none; }
+.mtaperes{ font-size:18px; font-weight:600; } .mtaperes:empty{ display:none; }
 .rcmore summary,.mdet summary{ cursor:pointer; min-height:48px; padding:14px 0; font-weight:600; }
 .rcmore .sl:first-of-type{ margin-top:4px; }
 
@@ -252,7 +256,7 @@ body[data-dragging="1"] .hint{ opacity:0; }
 #avanzate{ margin-top:16px; border-top:1px solid var(--filo); }
 
 /* ---------- finestre e avvisi ---------- */
-:is(#velor,#dlg,#qty,#chiedi){ position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; padding:16px; background:#0b1a1280; }
+:is(#velor,#dlg,#qty,#chiedi,#foglio){ position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; padding:16px; background:#0b1a1280; }
 #chiedi{ z-index:40; }
 :is(#velor,#dlg,#qty,#chiedi) .box{ width:min(560px,100%); max-height:100%; overflow:auto; border-radius:6px; padding:20px; background:var(--carta); }
 #chiedi .box{ width:min(420px,100%); } #qty .box{ width:min(680px,100%); display:flex; flex-direction:column; overflow:hidden; }
@@ -266,6 +270,21 @@ body[data-dragging="1"] .hint{ opacity:0; }
 #qty table{ table-layout:fixed; } #qty th{ font-size:13px; font-weight:500; color:var(--tinta2); } #qty th:nth-child(2){ width:20%; }
 :is(#velor,#qty) td.n{ font-weight:600; } #velor td.n{ text-align:right; }
 #qty .qbody{ overflow:auto; min-height:0; } #qty h3{ display:flex; align-items:center; margin:16px 0 6px; font-size:15px; } #qty .vc{ display:flex; align-items:center; } #qty td.w{ color:var(--tinta2); font-size:13px; }
+/* foglio per il negozio: a schermo è una pagina bianca, in stampa resta solo lei */
+#foglio .box{ width:min(860px,100%); max-height:100%; overflow:auto; border-radius:6px; background:#fff; color:#16201b; }
+#foglio .fbarra{ position:sticky; top:0; z-index:1; display:flex; gap:8px; padding:12px 16px; background:var(--carta); border-bottom:1px solid var(--filo); } #foglio .fbarra .btn{ flex:1; }
+#foglio .fbarra .btn:not(.primary){ color:var(--tinta); }
+.ftesto{ padding:20px; } .ftesto .note{ color:#46564e; margin:4px 0 0; } .ftesto a{ color:#14563f; }
+.fpianta svg{ display:block; width:100%; max-height:62vh; margin:10px 0; font-family:inherit; }
+.ftesto table{ width:100%; border-collapse:collapse; font-size:14px; } .ftesto :is(th,td){ padding:7px 8px 7px 0; border-bottom:1px solid #cdd5d0; text-align:left; vertical-align:top; } .ftesto th{ font-size:13px; font-weight:500; color:#46564e; } .ftesto td:nth-child(3){ white-space:nowrap; } .ftesto td:nth-child(2){ font-weight:600; }
+@media (max-width:560px){ #foglio{ padding:0; } #foglio .box{ height:100%; border-radius:0; } .ftesto{ padding:14px; } .ftesto table{ font-size:13px; } .ftesto :is(th,td):nth-child(4){ display:none; } }
+@media print{
+  @page{ margin:12mm; }
+  body[data-foglio="1"] #app > *:not(#foglio), body[data-foglio="1"] .fbarra{ display:none !important; }
+  body[data-foglio="1"], body[data-foglio="1"] #app{ display:block; height:auto; overflow:visible; position:static; background:#fff; }
+  body[data-foglio="1"] #foglio, body[data-foglio="1"] #foglio .box{ position:static; display:block; width:auto; height:auto; max-height:none; overflow:visible; padding:0; background:#fff; }
+  .ftesto{ padding:0; } .fpianta svg{ max-height:112mm; } .ftesto tr{ break-inside:avoid; } .ftesto :is(th,td):nth-child(4){ display:table-cell; }
+}
 .avviso{ position:absolute; z-index:20; left:50%; top:calc(var(--testata) + env(safe-area-inset-top,0px) + 12px); transform:translateX(-50%); width:min(460px,calc(100% - 24px)); display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; padding:14px; border:1px solid var(--minio); border-radius:4px; background:var(--carta); }
 .avviso p{ flex:1 1 100%; }
 #velo{ position:fixed; inset:0; z-index:25; display:flex; align-items:flex-end; justify-content:center; padding:16px 16px calc(24px + env(safe-area-inset-bottom)); }
@@ -307,7 +326,7 @@ body[data-dragging="1"] .hint{ opacity:0; }
   .aree button svg{ display:block; }
   .aree button[aria-pressed="true"]{ color:var(--persiana); }
   .aree button[aria-pressed="true"]::after{ left:22%; right:22%; bottom:auto; top:-1px; }
-  body:is([data-editing="1"],[data-area="spesa"]) #salvTxt{ display:none; }
+  .testata:has(#undo:not([hidden])) #salvTxt{ display:none; }
   .corpo{ display:block; }
   #stage{ height:100%; }
   .pannello{ position:absolute; z-index:5; left:0; right:0; bottom:0; width:auto; border:0; border-radius:10px 10px 0 0; box-shadow:0 -1px 0 var(--filo),0 -6px 24px #0b1a121f; }
@@ -317,6 +336,8 @@ body[data-dragging="1"] .hint{ opacity:0; }
   .pannello[data-h="basso"] #dock{ display:flex; overflow-x:auto; margin:10px -16px 0; padding:0 16px; scrollbar-width:none; }
   .pannello[data-h="basso"] #dock > *{ flex:none; } .pannello[data-h="basso"] :is(#dock .sl,#primpianti,#prsub){ display:none; }
   .pannello[data-h="basso"] #progetta .pcorpo{ padding-bottom:12px; }
+  /* Arreda col foglio basso: le stanze in fila */
+  .pannello[data-h="basso"] .archips:not([hidden]){ display:flex; gap:8px; overflow-x:auto; padding:0 16px 12px; scrollbar-width:none; } .archips .btn{ flex:none; }
   .presa{ display:grid; place-items:center; width:100%; height:20px; flex:none; touch-action:none; cursor:grab; }
   .presa i{ width:40px; height:4px; border-radius:2px; background:var(--filo); }
   .ptesta{ touch-action:none; padding:2px 16px 12px; }
@@ -335,6 +356,8 @@ body[data-dragging="1"] .hint{ opacity:0; }
   #corpo:has(> .pannello[data-h="pieno"]:not([hidden])) .vista, body[data-pannello="spesa"] .vista{ visibility:hidden; }
   .bussola{ right:10px; bottom:auto; top:10px; width:42px; height:42px; }
   .hint{ top:10px; left:10px; right:62px; width:auto; margin:0; max-width:none; }
+  /* col foglio tutto aperto gli avvisi stanno in basso, sopra al foglio */
+  #corpo:has(> .pannello[data-h="pieno"]:not([hidden])) .hint{ visibility:hidden; } #corpo:has(> .pannello[data-h="pieno"]:not([hidden])) .hint[data-avviso]{ visibility:visible; z-index:9; top:auto; bottom:12px; right:10px; }
   .joy{ left:12px; bottom:calc(var(--foglio) + 66px); } .mm{ right:10px; bottom:calc(var(--foglio) + 66px); width:150px; height:73px; } .where{ right:10px; bottom:calc(var(--foglio) + 145px); }
   .fld{ grid-template-columns:1fr 130px; } #vcorpo .fld{ grid-template-columns:auto 1fr; }
 }

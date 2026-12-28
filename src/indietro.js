@@ -19,6 +19,7 @@ const LIVELLI = [
   [() => aperto('velor'), preme('velochiudi')],
   [() => aperto('dlg'), preme('dlgclose')],
   [() => aperto('qty'), preme('qtyclose')],
+  [() => aperto('foglio'), preme('fogliochiudi')],
   [() => !!st.extra, () => apri(null)],
   [() => !!st.cmpId, () => setCompare(null)],
   [() => st.editing && st.tool !== 'select', () => setTool('select')],

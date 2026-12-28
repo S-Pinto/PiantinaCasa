@@ -1,4 +1,5 @@
 import { $, st } from './core.js';
+import { storia } from './storia.js';
 
 /* Il pannello: ce n'è uno solo (a destra sul computer, un foglio in basso sul telefono) e mostra una sezione alla volta.
    Quale, lo decide lo stato dell'app: prima quello che si è aperto a mano (luce, misure, mostra, versioni, impostazioni),
@@ -24,7 +25,7 @@ function quale(){
 function aggiorna(){
   const q = quale();
   document.querySelectorAll('#aree button').forEach((/** @type {HTMLElement} */ b) => b.setAttribute('aria-pressed', String(b.dataset.area === st.area)));
-  $('undo').hidden = $('redo').hidden = !(st.editing || st.area === 'spesa');
+  tastiStoria();
   document.body.dataset.area = st.area;
   if (q === ora) return;
   const prima = ora; ora = q;
@@ -35,6 +36,11 @@ function aggiorna(){
   if (prima && ascolta[prima] && ascolta[prima].chiudi) ascolta[prima].chiudi();
   if (q && ascolta[q] && ascolta[q].apri) ascolta[q].apri();
   spazio();
+}
+/* Annulla e Ripeti: sempre in vista mentre si modifica, altrove appena c'è qualcosa da annullare */
+function tastiStoria(){
+  $('undo').disabled = !storia.puoAnnullare; $('redo').disabled = !storia.puoRipetere;
+  $('undo').hidden = $('redo').hidden = st.velocita || st.viewOnlyFile || !(st.editing || st.area === 'spesa' || storia.puoAnnullare || storia.puoRipetere);
 }
 /* cosa fare quando una sezione compare o sparisce */
 function registra(id, fn){ ascolta[id] = fn; }
@@ -69,11 +75,17 @@ pan.addEventListener('pointermove', e => {
   if (!tira.mosso){ tira.mosso = true; if (pan.dataset.h === 'basso') pan.dataset.h = 'meta'; }
   pan.style.height = Math.max(60, Math.min(corpo.clientHeight, tira.h + d)) + 'px';
 });
+/* il foglio si alza appena si lascia il dito: il clic che il browser manda subito dopo cadrebbe su quello che è comparso lì sotto */
+function ignoraClic(){
+  const via = e => { e.stopPropagation(); e.preventDefault(); };
+  window.addEventListener('click', via, { capture:true, once:true });
+  setTimeout(() => window.removeEventListener('click', via, true), 350);
+}
 const lascia = e => {
   if (!tira || e.pointerId !== tira.id) return;
   const t = tira, H = corpo.clientHeight, h = pan.offsetHeight, su = h > t.h; tira = null;
   if (e.type === 'pointercancel'){ altezza(pan.dataset.h); return; }
-  if (!t.mosso){ altezza(pan.dataset.h === 'basso' ? 'meta' : 'basso'); return; }
+  if (!t.mosso){ ignoraClic(); altezza(pan.dataset.h === 'basso' ? 'meta' : 'basso'); return; }
   /* conta dove l'ho lasciato e da che parte tiravo */
   altezza(h > H * (su ? .56 : .8) ? 'pieno' : h > H * (su ? .16 : .36) ? 'meta' : 'basso');
 };
@@ -84,4 +96,4 @@ Object.keys(PULSANTE).forEach(id => $(PULSANTE[id]).addEventListener('click', ()
 [['vchiudi', 'vpanel'], ['achiudi', 'apanel'], ['moschiudi', 'mostra'], ['mclose', 'mpanel'], ['menuchiudi', 'menu']].forEach(c => $(c[0]).addEventListener('click', () => chiudi(c[1])));
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && st.extra && $('chiedi').hidden && $('dlg').hidden){ e.stopImmediatePropagation(); apri(null); } }, true);
 
-export { aggiorna, altezza, alterna, apri, chiudi, coperto, narrowUI, registra };
+export { aggiorna, altezza, apri, chiudi, coperto, narrowUI, registra, tastiStoria };

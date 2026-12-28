@@ -5,7 +5,7 @@ Piantina 3D dell’appartamento di Via Verona: vista in prospettiva, pianta dall
 ## Le quattro aree
 
 - **Casa**: si guarda. Vista in 3D, pianta o passeggiata; l'elenco delle stanze, e per ognuna una scheda con gli arredi di ogni versione. Accanto alla vista: **Luce** (ora, stagione, mappa del sole), **Misure**, **Mostra** (nomi, arredi, pareti basse, tetto, quartiere, modellino bianco, impianti, immagine da salvare).
-- **Arreda**: si scelgono e si spostano i mobili, stanza per stanza, con il catalogo a miniature 3D.
+- **Arreda**: si scelgono e si spostano i mobili, stanza per stanza, con il catalogo a miniature 3D. La scheda di un arredo dice se ci sta (muri, pilastri, porte da aprire, altri mobili) e quanto spazio resta attorno. **Foglio per il negozio** fa una pagina da stampare con la stanza quotata e le misure degli arredi.
 - **Spesa**: gli arredi da comprare, con il prezzo da scrivere nella riga e il totale di ogni versione.
 - **Progetta**: muri, porte e finestre, pavimenti, impianti.
 
@@ -72,7 +72,7 @@ Su GitHub la stessa prova parte da sola a ogni pull request e su `main` (Actions
 | --- | --- | --- |
 | **dati** | `data/plan.json`: codici unici, porte e finestre dentro il loro muro e non sovrapposte, stanze con forma e nome, arredi di un tipo che esiste e con misure sensate, versioni complete | un dato è incoerente |
 | **grafica** | il *farfallio*: cerca in tutta la scena le facce di colore diverso nello stesso piano (meno di 0,5 mm), visibili, e dice in che stanza e vicino a quale arredo; poi disegna la vista d’insieme, la pianta e ogni stanza due volte spostando la camera di 0,1 mm e conta i pixel che cambiano di colpo | compare un punto nuovo con facce sovrapposte, o troppi pixel instabili |
-| **interfaccia** | su computer, portatile piccolo, telefono, telefono piccolo e telefono in orizzontale, in 24 stati (viste, aree, scheda stanza, luce, mappa del sole, misure, mostra, versioni, confronto, impostazioni, catalogo, scheda arredo, dettagli della spesa, livelli di Progetta, quantità): testi tagliati o con «…», scritte che escono dal loro riquadro, pulsanti coperti da altri pulsanti, cose fuori dallo schermo | c’è un testo tagliato, un pulsante coperto o fuori schermo (pulsanti piccoli e pannelli sopra altri pulsanti sono solo avvisi) |
+| **interfaccia** | su computer, portatile piccolo, telefono, telefono piccolo e telefono in orizzontale, in 27 stati (viste, aree, scheda stanza, luce, mappa del sole, misure, mostra, versioni, confronto, impostazioni, catalogo, scheda arredo, dettagli della spesa, livelli di Progetta, quantità): testi tagliati o con «…», scritte che escono dal loro riquadro, pulsanti coperti da altri pulsanti, cose fuori dallo schermo | c’è un testo tagliato, un pulsante coperto o fuori schermo (pulsanti piccoli e pannelli sopra altri pulsanti sono solo avvisi) |
 | **passeggiata** | dal corridoio si arriva a piedi in ogni stanza e balcone, e si passa da ogni porta con il joystick anche partendo di lato o storti | una stanza non si raggiunge o ci si incastra troppo spesso |
 | **vista** | cammina in passeggiata con l’orologio fermato a mano: attraversa ogni porta nei due versi e misura di quanto cambia la luce da un fotogramma all’altro; poi in ogni stanza, guardando in quattro direzioni, conta i pixel che sfarfallano; controlla anche che dopo una sosta i riflessi di tutte le stanze siano pronti | la luce salta su una soglia, troppi pixel sfarfallano, o i riflessi di una stanza si preparano mentre si cammina |
 | **prestazioni** | con la qualità che ognuno trova alla prima apertura (computer *alta*, telefono *media*): chiamate di disegno e triangoli per vista, geometrie e texture in memoria, memoria JavaScript, dati scaricati, e se la memoria cresce aprendo e chiudendo viste e modifica | si supera una soglia (i tempi di avvio e di fotogramma sono solo avvisi: senza scheda video cambiano troppo da una macchina all’altra) |
@@ -109,6 +109,8 @@ tsconfig.json       controllo dei tipi
 | `textures.js` | texture disegnate al volo (parquet, gres, pietra, marmo, mattoni…) |
 | `materials.js` | materiali di muri e pavimenti |
 | `furniture.js` | catalogo degli arredi e loro forma 3D |
+| `colori.js` | colori pronti e il loro nome |
+| `foglio.js` | foglio per il negozio: una stanza quotata, da stampare |
 | `model.js` | il modello dati: normalizzazione, versioni di arredo, formato di `plan.json` |
 | `build.js` | costruzione della scena 3D dal modello, collisioni |
 | `views.js` | tema, camera, modalità Prospettiva / Pianta / Passeggiata |

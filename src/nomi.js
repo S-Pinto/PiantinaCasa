@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { $, H, S, X, Z, pointInPoly, polyArea, st } from './core.js';
 import { camera, canvas, labelsG, scene } from './scene.js';
 import { amb } from './ambiente.js';
-import { SKIP, boundSegs, misFmtA, nomeStanza, roomWalls } from './misure.js';
+import { misFmtA } from './misure.js';
+import { SKIP, boundSegs, nomeScritta, roomWalls } from './stanze.js';
 
 /* Nomi delle stanze in 3D: un cartellino sospeso sopra ogni stanza, sempre rivolto verso chi guarda,
    con il nome e la superficie netta. Si accendono e spengono da Mostra; la scelta resta salvata.
@@ -61,7 +62,7 @@ function roomTags(){
     t.floors.push(f); t.area += a;
   });
   return tags.filter(t => t.floors.length || t.l).map(t => {
-    const name = nomeStanza(t.l, t.floors[0]);
+    const name = t.l ? nomeScritta(t.l) : t.floors[0].name;
     return { name, x:t.x, y:t.y, area:t.area, sub:t.area ? misFmtA(t.area) : '' };
   });
 }

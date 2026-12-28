@@ -115,7 +115,7 @@ function disegnaRiquadri(lista){
 const area = (p, a) => clic(p, `[data-area=${a}]`);
 /* di nuovo in Casa, vista 3D, senza niente di aperto */
 const daCapo = async page => {
-  await page.evaluate(() => { for (const id of ['dlgclose', 'qtyclose']){ const e = document.getElementById(id); if (e && e.offsetParent) e.click(); }
+  await page.evaluate(() => { for (const id of ['dlgclose', 'qtyclose', 'fogliochiudi']){ const e = document.getElementById(id); if (e && e.offsetParent) e.click(); }
     import('./src/pannello.js').then(m => m.apri(null)); });
   await page.waitForTimeout(150);
   await page.evaluate(() => { const st = window.__piantina;
@@ -149,6 +149,9 @@ const STATI = [
   ['versioni', async p => { await clic(p, '#btnVar'); await p.waitForTimeout(400); }],
   ['confronto', async p => { await clic(p, '#btnVar'); await p.waitForTimeout(300);
     await p.evaluate(() => [...document.querySelectorAll('#vcorpo button')].find(b => /Confronta/.test(b.textContent)).click()); await ferma(p, 600); }],
+  ['confronto-stanza', async p => { await scheda(p); await clic(p, '#rccmp'); await ferma(p, 600); }],
+  ['scheda-stanza-arredo', async p => { await scheda(p); await clic(p, '#rcfurn .riga'); await pieno(p); }],
+  ['foglio-negozio', async p => { await scheda(p); await clic(p, '#rcard [data-foglio-stanza]'); await p.waitForTimeout(300); }],
   ['impostazioni', async p => { await clic(p, '#btnMenu'); await p.waitForTimeout(300); await p.evaluate(() => { document.getElementById('avanzate').open = true; }); }],
   ['arreda', async p => { await area(p, 'arreda'); await ferma(p, 600); }],
   ['arreda-stanza', async p => { await scheda(p); await clic(p, '#rcarreda'); await ferma(p, 600); }],

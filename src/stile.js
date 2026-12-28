@@ -75,4 +75,4 @@ function initStile(){
 }
 const stileAttuale = () => stile;
 
-export { initStile, setStile, stileAttuale, stileFrame };
+export { initStile, stileAttuale, stileFrame };

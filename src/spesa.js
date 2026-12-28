@@ -1,9 +1,11 @@
 import { $, pointInPoly, polyArea, st } from './core.js';
-import { el, note, numerico, numero, txtIn } from './dom.js';
+import { btn, el, note, numerico, prezzo, txtIn } from './dom.js';
 import { activeVar } from './model.js';
 import { flash, mutate } from './editor.js';
-import { roomLabel } from './casa.js';
-import { eur, gruppi, misureTxt, nomeArredo as itemName, quanti } from './elenchi.js';
+import { vediArredi } from './casa.js';
+import { nomeColore } from './colori.js';
+import { nomeDi } from './stanze.js';
+import { daComprare, eur, gruppi, misure3, misureTxt, nomeArredo as itemName, quanti } from './elenchi.js';
 import { miniatura } from './miniature.js';
 import { registra } from './pannello.js';
 
@@ -16,7 +18,7 @@ function varFurn(v){ return v.id === st.plan.active ? st.plan.furniture : (v.fur
 function spesaRoom(x, y){
   let best = null, ba = Infinity;
   st.plan.floors.forEach(f => { if (f.name && pointInPoly(x, y, f.pts)){ const a = polyArea(f.pts); if (a < ba){ ba = a; best = f; } } });
-  return best ? roomLabel(best) : 'Fuori casa';
+  return best ? nomeDi(best) : 'Fuori casa';
 }
 /* riepilogo di una versione: totale da comprare, arredi senza prezzo, già presenti */
 function spesaSum(v){
@@ -32,7 +34,7 @@ function spesaRows(v){
     (rooms[r] || (rooms[r] = [])).push(f);
   });
   return Object.keys(rooms).sort((a, b) => a === 'Fuori casa' ? 1 : b === 'Fuori casa' ? -1 : a.localeCompare(b, 'it'))
-    .map(r => ({ room:r, items:rooms[r].slice().sort((a, b) => (a.own ? 1 : 0) - (b.own ? 1 : 0) || (b.pr || 0) - (a.pr || 0)) }));
+    .map(r => ({ room:r, items:rooms[r] }));
 }
 function shopTotals(v){
   const m = {};
@@ -43,44 +45,58 @@ function sumTxt(s){
   return s.buy ? (s.priced < s.buy ? (s.buy - s.priced) + ' su ' + s.buy + ' senza prezzo' : 'tutti con prezzo') : 'niente da comprare';
 }
 
-let spesaVar = null, aperta = '', visto = -1;
-const versione = () => st.plan.variants.find(x => x.id === spesaVar) || activeVar(st.plan);
+let aperta = '', visto = -1;
+/* l'ordine delle righe si decide aprendo la lista: mentre si scrivono i prezzi niente cambia posto */
+let ordine = new Map(), parti = null;
+const versione = () => activeVar(st.plan);
 const chiave = g => g.map(f => f.id).join();
-/* cambia gli stessi dati in tutti i pezzi del gruppo */
-function scrivi(g, fn){ mutate(() => { const ids = new Set(g.map(f => f.id)); varFurn(versione()).filter(f => ids.has(f.id)).forEach(fn); }); renderSpesa(); }
+/* cambia gli stessi dati in tutti i pezzi del gruppo. I campi restano quelli: dopo un prezzo si passa al successivo senza perdere il posto */
+function scrivi(g, fn, rifai){
+  const pulita = visto === st.rev, ids = new Set(g.map(f => f.id));
+  mutate(() => st.plan.furniture.filter(f => ids.has(f.id)).forEach(fn));
+  if (rifai) renderSpesa(); else { totali(); if (pulita) visto = st.rev; }
+}
 function campo(nome, i){ const l = el('label', 'campo'); l.append(el('span', null, nome), i); return l; }
 
 function rigaSpesa(g){
   const f = g[0], k = chiave(g), li = el('li', 'sp' + (f.own ? ' own' : '')), apri = aperta === k;
   const b = el('button', 'riga'); b.type = 'button'; b.setAttribute('aria-expanded', String(apri));
-  const t = el('span', 'rt'); t.append(el('b', null, itemName(f)), el('small', null, misureTxt(f) + (g.length > 1 ? ', ' + g.length + ' pezzi' : '') + (f.shop ? ' · ' + f.shop : '')));
+  const sotto = el('small'), dettagli = shop => { sotto.textContent = misureTxt(f) + (g.length > 1 ? ', ' + g.length + ' pezzi' : '') + (shop ? ' · ' + shop : ''); };
+  dettagli(f.shop);
+  const t = el('span', 'rt'); t.append(el('b', null, itemName(f)), sotto);
   b.append(miniatura(f), t);
   b.addEventListener('click', () => { aperta = apri ? '' : k; renderSpesa(); });
   li.append(b);
   if (f.own) li.append(el('span', 'pz gia', 'Già c’è'));
   else if (st.viewOnlyFile) li.append(el('span', 'pz gia', f.pr > 0 ? eur(f.pr * g.length) : '–'));
   else {
-    const w = el('label', 'pz'), i = document.createElement('input'), testo = f.pr > 0 ? f.pr.toLocaleString('it-IT', { maximumFractionDigits:2 }) : '';
-    numerico(i); i.placeholder = 'Prezzo'; i.value = testo; i.dataset.k = k;
+    const w = el('label', 'pz'), i = document.createElement('input'), scritto = v => v > 0 ? v.toLocaleString('it-IT', { useGrouping:'always', maximumFractionDigits:2 }) : '';
+    let testo = scritto(f.pr);
+    numerico(i); i.placeholder = 'Prezzo'; i.value = testo; i.dataset.k = k; i.enterKeyHint = 'next';
+    /* Invio: al prezzo della riga dopo */
+    i.addEventListener('keydown', e => { if (e.key !== 'Enter') return; const l = [...$('spesabody').querySelectorAll('.pz input')], p = /** @type {HTMLElement} */ (l[l.indexOf(i) + 1]); if (p) p.focus(); });
     i.setAttribute('aria-label', 'Prezzo di ' + itemName(f) + (g.length > 1 ? ', al pezzo' : ''));
     i.addEventListener('change', () => {
-      const v = numero(i.value); if (i.value.trim() && !(v >= 0)){ i.value = testo; return; }
-      scrivi(g, x => { x.pr = v > 0 ? Math.round(v * 100) / 100 : undefined; });
+      const v = prezzo(i.value); if (i.value.trim() && !(v >= 0)){ i.value = testo; return; }
+      const p = v > 0 ? Math.round(v * 100) / 100 : undefined;
+      i.value = testo = scritto(p); scrivi(g, x => { x.pr = p; });
     });
     w.append(i, el('span', null, g.length > 1 ? '€ l’uno' : '€')); li.append(w);
   }
   if (apri){
-    const d = el('div', 'spdet');
-    if (st.viewOnlyFile){ if (f.url) d.append(link(f.url)); else d.append(note('Nessun altro dato.')); }
+    const d = el('div', 'spdet'), vedi = btn('Mostra nella stanza', () => vediArredi(g), 'largo');
+    if (st.viewOnlyFile){ if (f.url) d.append(link(f.url)); d.append(vedi); }
     else {
-      const sh = txtIn(f.shop || '', v => scrivi(g, x => { x.shop = v || undefined; })); sh.placeholder = 'es. IKEA';
-      const u = document.createElement('input'); u.type = 'url'; u.inputMode = 'url'; u.placeholder = 'https://…'; u.value = f.url || '';
+      const sh = txtIn(f.shop || '', v => { dettagli(v); scrivi(g, x => { x.shop = v || undefined; }); }); sh.placeholder = 'es. IKEA';
+      const u = document.createElement('input'), pagina = link(f.url || ''); pagina.hidden = !f.url;
+      u.type = 'url'; u.inputMode = 'url'; u.placeholder = 'https://…'; u.value = f.url || '';
       u.addEventListener('change', () => { let v = u.value.trim(); if (v && !/^https?:\/\//i.test(v)) v = 'https://' + v;
-        if (v && !/^https?:\/\/\S+$/.test(v)){ u.value = f.url || ''; return; } scrivi(g, x => { x.url = v ? v.slice(0, 600) : undefined; }); });
+        if (v && !/^https?:\/\/\S+$/.test(v)){ u.value = pagina.hidden ? '' : pagina.href; return; }
+        v = v.slice(0, 600); pagina.href = v; pagina.hidden = !v; scrivi(g, x => { x.url = v || undefined; }); });
       const own = el('label', 'mrow'), cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!f.own;
-      cb.addEventListener('change', () => { aperta = ''; scrivi(g, x => { x.own = cb.checked ? 1 : undefined; }); });
+      cb.addEventListener('change', () => { aperta = ''; scrivi(g, x => { x.own = cb.checked ? 1 : undefined; }, true); });
       own.append(el('span', null, 'Già ce l’ho'), cb);
-      d.append(campo('Negozio', sh), campo('Link al prodotto', u)); if (f.url) d.append(link(f.url)); d.append(own);
+      d.append(campo('Negozio', sh), campo('Link al prodotto', u), pagina, vedi, own);
     }
     li.append(d);
   }
@@ -88,53 +104,68 @@ function rigaSpesa(g){
 }
 function link(url){ const a = el('a', 'btn largo', 'Apri la pagina del prodotto'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; return a; }
 
+/* i numeri in cima, per stanza e per negozio: si aggiornano sul posto a ogni prezzo scritto */
+function totali(){
+  const vars = st.plan.variants, v = versione(), s = spesaSum(v);
+  $('spesat').textContent = s.tot ? eur(s.tot) : 'Spesa';
+  $('spesasub').textContent = (vars.length > 1 ? 'Versione «' + v.name + '», ' : '') + (s.n ? sumTxt(s) : 'nessun arredo');
+  parti.versioni.forEach(([id, e]) => { const q = spesaSum(vars.find(x => x.id === id)); e.textContent = q.tot ? eur(q.tot) : 'Senza prezzi'; });
+  parti.stanze.forEach(([ids, e]) => {
+    const l = st.plan.furniture.filter(f => ids.has(f.id)), sub = daComprare(l); e.textContent = sub ? eur(sub) : quanti(l.length); });
+  const shops = shopTotals(v); parti.negozi.textContent = ''; parti.negozi.hidden = shops.length < 2;
+  const ul = el('ul', 'mlist'); shops.forEach(r => { const li = el('li'); li.append(el('span', 'mn', r[0]), el('span', 'ma', eur(r[1]))); ul.append(li); });
+  parti.negozi.append(el('h3', 'spst', 'Per negozio'), ul);
+}
 function renderSpesa(){
   if (!st.plan) return;
   visto = st.rev;
   const body = $('spesabody'), scroll = body.parentElement.scrollTop, fuoco = document.activeElement instanceof HTMLInputElement && body.contains(document.activeElement) ? document.activeElement.dataset.k : '';
   body.textContent = '';
-  const vars = st.plan.variants, v = versione(), s = spesaSum(v);
-  spesaVar = v.id;
-  $('spesat').textContent = s.tot ? eur(s.tot) : 'Spesa';
-  $('spesasub').textContent = (vars.length > 1 ? 'Versione «' + v.name + '», ' : '') + (s.n ? sumTxt(s) : 'nessun arredo');
-  /* confronto fra le versioni: un tocco ne apre il dettaglio */
+  const vars = st.plan.variants, v = versione(), rank = g => ordine.has(g[0].id) ? ordine.get(g[0].id) : 1e6;
+  parti = { versioni:[], stanze:[], negozi:el('div') };
+  /* le versioni con il loro costo: un tocco cambia quella attiva, qui e in tutta l'app */
   if (vars.length > 1){
     const r = el('div', 'rcvars');
-    vars.forEach(x => { const q = spesaSum(x), b = el('button', 'rcvar'); b.type = 'button'; b.setAttribute('aria-pressed', String(x.id === v.id));
-      b.append(el('span', 'vn', x.name), el('small', null, q.tot ? eur(q.tot) : 'Senza prezzi')); b.addEventListener('click', () => { spesaVar = x.id; aperta = ''; renderSpesa(); }); r.append(b); });
+    vars.forEach(x => { const b = el('button', 'rcvar'), e = el('small'); b.type = 'button'; b.setAttribute('aria-pressed', String(x.id === v.id));
+      b.append(el('span', 'vn', x.name), e); parti.versioni.push([x.id, e]);
+      b.addEventListener('click', () => { document.dispatchEvent(new CustomEvent('piantina:versione', { detail:x.id })); apriSpesa(); }); r.append(b); });
     body.append(r);
   }
   if (!st.viewOnlyFile) body.append(note('Scrivi il prezzo nella riga. Se il dispositivo è collegato si salva nel progetto su GitHub, che è pubblico.'));
   spesaRows(v).forEach(g => {
-    const sub = g.items.reduce((a, f) => a + (!f.own && f.pr > 0 ? f.pr : 0), 0), h = el('h3', 'spst');
-    h.append(el('span', null, g.room), el('b', null, sub ? eur(sub) : quanti(g.items.length)));
-    const ul = el('ul', 'righe'); gruppi(g.items).forEach(x => ul.append(rigaSpesa(x)));
+    const h = el('h3', 'spst'), e = el('b'); h.append(el('span', null, g.room), e); parti.stanze.push([new Set(g.items.map(f => f.id)), e]);
+    const ul = el('ul', 'righe'); gruppi(g.items).map((x, i) => ({ x, i })).sort((a, b) => rank(a.x) - rank(b.x) || a.i - b.i).forEach(({ x }) => ul.append(rigaSpesa(x)));
     body.append(h, ul);
   });
-  const shops = shopTotals(v);
-  if (shops.length > 1){
-    const h = el('h3', 'spst'); h.append(el('span', null, 'Per negozio')); body.append(h);
-    const ul = el('ul', 'mlist'); shops.forEach(r => { const li = el('li'); li.append(el('span', 'mn', r[0]), el('span', 'ma', eur(r[1]))); ul.append(li); }); body.append(ul);
-  }
+  body.append(parti.negozi);
+  totali();
   body.parentElement.scrollTop = scroll;
   if (fuoco){ const i = [...body.querySelectorAll('input')].find(x => x.dataset.k === fuoco); if (i) i.focus(); }
 }
-registra('spesa', { apri(){ spesaVar = st.plan ? st.plan.active : null; aperta = ''; renderSpesa(); } });
+function apriSpesa(){
+  aperta = ''; ordine = new Map(); if (!st.plan) return;
+  spesaRows(versione()).forEach(g => gruppi(g.items).forEach(x => x.forEach(f => ordine.set(f.id, ordine.size))));
+  renderSpesa();
+}
+registra('spesa', { apri:apriSpesa });
 /* la piantina è cambiata mentre la lista è aperta (Annulla, un altro dispositivo) */
 function spesaFrame(){ if (visto !== st.rev && !$('spesa').hidden && !(document.activeElement instanceof HTMLInputElement)) renderSpesa(); }
 function spesaText(){
   const v = versione(), s = spesaSum(v), out = [v.name.toUpperCase() + ': ' + eur(s.tot), ''];
   spesaRows(v).forEach(g => {
     out.push(g.room);
-    g.items.forEach(f => out.push('- ' + itemName(f) + ': ' + (f.own ? 'già c’è' : f.pr > 0 ? eur(f.pr) : 'prezzo da trovare') + (f.shop ? ' (' + f.shop + ')' : '') + (f.url ? ' ' + f.url : '')));
+    gruppi(g.items).forEach(x => { const f = x[0], n = x.length;
+      out.push('- ' + (n > 1 ? n + ' × ' : '') + itemName(f) + ', ' + misure3(f) + (f.col ? ', ' + nomeColore(f.col) : '') + ': '
+        + (f.own ? 'già c’è' : f.pr > 0 ? eur(f.pr) + (n > 1 ? ' l’uno, ' + eur(f.pr * n) + ' in tutto' : '') : 'prezzo da trovare') + (f.shop ? ' (' + f.shop + ')' : '') + (f.url ? ' ' + f.url : '')); });
     out.push('');
   });
   return out.join('\n').trim();
 }
 function spesaCsv(){
-  const v = versione(), rows = [['Versione','Stanza','Arredo','Prezzo (€)','Negozio','Link','Già presente','Misure (m)']];
-  spesaRows(v).forEach(g => g.items.forEach(f => rows.push([v.name, g.room, itemName(f), f.pr > 0 ? f.pr.toLocaleString('it-IT', { minimumFractionDigits:2, maximumFractionDigits:2 }) : '',
-    f.shop || '', f.url || '', f.own ? 'sì' : '', [f.w, f.d, f.h].map(n => n.toLocaleString('it-IT', { maximumFractionDigits:2 })).join(' × ')])));
+  const n2 = n => n.toLocaleString('it-IT', { minimumFractionDigits:2, maximumFractionDigits:2, useGrouping:false }), cm = n => String(Math.round(n * 100));
+  const v = versione(), rows = [['Versione','Stanza','Arredo','Quantità','Prezzo l’uno (€)','Totale (€)','Negozio','Link','Già presente','Larghezza (cm)','Profondità (cm)','Altezza (cm)','Colore']];
+  spesaRows(v).forEach(g => gruppi(g.items).forEach(x => { const f = x[0], p = f.pr > 0;
+    rows.push([v.name, g.room, itemName(f), String(x.length), p ? n2(f.pr) : '', p && !f.own ? n2(f.pr * x.length) : '', f.shop || '', f.url || '', f.own ? 'sì' : '', cm(f.w), cm(f.d), cm(f.h), nomeColore(f.col)]); }));
   return '﻿' + rows.map(r => r.map(c => /[;"\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c).join(';')).join('\r\n') + '\r\n';
 }
 $('spesacopy').addEventListener('click', async () => {

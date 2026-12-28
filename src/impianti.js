@@ -320,7 +320,7 @@ function buildSysCatalog(){
       propsEl.appendChild(a);
     }
   });
-  propsEl.appendChild(note('Tocca la pianta per mettere l’elemento scelto: puoi metterne quanti vuoi. Poi scegli Seleziona per spostarli, cambiare altezza o scrivere il circuito.'));
+  propsEl.appendChild(note('Tocca la pianta per mettere l’elemento scelto: puoi metterne quanti vuoi. Poi premi «Scegli e sposta» per spostarli, cambiare altezza o scrivere il circuito.'));
 }
 function buildRunCatalog(){
   propsEl.appendChild(section('Tipo di linea'));

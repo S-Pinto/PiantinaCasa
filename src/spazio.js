@@ -74,7 +74,27 @@ function pieni(w){
   metti(da, b);
   return out;
 }
-/** @typedef {{ tipo:'muro' | 'arredo' | 'fuori', cm?:number, con?:any }} Scontro */
+/** gli arredi che occupano spazio alla stessa altezza di f (non tappeti, sedie, piante) */
+function ingombranti(plan, f){
+  const [z0, z1] = quota(f);
+  return plan.furniture.filter(o => { if (o.id === f.id || morbido(o.type) || o.h <= PIATTO || !FURN[o.type]) return false; const [a, b] = quota(o); return Math.min(z1, b) - Math.max(z0, a) >= .04; });
+}
+/* lo spazio che serve a una porta: dalla parte dell'anta quanto è larga, dall'altra il passo per entrare */
+const PASSO = .5 / S;
+function vani(w){
+  const h = isH(w), c = h ? w.y1 : w.x1, t = wallT(w)/2, out = [];
+  w.ops.forEach(o => {
+    if (o.t !== 'door' && o.t !== 'open') return;
+    /* s 1: l'anta si apre verso l'alto della pianta (muro orizzontale) o verso destra (verticale) */
+    const lato = (o.s || 1) * (h ? -1 : 1), a = o.p - o.w/2, b = o.p + o.w/2;
+    [-1, 1].forEach(q => {
+      const anta = o.t === 'door' && q === lato, fondo = anta ? o.w * .95 : PASSO, u = c + q*t, v = u + q*fondo;
+      out.push({ anta, R:h ? [[a, u], [b, u], [b, v], [a, v]] : [[u, a], [u, b], [v, b], [v, a]] });
+    });
+  });
+  return out;
+}
+/** @typedef {{ tipo:'muro' | 'pilastro' | 'arredo' | 'fuori' | 'porta', cm?:number, con?:any, anta?:boolean }} Scontro */
 /** cosa non va in un arredo messo lì, dal più grave; [] se ci sta
     @returns {Scontro[]} */
 function scontri(plan, f){
@@ -87,9 +107,15 @@ function scontri(plan, f){
     else if (angoli(f, 3).some(p => !plan.floors.some(q => pointInPoly(p[0], p[1], q.pts)))) out.push({ tipo:'fuori' });
   }
   if (leggero || f.h <= PIATTO) return out;
-  plan.furniture.forEach(o => {
-    if (o.id === f.id || morbido(o.type) || o.h <= PIATTO || !FURN[o.type]) return;
-    const [a, b] = quota(o); if (Math.min(z1, b) - Math.max(z0, a) < .04) return;
+  if (z0 < HEAD && (plan.columns || []).length){
+    const cm = Math.max(...plan.columns.map(c => sovrapposti(R, [[c.x0, c.y0], [c.x1, c.y0], [c.x1, c.y1], [c.x0, c.y1]]) * S * 100));
+    if (cm > 4) out.push({ tipo:'pilastro', cm:Math.round(cm) });
+  }
+  if (z0 < 1.9){
+    const v = [].concat(...plan.walls.map(vani)).filter(q => sovrapposti(R, q.R) * S > .1);
+    if (v.length) out.push({ tipo:'porta', anta:v.some(q => q.anta) });
+  }
+  ingombranti(plan, f).forEach(o => {
     const cm = sovrapposti(R, angoli(o, 0)) * S * 100;
     if (cm > 4) out.push({ tipo:'arredo', cm:Math.round(cm), con:o });
   });
@@ -97,8 +123,9 @@ function scontri(plan, f){
 }
 /** in parole, per la scheda e per l'avviso */
 function dilloScontri(l){
-  return l.map(s => s.tipo === 'muro' ? 'entra nel muro per ' + s.cm + ' cm' : s.tipo === 'fuori' ? 'esce dalla casa'
+  return l.map(s => s.tipo === 'muro' ? 'entra nel muro per ' + s.cm + ' cm' : s.tipo === 'pilastro' ? 'entra nel pilastro per ' + s.cm + ' cm'
+    : s.tipo === 'porta' ? (s.anta ? 'non lascia aprire la porta' : 'sta davanti al passaggio di una porta') : s.tipo === 'fuori' ? 'esce dalla casa'
     : 'si sovrappone per ' + s.cm + ' cm a «' + FURN[s.con.type].n + '»').join('; ');
 }
 
-export { angoli, corsaMuro, dilloScontri, limitiMuro, postoApertura, scontri, sovrapposti, trattoDi };
+export { angoli, corsaMuro, dilloScontri, ingombranti, limitiMuro, postoApertura, scontri, sovrapposti, trattoDi };
