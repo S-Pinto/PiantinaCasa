@@ -392,7 +392,7 @@ function getHandles(){
 
 /* ---------- storia (annulla / ripeti) ---------- */
 function pushUndo(before){ storia.ricorda(before); histBtns(); scheduleSave(); }
-function afterHistory(){ rebuild(); validateSel(); st.overlayDirty = true; refreshProps(); histBtns(); scheduleSave(); }
+function afterHistory(){ rebuild(); validateSel(); st.overlayDirty = true; refreshProps(); histBtns(); scheduleSave(); document.dispatchEvent(new CustomEvent('piantina:storia')); }
 function undo(){ const p = storia.annulla(JSON.stringify(st.plan)); if (p){ st.plan = p; afterHistory(); } }
 function redo(){ const p = storia.ripeti(JSON.stringify(st.plan)); if (p){ st.plan = p; afterHistory(); } }
 function mutate(fn){

@@ -150,6 +150,8 @@ function apriSpesa(){
 registra('spesa', { apri:apriSpesa });
 /* la piantina è cambiata mentre la lista è aperta (Annulla, un altro dispositivo) */
 function spesaFrame(){ if (visto !== st.rev && !$('spesa').hidden && !(document.activeElement instanceof HTMLInputElement)) renderSpesa(); }
+/* dopo Annulla e Ripeti subito, senza aspettare che la casa sia ridisegnata: su un dispositivo lento ci vuole più di un secondo */
+document.addEventListener('piantina:storia', spesaFrame);
 function spesaText(){
   const v = versione(), s = spesaSum(v), out = [v.name.toUpperCase() + ': ' + eur(s.tot), ''];
   spesaRows(v).forEach(g => {

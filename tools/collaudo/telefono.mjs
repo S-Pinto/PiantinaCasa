@@ -38,10 +38,11 @@ async function arredaIn3D({ ctx, page, ok }, col){
   /* un punto della piantina a una certa altezza da terra, sullo schermo */
   const punto = (x, y, h) => vedi(async ([x, y, h]) => { const [{ X, Z }, { camera, canvas }, T] = await Promise.all([import('./src/core.js'), import('./src/scene.js'), import('three')]);
     const v = new T.Vector3(X(x), h, Z(y)).project(camera), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, [x, y, h]);
-  /* la vista è ferma quando la camera non si è mossa per un po' (il foglio che si chiude la fa ripartire) */
+  /* la vista è ferma quando la camera non si è mossa per un po' (il foglio che si chiude la fa ripartire). Fra due letture passano almeno due fotogrammi:
+     su una macchina lenta uno dura secondi, e la camera sembrava ferma solo perché non era ancora stata ridisegnata */
   const dove = () => vedi(() => import('./src/scene.js').then(({ camera }) => camera.position.toArray()));
   const ferma3 = async () => { let p = await dove(), pari = 0;
-    for (let i = 0; i < 60 && pari < 3; i++){ await attendi(250); const q = await dove(); pari = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < .002 && !await vedi(() => !!window.__piantina.tween) ? pari + 1 : 0; p = q; } };
+    for (let i = 0; i < 60 && pari < 3; i++){ await attendi(250); await vedi(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); const q = await dove(); pari = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < .002 && !await vedi(() => !!window.__piantina.tween) ? pari + 1 : 0; p = q; } };
   /* si entra in una stanza come fa chi usa l'app: dall'elenco delle stanze */
   const entra = async f => { const nome = await vedi(async f => (await import('./src/vista3.js')).stanzaDi(f).name, f);
     if (await page.locator('#artutte').isVisible()){ await premi(page, '#artutte'); await ferma3(); }
