@@ -45,7 +45,12 @@ function maglia(pezzi, m, ombra){
 
 /* le maniglie si disegnano solo da vicino: nella vista di tutta la casa sono un pixel, e ognuna costa alla scheda video */
 let maniglie = [];
-function ferramenta(p, mc){ const m = maglia(p, METALLI[mc || ''], false); m.visible = vicino; maniglie.push(m); return m; }
+/* tutte le maniglie uguali usano la stessa forma: k dice quale, pezzi la costruisce attorno a (0, 0) la prima volta */
+const forme = new Map();
+function ferramenta(k, pezzi, mc, x, y){
+  if (!forme.has(k)){ const q = maglia(pezzi(), METALLI[''], false); forme.set(k, q.geometry); }
+  const m = new THREE.Mesh(forme.get(k), METALLI[mc || '']); m.receiveShadow = true; m.position.set(x, y, 0); m.visible = vicino; maniglie.push(m); return m;
+}
 let vicino = false;
 /* i listelli di un vetro a riquadri (o il traverso) fra a e b, p e q: entrano nella cornice e sono più sottili di lei */
 function listelli(b, stile, a, c, p, q, h){
@@ -82,15 +87,15 @@ function anta(l, d, v, alta, m, o, manico, battuta){
   if (battuta) legno.push(b(l - .01, l + .01, y0, y1, z1 * .4, z1 * .6));
   g.add(maglia(legno, m));
   if (manico){
-    const p = [], y = 1.04, x = l - .06;
+    const c = o.mf || '', forma = () => { const p = [], y = 0, x = 0;
     [[z0, v], [z1, -v]].forEach(([f, k]) => {
-      const c = o.mf || '';
       if (manico === 'incasso') p.push(b(x - .012, x + .012, y - .09, y + .09, f, f + k * .004));
       else if (c === 'pomo'){ const s = new THREE.SphereGeometry(.027, 14, 10).toNonIndexed(); s.translate(d * x, y, f + k * .05); p.push(b(x - .025, x + .025, y - .025, y + .025, f, f + k * .008), b(x - .009, x + .009, y - .009, y + .009, f + k * .008, f + k * .04), s); }
-      else if (c === 'lunga') p.push(b(x - .012, x + .012, .72, 1.42, f + k * .035, f + k * .055), ...[.8, 1.34].map(q => b(x - .007, x + .007, q - .007, q + .007, f, f + k * .04)));
+      else if (c === 'lunga') p.push(b(x - .012, x + .012, y - .35, y + .35, f + k * .035, f + k * .055), ...[-.27, .27].map(q => b(x - .007, x + .007, q - .007, q + .007, f, f + k * .04)));
       else p.push(b(x - .022, x + .022, y - .022, y + .022, f, f + k * .008), b(x - .009, x + .009, y - .009, y + .009, f + k * .008, f + k * .05), b(x - .115, x + .012, y - .009, y + .009, f + k * .04, f + k * .056));
     });
-    g.add(ferramenta(p, o.mc));
+    return p; };
+    g.add(ferramenta([manico === 'incasso' ? manico : c, d, v].join(), forma, o.mc, d * (l - .06), 1.04));
   }
   return g;
 }
@@ -144,7 +149,7 @@ function antaVetro(o, l, d, m, manico){
   const g = new THREE.Group(), e = .05, h = .0225, y0 = o.t === 'win' ? sottoAp(o) + .052 : TERRA, y1 = sopraAp(o) - .052, ym = o.t === 'win' ? (y0 + y1) / 2 : 1.05, b = (a, c, p, q, r = h) => pezzo(d * a, d * c, p, q, -r, r), b2 = (a, c, p, q, r, s) => pezzo(d * a, d * c, p, q, r, s);
   g.add(maglia([cornice(0, d * l, y0, y1, d * e, d * (l - e), y0 + e + .02, y1 - e, -h, h), ...listelli(b2, o.st, e, l - e, y0 + e + .02, y1 - e, .013)], m));
   const v = maglia([b(e, l - e, y0 + e + .02, y1 - e, .006)], vetroMat(o.v, 'tra'), false); v.receiveShadow = false; g.add(v);
-  if (manico) g.add(ferramenta([-1, 1].map(k => pezzo(d * (l - .035), d * (l - .017), ym - .07, ym + .07, k * h, k * (h + .03))), o.mc));
+  if (manico) g.add(ferramenta('infisso,' + d, () => [-1, 1].map(k => pezzo(-.009, .009, -.07, .07, k * h, k * (h + .03))), o.mc, d * (l - .026), ym));
   return g;
 }
 function anteVetrate(o, L, n, dentro){
