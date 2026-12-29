@@ -9,7 +9,9 @@ const premi = (p, s) => p.evaluate(s => document.querySelector(s).click(), s);
 const vistaFerma = p => p.evaluate(async () => { const { camera } = await import('./src/scene.js'); let prima = '', pari = 0;
   for (let i = 0; i < 400 && pari < 10; i++){ await new Promise(r => requestAnimationFrame(r)); const q = camera.position.toArray().map(v => v.toFixed(3)).join(); pari = q === prima && !window.__piantina.tween ? pari + 1 : 0; prima = q; } });
 const mobili = p => p.evaluate(() => JSON.stringify(window.__piantina.plan.furniture.map(f => [f.id, f.x, f.y, f.rot])));
-/* dove si vede sullo schermo un punto della pianta */
+/* l'app risponde a un gesto al fotogramma dopo, che su una macchina lenta può durare più di un secondo */
+const fotogrammi = p => p.evaluate(async () => { for (let i = 0; i < 3; i++) await new Promise(r => requestAnimationFrame(r)); });
+/* dove si vede sullo schermo un mobile. Dopo uno scorrimento la pianta va ancora avanti un po': prima di toccarlo serve vistaFerma */
 const schermo = (p, id) => p.evaluate(async id => {
   const [{ X, Z }, { camera, canvas }, T] = await Promise.all([import('./src/core.js'), import('./src/scene.js'), import('three')]);
   const f = window.__piantina.plan.furniture.find(f => f.id === id), v = new T.Vector3(X(f.x), 0, Z(f.y)).project(camera), r = canvas.getBoundingClientRect();
@@ -20,11 +22,11 @@ async function dita(ctx, page){
   const c = await ctx.newCDPSession(page);
   const manda = (type, pts) => c.send('Input.dispatchTouchEvent', { type, touchPoints:pts.map(([x, y], i) => ({ x, y, id:i })) });
   return {
-    async tocca([x, y]){ await manda('touchStart', [[x, y]]); await attendi(40); await manda('touchEnd', []); await attendi(400); },
+    async tocca([x, y]){ await manda('touchStart', [[x, y]]); await attendi(40); await manda('touchEnd', []); await attendi(400); await fotogrammi(page); },
     async trascina([x, y], dx, dy){
       await manda('touchStart', [[x, y]]);
       for (let i = 1; i <= 6; i++){ await manda('touchMove', [[x + dx * i / 6, y + dy * i / 6]]); await attendi(30); }
-      await manda('touchEnd', []); await attendi(400);
+      await manda('touchEnd', []); await attendi(400); await fotogrammi(page);
     }
   };
 }
@@ -175,13 +177,16 @@ export async function controlloTelefono(env, soglie, solo){
       const ids = await page.evaluate(() => window.__piantina.plan.furniture.filter(f => f.w * f.d > 1).slice(0, 6).map(f => f.id)), prima = await mobili(page);
       for (const id of ids){ const q = await schermo(page, id); await d.trascina(q, 30, 20); await d.trascina([q[0] + 30, q[1] + 20], -30, -20); }
       ok(prima === await mobili(page), 'scorrendo la pianta si sposta un mobile');
-      await d.tocca(await schermo(page, ids[2])); await ferma(page, 400);
+      /* ne tocco uno che si vede: scorrendo, qualcuno finisce sotto il foglio o sotto i pulsanti */
+      await vistaFerma(page); let punto = null;
+      for (const id of ids){ const q = await schermo(page, id); if (await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return !!e && e.tagName === 'CANVAS'; }, q)){ punto = q; break; } }
+      ok(punto, 'nessun mobile in vista da toccare'); if (punto) await d.tocca(punto); await ferma(page, 400);
       const scelto = await page.evaluate(() => window.__piantina.sel && window.__piantina.sel.id);
       ok(scelto, 'il tocco non sceglie un mobile');
-      if (scelto){ await d.trascina(await schermo(page, scelto), 25, 0); ok(prima !== await mobili(page), 'il mobile scelto non si trascina'); }
+      if (scelto){ await vistaFerma(page); await d.trascina(await schermo(page, scelto), 25, 0); ok(prima !== await mobili(page), 'il mobile scelto non si trascina'); }
       const stato = () => page.evaluate(() => { const s = window.__piantina; return (s.editing ? 'modifica' : 'vista') + (s.sel ? ' con scelta' : ''); });
       const visti = [await stato()];
-      for (let i = 0; i < 2; i++){ await page.evaluate(() => history.back()); await attendi(600); visti.push(await stato()); }
+      for (let i = 0; i < 2; i++){ await page.evaluate(() => history.back()); await attendi(600); await fotogrammi(page); visti.push(await stato()); }
       ok(visti.join(', ') === 'modifica con scelta, modifica, vista', `Indietro non chiude un livello per volta (${visti.join(', ')})`);
     }),
     prova('porte e mobili', async ({ page, ok }) => {
