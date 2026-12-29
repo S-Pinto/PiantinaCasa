@@ -154,7 +154,11 @@ async function aspetti({ page, ok }){
 
 export async function controlloTelefono(env, soglie, solo){
   const r = esito('Telefono'), errori = [];
-  async function prova(nome, fn, schermo = SCHERMI.telefono, qualita = 'bassa'){
+  /* tre pagine per volta: con nove insieme, su una macchina lenta senza scheda video, qualcuna non riusciva nemmeno ad aprirsi */
+  let libere = 3; const coda = [];
+  const entra = () => libere > 0 ? (libere--, Promise.resolve()) : new Promise(r => coda.push(r)), esci = () => { const r = coda.shift(); if (r) r(); else libere++; };
+  async function prova(...q){ await entra(); try { await una(...q); } finally { esci(); } }
+  async function una(nome, fn, schermo = SCHERMI.telefono, qualita = 'bassa'){
     if (solo && !nome.includes(solo)) return;
     const { ctx, page } = await apri(env, schermo, { errori, qualita });
     const ok = (v, cosa) => { if (!v) r.problemi.push(`${nome}: ${cosa}`); };
