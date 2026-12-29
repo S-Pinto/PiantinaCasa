@@ -13,7 +13,7 @@ import { eAperta, giraPorta, provino, versoDentro } from './porte.js';
 import { annullaPosa, cambiaTipo, giraAnteprima, posaAnteprima, scegliTipo, clearTxt, controllaPosto, deleteSel, flash, misuraArredo, duplicateSel, fmtLen, mutate, opGaps, rightAngle, selItem, selectStacked, setSel, setTool, spazioAttorno, splitRail, wallGaps } from './editor.js';
 import { RUNK, SYS } from './catalogo-impianti.js';
 import { buildRunCatalog, buildSysCatalog, runKind, setCatLayer, sysProps, sysType } from './impianti.js';
-import { buildGroupPanel, wallGroupLinks } from './gruppi.js';
+import { buildGroupPanel, comeLaStanza, trattiCard, wallGroupLinks } from './gruppi.js';
 import { spesaSum } from './spesa.js';
 import { eur } from './elenchi.js';
 import { figuraGrande, miniTipo } from './miniature.js';
@@ -276,6 +276,7 @@ function refreshProps(){
   if (it.type === 'wall'){
     const w = it.obj, h = isH(w), len = (h ? w.x2 - w.x1 : w.y2 - w.y1) * S;
     title.textContent = w.k === 'e' ? 'Muro esterno' : 'Muro interno';
+    trattiCard(w, add); comeLaStanza(w, add);
     add(fld('Tipo', selIn([['e','Muro esterno'],['i','Muro interno']], w.k, v => mutate(() => { w.k = v; }))));
     add(fld('Lunghezza (m)', numIn(len, .05, .2, v => mutate(() => { const L = Math.max(4, v/S), k = h ? 'x2' : 'y2', fine = (h ? w.x1 : w.y1) + L, min = limitiMuro(w)[1];
       w[k] = Math.max(fine, min); if (min > fine) flash('Più corto di così lascerebbe fuori una porta o una finestra: prima spostala.', 4000); }))));

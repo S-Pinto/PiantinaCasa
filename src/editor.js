@@ -3,7 +3,7 @@ import { $, CX, CY, S, byId, clamp, clone, isRectPts, pointInPoly, polyArea, seg
 import { el, typing } from './dom.js';
 import { camera, canvas } from './scene.js';
 import { FURN } from './furniture.js';
-import { isH, normalize, snapWallEnds, uid, wallJoin, wallT } from './model.js';
+import { continua, isH, normalize, snapWallEnds, uid, wallJoin, wallT } from './model.js';
 import { labelWpx, rebuild } from './build.js';
 import { controls, hintEl, setEditLow, setHint, setMode, updateLow } from './views.js';
 import { refreshProps } from './props.js';
@@ -17,6 +17,7 @@ import { pickFaces } from './gruppi.js';
 import { asseDivano, postoCompagno, postoLibero } from './agganci.js';
 import { chiudiVista, scegliVista, sottoPuntatore, stanzaDi, suPiano, vistaArredi } from './vista3.js';
 import { mostraAnteprima } from './quote.js';
+import { chiudiScalini, dividi, incroci, tagliabile } from './tratti.js';
 import { corsaMuro, dilloScontri, ingombranti, limitiMuro, postoApertura, scontri, trattoDi, urtiPorta } from './spazio.js';
 
 /* =========================================================================
@@ -32,7 +33,7 @@ const DRAG_PX = 6;                                 // sotto questi pixel un clic
 const NAMES = { wall:'un muro', op:'una porta o finestra', column:'una colonna', rail:'un parapetto o una vetrata',
   floor:'un pavimento', label:'il nome di una stanza', furn:'un arredo', sys:'un punto degli impianti', run:'un tracciato degli impianti' };
 const LEVELS = {
-  pareti:    { n:'Pareti',    types:['wall','op','column','rail'], tools:['select','groups','#Muri','wallE','wallI','#Porte e finestre','door','win','pf','open','#Balconi e altro','rail','glazed','fence','column','cut'] },
+  pareti:    { n:'Pareti',    types:['wall','op','column','rail'], tools:['select','groups','cut','#Muri','wallE','wallI','#Porte e finestre','door','win','pf','open','#Balconi e altro','rail','glazed','fence','column'] },
   pavimenti: { n:'Pavimenti', types:['floor','label'],             tools:['select','floor','label'] },
   arredi:    { n:'Arredi',    types:['furn'],                      tools:['select','furn'] },
   impianti:  { n:'Impianti',  types:['sys','run'],                 tools:['select','sys','run'] }
@@ -58,7 +59,7 @@ const TIPS = {
   glazed:'Trascina per disegnare una vetrata.',
   fence:'Trascina per disegnare una ringhiera.',
   groups:'Tocca le pareti da cambiare insieme, o dentro una stanza per prenderle tutte.',
-  cut:'Tocca un parapetto, una vetrata o una ringhiera per dividerlo in due pezzi.',
+  cut:'Tocca un muro, un parapetto o una vetrata dove vuoi dividerlo: ogni pezzo si modifica da solo.',
   furn:'Scegli un arredo dall’elenco: si vede dove finirebbe, poi lo posi.',
   label:'Clicca per aggiungere il nome di una stanza.',
   sys:'Scegli un elemento e tocca la pianta. Quelli a parete si agganciano al muro più vicino, dal lato dove tocchi.',
@@ -461,10 +462,10 @@ function nudge(dx, dy){
     if (it.type === 'op'){ const q = postoApertura(it.wall, it.op, it.op.w, it.op.p + (isH(it.wall) ? dx : dy)); if (q !== null) it.op.p = q; }
     else if (it.type === 'wall'){
       /* il muro scorre di traverso e si porta dietro i muri collegati */
-      const w = it.obj, h = isH(w), att = attachedFor(w), corsa = corsaMuro(st.plan, att), m = clamp(h ? dy : dx, corsa[0], corsa[1]);
+      const w = it.obj, h = isH(w), att = attachedFor(w), acc = vicini(w), prima = h ? w.y1 : w.x1, corsa = corsaDi(att), m = clamp(h ? dy : dx, corsa[0], corsa[1]);
       if (!m && att.length) return;
       shiftItem('wall', w, h ? (att.length ? 0 : dx) : m, h ? m : (att.length ? 0 : dy));
-      att.forEach(a => { const b = byId(st.plan.walls, a.id); if (b) b[a.key] = a.orig + m; });
+      trascinaCollegati(att, m); if (h ? dy : dx) chiudiScalini(st.plan, w, acc, prima);
       joinWalls([w.id]);
     }
     else shiftItem(it.type, it.obj, dx, dy);
@@ -515,15 +516,26 @@ function attachedFor(w){
   st.plan.walls.forEach(b => {
     if (b.id === w.id || isH(b) === h) return;
     [0, 1].forEach(end => {
-      const j = wallJoin(st.plan.walls, b, end);
-      if (!j || j.o.id !== w.id) return;
+      const j = wallJoin(st.plan.walls, b, end); if (!j) return;
+      /* sul punto dove w continua in un altro tratto il muro tiene tutti e due: può allungarsi, ma non lascia l'altro */
+      const cr = h ? b.x1 : b.y1, qui = v => cr >= (h ? v.x1 : v.y1) - .5 && cr <= (h ? v.x2 : v.y2) + .5;
+      const altro = j.o.id !== w.id ? j.o : st.plan.walls.find(v => continua(w, v) && qui(v));
+      if (j.o.id !== w.id && !(continua(w, j.o) && qui(w))) return;
+      const fermo = !!altro && qui(w) && qui(altro);
       const key = h ? (end ? 'y2' : 'y1') : (end ? 'x2' : 'x1');
       /* parto dall'asse di w, così dopo lo spostamento l'estremità ci finisce sopra esatta */
-      list.push({ id:b.id, key:key, orig:h ? w.y1 : w.x1 });
+      list.push({ id:b.id, key:key, orig:h ? w.y1 : w.x1, fermo:fermo });
     });
   });
   return list;
 }
+/* porta con il muro, spostato di m, le estremità collegate */
+function trascinaCollegati(att, m){
+  att.forEach(a => { const b = byId(st.plan.walls, a.id); if (b) b[a.key] = a.orig + (!a.fermo ? m : a.key[1] === '2' ? Math.max(0, m) : Math.min(0, m)); });
+}
+const corsaDi = att => corsaMuro(st.plan, att.filter(a => !a.fermo));
+/* i tratti che continuano w: se poi w si sposta da solo, lo scalino che resta va chiuso */
+const vicini = w => opt.link ? st.plan.walls.filter(v => continua(w, v)).map(clone) : [];
 /* dopo una modifica ai muri: le estremità vicine a un altro muro vanno esattamente sul suo asse */
 function joinWalls(ids){
   const set = new Set(ids);
@@ -795,7 +807,7 @@ function afferra(p, tol, before, e){
   st.drag = { kind:'move', before:before, start:p, cx:e.clientX, cy:e.clientY, armed:false, orig:clone(base),
            g:guides(it.type === 'op' ? null : base.id),
            F:(it.type === 'furn' || it.type === 'op') ? obstacleFaces() : null,
-           attached:attached, corsa:corsaMuro(st.plan, attached), wasSel:wasSel };
+           attached:attached, vicini:it.type === 'wall' ? vicini(it.obj) : [], corsa:corsaDi(attached), wasSel:wasSel };
 }
 function editorDown(e){
   if (!st.editing) return;
@@ -897,7 +909,7 @@ function editorMove(e){
       const ddy = (!h && lockAlong) ? 0 : clamp(snapDelta([o.y1,o.y2], dy, g, 'y', tol, h ? ext : null), corsa[0], corsa[1]);
       w.x1 = o.x1 + ddx; w.x2 = o.x2 + ddx; w.y1 = o.y1 + ddy; w.y2 = o.y2 + ddy;
       w.ops.forEach((op,i) => { op.p = o.ops[i].p + (h ? ddx : ddy); });
-      att.forEach(a => { const b = byId(st.plan.walls, a.id); if (b) b[a.key] = a.orig + (h ? ddy : ddx); });
+      trascinaCollegati(att, h ? ddy : ddx);
       readout(clearTxt(wallGaps(w), h ? ['n','s'] : ['w','e']));
     } else if (it.type === 'op'){
       const w = it.wall, h = isH(o), oo = o.ops[st.sel.i];
@@ -992,6 +1004,7 @@ function editorUp(e, cancelled){
   if (d.kind === 'pick'){ if (!d.moved) pickFaces(d.p); return; }
   if (JSON.stringify(st.plan) !== d.before){
     const it0 = selItem();
+    if (it0 && it0.type === 'wall' && d.kind === 'move') chiudiScalini(st.plan, it0.obj, d.vicini, isH(d.orig) ? d.orig.y1 : d.orig.x1);
     if (it0 && it0.type === 'wall') joinWalls([it0.obj.id].concat((d.attached || []).map(a => a.id)));
     const keep = st.sel; st.plan = normalize(st.plan); st.sel = keep; validateSel();
     pushUndo(d.before); rebuild(); st.needRebuild = false;
@@ -1078,14 +1091,26 @@ function finishDraw(d){
   }
 }
 
+/* divide un muro dove lo si tocca; vicino a un incrocio, esattamente lì */
+function cutWall(w, p){
+  const h = isH(w), v = h ? p[0] : p[1], tol = hitTol();
+  const inc = incroci(st.plan, w).filter(q => Math.abs(q - v) <= tol).sort((a, b) => Math.abs(a - v) - Math.abs(b - v))[0];
+  const q = inc !== undefined ? inc : snapOn() ? Math.round(v/GRID)*GRID : v;
+  if (!tagliabile(w, q)){ flash('Qui non si può dividere: c’è una porta o una finestra, o il muro finisce subito.', 3200); return; }
+  const lato = h ? (p[1] < w.y1 ? 'a' : 'b') : (p[0] < w.x1 ? 'a' : 'b'), primo = v < q;
+  let n = null; mutate(() => { n = dividi(st.plan, w, q); });
+  setTool('select'); setSel({ type:'wall', id:primo ? w.id : n.id }); st.finishSide = lato; st.overlayDirty = true; refreshProps();
+  flash('Muro diviso in due: adesso modifichi solo il pezzo che hai toccato.', 3200);
+}
 function cutRail(p){
-  const tol = tolPx();
+  const tol = tolPx(), hw = hitTest(p[0], p[1], ['wall', 'rail']);
+  if (hw && hw.type === 'wall'){ cutWall(byId(st.plan.walls, hw.id), p); return; }
   let best = null, bd = Infinity;
   st.plan.rails.forEach(r => { for (let i=0; i<r.pts.length-1; i++){
     const a = r.pts[i], b = r.pts[i+1], dd = segDist(p[0],p[1],a[0],a[1],b[0],b[1]);
     if (dd <= 4 + tol*.8 && dd < bd){ bd = dd; best = { r:r, i:i }; }
   } });
-  if (!best){ flash('Tocca un parapetto, una vetrata o una ringhiera.'); return; }
+  if (!best){ flash('Tocca un muro, un parapetto o una vetrata.'); return; }
   const r = best.r, a = r.pts[best.i], b = r.pts[best.i+1];
   const horiz = Math.abs(b[1]-a[1]) <= Math.abs(b[0]-a[0]);
   const q = horiz ? [opt.snap ? Math.round(p[0]/GRID)*GRID : p[0], a[1]] : [a[0], opt.snap ? Math.round(p[1]/GRID)*GRID : p[1]];

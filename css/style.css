@@ -179,6 +179,7 @@ button.riga:hover b{ color:var(--persiana); }
 .chip small,.fcats small{ margin-left:6px; font-size:12px; opacity:.7; }
 .gchips{ display:flex; flex-wrap:wrap; gap:8px; }
 .gacts{ margin-top:12px; }
+.tratti{ margin-top:10px; } .gacts + .fld,.tratti + .fld{ margin-top:16px; }
 #vcorpo .fld{ grid-template-columns:auto 1fr; }
 .fld{ display:grid; grid-template-columns:1fr 140px; align-items:center; gap:12px; margin:8px 0; }
 .campo{ display:block; margin:10px 0; } .campo span{ display:block; margin-bottom:4px; font-size:13px; color:var(--tinta2); }
