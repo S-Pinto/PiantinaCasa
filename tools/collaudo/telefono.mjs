@@ -104,7 +104,9 @@ async function porteVere({ ctx, page, ok }){
   await vedi(() => { window.__piantina.redraw = 5; }); await attendi(300);
   const q = await vedi(async p => { const [{ X, Z }, { camera, canvas }, T] = await Promise.all([import('./src/core.js'), import('./src/scene.js'), import('three')]), w = window.__piantina.plan.walls.find(w => w.id === p.id), o = w.ops[p.i];
     camera.updateMatrixWorld(); const v = new T.Vector3(X(o.p), 1.2, Z(w.y1)).project(camera), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, p);
-  await d.tocca(q); await attendi(700); ok(await aperta(), 'toccando una porta chiusa non si apre'); ok(!await vedi(() => window.__piantina.cardOpen), 'toccando una porta si apre la scheda della stanza');
+  await d.tocca(q);
+  await page.waitForFunction(async p => { const w = window.__piantina.plan.walls.find(w => w.id === p.id); return (await import('./src/porte.js')).eAperta(w, w.ops[p.i]); }, p, { timeout:8000 }).catch(() => {});
+  ok(await aperta(), 'toccando una porta chiusa non si apre'); ok(!await vedi(() => window.__piantina.cardOpen), 'toccando una porta si apre la scheda della stanza');
   await vedi(async () => (await import('./src/porte.js')).tutteChiuse(true));
   /* camminando incontro a una porta chiusa si apre, e alle spalle si richiude */
   await premi(page, '[data-mode=walk]'); await ferma(page, 600);
@@ -181,12 +183,16 @@ export async function controlloTelefono(env, soglie, solo){
     /* scrivere più dati di fila, annullare da ogni area, un tocco solo sul foglio */
     prova('muri col dito', async ({ ctx, page, ok }) => {
       const d = await dita(ctx, page); await premi(page, '[data-area=progetta]'); await ferma(page, 900);
+      await page.waitForFunction(() => !window.__piantina.tween); await attendi(300);      /* su una macchina lenta la vista ci mette di più ad arrivare */
       /* un muro interno corto: preso un po' di lato dal centro si sposta, non si accorcia */
-      const m = await page.evaluate(async () => { const ed = await import('./src/editor.js'), { X, Z } = await import('./src/core.js'), { camera, canvas } = await import('./src/scene.js'), T = await import('three');
-        const p = window.__piantina.plan, w = p.walls.filter(w => w.k === 'i' && !w.ops.length).map(w => [Math.hypot(w.x2 - w.x1, w.y2 - w.y1), w]).filter(q => q[0] > 25).sort((a, b) => a[0] - b[0])[0][1];
-        ed.setSel({ type:'wall', id:w.id }); const r = canvas.getBoundingClientRect(), k = .62;
+      /* scegliendolo il foglio si abbassa e la pianta si sposta: prima aspetto che stia ferma, poi guardo dov'è */
+      const muro = await page.evaluate(async () => { const p = window.__piantina.plan, w = p.walls.filter(w => w.k === 'i' && !w.ops.length).map(w => [Math.hypot(w.x2 - w.x1, w.y2 - w.y1), w]).filter(q => q[0] > 25).sort((a, b) => a[0] - b[0])[0][1];
+        (await import('./src/editor.js')).setSel({ type:'wall', id:w.id }); return w.id; });
+      await attendi(900); await page.waitForFunction(() => !window.__piantina.tween); await attendi(400);
+      const m = await page.evaluate(async id => { const { X, Z } = await import('./src/core.js'), { camera, canvas } = await import('./src/scene.js'), T = await import('three');
+        const w = window.__piantina.plan.walls.find(w => w.id === id), r = canvas.getBoundingClientRect(), k = .62;
         const v = new T.Vector3(X(w.x1 + (w.x2 - w.x1) * k), 0, Z(w.y1 + (w.y2 - w.y1) * k)).project(camera);
-        return { id:w.id, len:Math.hypot(w.x2 - w.x1, w.y2 - w.y1), q:[r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height] }; });
+        return { id:w.id, len:Math.hypot(w.x2 - w.x1, w.y2 - w.y1), q:[r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height] }; }, muro);
       await d.trascina(m.q, 14, 14);
       const len = await page.evaluate(id => { const w = window.__piantina.plan.walls.find(w => w.id === id); return Math.hypot(w.x2 - w.x1, w.y2 - w.y1); }, m.id);
       ok(Math.abs(len - m.len) < 1, `trascinando un muro corto si cambia la sua lunghezza (${m.len.toFixed(0)}, ${len.toFixed(0)})`);
