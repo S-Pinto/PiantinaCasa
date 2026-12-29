@@ -17,7 +17,7 @@ import { pickFaces } from './gruppi.js';
 import { asseDivano, postoCompagno, postoLibero } from './agganci.js';
 import { chiudiVista, scegliVista, sottoPuntatore, stanzaDi, suPiano, vistaArredi } from './vista3.js';
 import { mostraAnteprima } from './quote.js';
-import { corsaMuro, dilloScontri, ingombranti, limitiMuro, postoApertura, scontri, trattoDi } from './spazio.js';
+import { corsaMuro, dilloScontri, ingombranti, limitiMuro, postoApertura, scontri, trattoDi, urtiPorta } from './spazio.js';
 
 /* =========================================================================
    EDITOR
@@ -48,7 +48,7 @@ const LEVEL_TIPS = {
 const TIPS = {
   wallE:'Trascina per disegnare un muro esterno. Puoi disegnarne quanti vuoi di fila; Esc per finire.',
   wallI:'Trascina per disegnare un muro interno. Puoi disegnarne quanti vuoi di fila; Esc per finire.',
-  door:'Clicca su un muro per inserire una porta. Il lato su cui clicchi decide verso dove si apre.',
+  door:'Tocca un muro per mettere una porta: si apre dalla parte in cui tocchi.',
   win:'Clicca su un muro per inserire una finestra.',
   pf:'Clicca su un muro per inserire una porta-finestra.',
   open:'Clicca su un muro per aprire un varco senza porta.',
@@ -851,6 +851,7 @@ function editorMove(e){
   if (!st.editing) return;
   if (!st.drag && e.pointerType === 'mouse'){
     if (st.tool === 'furn'){ freeMove = e.altKey; const q = puntoPosa(e); if (q) anteprimaIn(q); }
+    else if (LARGHE[st.tool]){ const q = ground(e), n = q && nuovaApertura(q, hitTol()), k = n && n.op ? n.w.id + JSON.stringify(n.op) : ''; if (k !== (st.nuova ? st.nuova.k : '')){ st.nuova = k ? { k, w:n.w, op:n.op } : null; st.overlayDirty = true; } }
     else if (st.vista3 && st.tool === 'select') canvas.style.cursor = sottoPuntatore(e, hitTol()) ? 'grab' : 'default';
   }
   if (!st.drag) return;
@@ -1125,18 +1126,29 @@ function doPlace(d){
     st.plan.labels.push(l); pushUndo(before); rebuild(); setTool('select'); setSel({ type:'label', id:l.id }); return;
   }
   if (['door','win','pf','open'].indexOf(st.tool) < 0) return;
+  const n = nuovaApertura(p, tol); st.nuova = null;
+  if (!n){ flash('Clicca su un muro per inserirla.'); return; }
+  if (!n.op){ flash('In questo muro non c’è abbastanza spazio libero.'); return; }
+  n.w.ops.push(Object.assign({ id:uid() }, n.op));
+  pushUndo(before); rebuild(); setTool('select'); setSel({ type:'op', id:n.w.id, i:n.w.ops.length - 1 });
+}
+/* La porta o la finestra che si metterebbe toccando p: nel muro più vicino, nel posto libero più vicino. Si apre dalla parte
+   toccata e, se può, verso un muro e senza urtare niente. */
+const LARGHE = { door:20, win:28, pf:30, open:40 };
+function nuovaApertura(p, tol){
   let best = null, bd = Infinity;
   st.plan.walls.forEach(w => { const dd = segDist(p[0],p[1],w.x1,w.y1,w.x2,w.y2); if (dd <= wallT(w)/2 + tol*.8 && dd < bd){ bd = dd; best = w; } });
-  if (!best){ flash('Clicca su un muro per inserirla.'); return; }
-  const h = isH(best), a = h ? best.x1 : best.y1, b = h ? best.x2 : best.y2, c = h ? best.y1 : best.x1;
-  const def = { door:24, win:28, pf:30, open:40 }[st.tool], w = Math.min(def, b - a - 2);
-  if (w < 6){ flash('Il muro è troppo corto.'); return; }
-  let pos = h ? p[0] : p[1]; if (opt.snap) pos = Math.round(pos/GRID)*GRID;
-  pos = clamp(pos, a + w/2 + 1, b - w/2 - 1);
-  if (best.ops.some(o => Math.abs(o.p - pos) < (o.w + w)/2)){ flash('C’è già un’apertura in questo punto.'); return; }
-  const s = h ? (p[1] < c ? 1 : -1) : (p[0] > c ? 1 : -1);
-  best.ops.push({ id:uid(), p:pos, w:w, t:st.tool, s:s });
-  pushUndo(before); rebuild(); setTool('select'); setSel({ type:'op', id:best.id, i:best.ops.length - 1 });
+  if (!best) return null;
+  const h = isH(best), a = h ? best.x1 : best.y1, b = h ? best.x2 : best.y2, c = h ? best.y1 : best.x1, w = Math.min(LARGHE[st.tool], b - a - 2);
+  let pos = h ? p[0] : p[1]; if (snapOn()) pos = Math.round(pos/GRID)*GRID;
+  const q = w < 6 ? null : postoApertura(best, null, w, clamp(pos, a + w/2 + 1, Math.max(a + w/2 + 1, b - w/2 - 1)));
+  if (q === null) return { w:best, op:null };
+  const op = /** @type {any} */ ({ p:q, w, t:st.tool, s:h ? (p[1] < c ? 1 : -1) : (p[0] > c ? 1 : -1) });
+  if (op.t === 'door'){
+    const g = opGaps(best, op), prove = [{ ...op }, { ...op, c:-1 }]; if (g.b - q < q - g.a) prove.reverse();      /* la cerniera dalla parte del muro più vicino */
+    return { w:best, op:prove.find(o => !urtiPorta(st.plan, best, o).length) || prove[0] };
+  }
+  return { w:best, op };
 }
 
 window.addEventListener('keydown', e => {
@@ -1185,4 +1197,4 @@ function setEditing(on){
   updateLow(); st.overlayDirty = true; refreshProps(); aggiorna(); histBtns();
 }
 
-export { GRID, annullaPosa, attorno, giraAnteprima, posaAnteprima, scegliTipo, cambiaTipo, giaMio, spazioAttorno, LEVEL_TIPS, TIPS, buildDock, clearTxt, clearances, controllaPosto, deleteSel, duplicateSel, ditoSposta, editorDown, editorMove, editorUp, flash, fmtLen, furnHalf, getHandles, ground, histBtns, hitTestWall, misuraArredo, mutate, obstacleFaces, opt, pushUndo, revealSel, rightAngle, selItem, selectStacked, setEditing, setLevel, setSel, setTool, snapLines, splitRail, tolPx, validateSel, wallGaps };
+export { GRID, annullaPosa, attorno, giraAnteprima, posaAnteprima, scegliTipo, cambiaTipo, giaMio, spazioAttorno, LEVEL_TIPS, TIPS, buildDock, clearTxt, clearances, controllaPosto, deleteSel, duplicateSel, ditoSposta, editorDown, editorMove, editorUp, flash, fmtLen, furnHalf, getHandles, ground, histBtns, hitTestWall, misuraArredo, mutate, nuovaApertura, obstacleFaces, opGaps, opt, pushUndo, revealSel, rightAngle, selItem, selectStacked, setEditing, setLevel, setSel, setTool, snapLines, splitRail, tolPx, validateSel, wallGaps };

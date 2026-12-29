@@ -54,6 +54,7 @@
       <div class="joy" id="joy" aria-label="Joystick di movimento"><div class="knob" id="knob"></div></div>
       <canvas class="mm" id="mm" width="480" height="232" aria-label="Mappa: tocca per spostarti"></canvas>
       <div class="where" id="where" aria-live="polite"></div>
+      <button type="button" class="btn porta" id="btnPorta" hidden><span></span><kbd>E</kbd></button>
     </div>
     <p class="hint" id="hint" role="status"></p>
     <div class="tip" id="tip" hidden=""></div>
@@ -185,6 +186,7 @@
       <div class="pcorpo">
         <label class="mrow"><span>Nomi delle stanze</span><input type="checkbox" id="optLabels" checked></label>
         <label class="mrow"><span>Arredi</span><input type="checkbox" id="optFurn" checked></label>
+        <label class="mrow"><span>Porte chiuse<small>Per aprirne o chiuderne una sola, toccala</small></span><input type="checkbox" id="optPorte"></label>
         <label class="mrow"><span>Pareti basse</span><input type="checkbox" id="optLow"></label>
         <label class="mrow"><span>Tetto</span><input type="checkbox" id="optRoof"></label>
         <label class="mrow"><span>Quartiere intorno</span><input type="checkbox" id="optCtx"></label>

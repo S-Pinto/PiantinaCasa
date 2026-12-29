@@ -51,11 +51,11 @@ function angoli(f, margine){
   const t = f.rot * Math.PI / 180, c = Math.cos(t), s = Math.sin(t), hw = Math.max(.5, f.w/S/2 - margine), hd = Math.max(.5, f.d/S/2 - margine);
   return [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(p => [f.x + p[0]*c - p[1]*s, f.y + p[0]*s + p[1]*c]);
 }
-/** di quanto bisogna spostare uno dei due rettangoli (4 vertici) perché non si tocchino più, in px (≤ 0: non si toccano) */
+/** di quanto bisogna spostare una delle due forme convesse (4 vertici: un rettangolo) perché non si tocchino più, in px (≤ 0: non si toccano) */
 function sovrapposti(A, B){
   let m = Infinity;
-  for (const R of [A, B]) for (let i = 0; i < 2; i++){
-    const dx = R[i+1][0] - R[i][0], dy = R[i+1][1] - R[i][1], l = Math.hypot(dx, dy) || 1, ax = dx/l, ay = dy/l;
+  for (const R of [A, B]) for (let i = 0; i < (R.length === 4 ? 2 : R.length); i++){
+    const q = R[(i+1) % R.length], dx = q[0] - R[i][0], dy = q[1] - R[i][1], l = Math.hypot(dx, dy) || 1, ax = dx/l, ay = dy/l;
     const pr = Q => { const v = Q.map(p => p[0]*ax + p[1]*ay); return [Math.min(...v), Math.max(...v)]; };
     const a = pr(A), b = pr(B); m = Math.min(m, a[1] - b[0], b[1] - a[0]);
     if (m <= 0) return m;
@@ -79,20 +79,50 @@ function ingombranti(plan, f){
   const [z0, z1] = quota(f);
   return plan.furniture.filter(o => { if (o.id === f.id || morbido(o.type) || o.h <= PIATTO || !FURN[o.type]) return false; const [a, b] = quota(o); return Math.min(z1, b) - Math.max(z0, a) >= .04; });
 }
-/* lo spazio che serve a una porta: dalla parte dell'anta quanto è larga, dall'altra il passo per entrare */
-const PASSO = .5 / S;
+/* ---------- lo spazio che serve a una porta ---------- */
+const PASSO = .5 / S, STIPITE = .04 / S;
+/** da che parte si apre (in pianta: verso y o x crescenti, 1, o calanti, -1). s 1: verso l'alto della pianta in un muro
+    orizzontale, verso destra in uno verticale */
+const latoPorta = (w, o) => (o.s || 1) * (isH(w) ? -1 : 1);
+/** i settori spazzati dalle ante che girano: poly è la forma, arco la linea che fa l'estremità (px della pianta)
+    @returns {{ poly:number[][], arco:number[][] }[]} */
+function spazzata(w, o){
+  if (o.m === 'scorr' || o.m === 'bin') return [];
+  const h = isH(w), q = latoPorta(w, o), u = (h ? w.y1 : w.x1) + q * wallT(w)/2, a = o.p - o.w/2 + STIPITE, b = o.p + o.w/2 - STIPITE, metti = (p, v) => h ? [p, v] : [v, p];
+  const settore = (c, d, r) => { const arco = []; for (let i = 0; i <= 8; i++){ const t = i / 8 * Math.PI / 2; arco.push(metti(c + d * r * Math.cos(t), u + q * r * Math.sin(t))); } return { poly:[metti(c, u)].concat(arco), arco }; };
+  if (o.m === 'due') return [settore(a, 1, (b - a)/2), settore(b, -1, (b - a)/2)];
+  const d = o.c === -1 ? -1 : 1, c = d > 0 ? a : b;
+  if (o.m === 'lib'){ const r = (b - a)/2, e = c + d * r; return [{ poly:[metti(c, u), metti(e, u), metti(e, u + q*r), metti(c, u + q*r)], arco:[metti(c + d*2*r, u), metti(e, u + q*r), metti(c, u)] }]; }
+  return [settore(c, d, b - a)];
+}
+/** quanto muro libero ha accanto una porta scorrevole, dalla parte in cui rientra (px) */
+function rientro(w, o){
+  const [a, b] = trattoDi(w, o); return o.c === -1 ? b - o.p - o.w/2 : o.p - o.w/2 - a;
+}
+/* le forme che devono restare libere: anta true dove passa la porta, false dove si passa a piedi */
 function vani(w){
   const h = isH(w), c = h ? w.y1 : w.x1, t = wallT(w)/2, out = [];
   w.ops.forEach(o => {
     if (o.t !== 'door' && o.t !== 'open') return;
-    /* s 1: l'anta si apre verso l'alto della pianta (muro orizzontale) o verso destra (verticale) */
-    const lato = (o.s || 1) * (h ? -1 : 1), a = o.p - o.w/2, b = o.p + o.w/2;
-    [-1, 1].forEach(q => {
-      const anta = o.t === 'door' && q === lato, fondo = anta ? o.w * .95 : PASSO, u = c + q*t, v = u + q*fondo;
-      out.push({ anta, R:h ? [[a, u], [b, u], [b, v], [a, v]] : [[u, a], [u, b], [v, b], [v, a]] });
-    });
+    const a = o.p - o.w/2, b = o.p + o.w/2, rett = (a, b, q, fondo) => { const u = c + q*t, v = u + q*fondo; return h ? [[a, u], [b, u], [b, v], [a, v]] : [[u, a], [u, b], [v, b], [v, a]]; };
+    [-1, 1].forEach(q => out.push({ anta:false, R:rett(a, b, q, PASSO) }));
+    if (o.t !== 'door') return;
+    spazzata(w, o).forEach(q => out.push({ anta:true, R:q.poly }));
+    if (o.m === 'bin') out.push({ anta:true, R:o.c === -1 ? rett(b, b + o.w, latoPorta(w, o), .12 / S) : rett(a - o.w, a, latoPorta(w, o), .12 / S) });
   });
   return out;
+}
+const CORTO = 'la fine del muro';
+/** cosa urta una porta aprendosi: nomi di mobili, «il muro», «un'altra porta» ([]: niente)
+    @returns {string[]} */
+function urtiPorta(plan, w, o){
+  const mie = vani(Object.assign({}, w, { ops:[o] })).filter(q => q.anta).map(q => q.R), out = new Set(); if (o.t !== 'door') return [];
+  const tocca = (R, m) => mie.some(q => sovrapposti(q, R) * S > m);
+  plan.furniture.forEach(f => { if (FURN[f.type] && !morbido(f.type) && f.h > PIATTO && quota(f)[0] < 1.9 && tocca(angoli(f, 0), .06)) out.add('«' + FURN[f.type].n + '»'); });
+  if (plan.walls.some(v => v.id !== w.id && pieni(v).some(R => tocca(R, .1))) || (plan.columns || []).some(c => tocca([[c.x0, c.y0], [c.x1, c.y0], [c.x1, c.y1], [c.x0, c.y1]], .06))) out.add('il muro');
+  if (o.m === 'scorr' || o.m === 'bin'){ if (rientro(w, o) < o.w - 1.5) out.add(CORTO); }
+  else if (plan.walls.some(v => v.ops.some(x => x.t === 'door' && x.id + v.id !== o.id + w.id && spazzata(v, x).some(q => tocca(q.poly, .06))))) out.add('un’altra porta');
+  return [...out];
 }
 /** @typedef {{ tipo:'muro' | 'pilastro' | 'arredo' | 'fuori' | 'porta', cm?:number, con?:any, anta?:boolean }} Scontro */
 /** cosa non va in un arredo messo lì, dal più grave; [] se ci sta
@@ -128,4 +158,4 @@ function dilloScontri(l){
     : 'si sovrappone per ' + s.cm + ' cm a «' + FURN[s.con.type].n + '»').join('; ');
 }
 
-export { angoli, corsaMuro, dilloScontri, ingombranti, limitiMuro, postoApertura, scontri, sovrapposti, trattoDi };
+export { CORTO, angoli, corsaMuro, dilloScontri, ingombranti, latoPorta, limitiMuro, postoApertura, rientro, scontri, sovrapposti, spazzata, trattoDi, urtiPorta };

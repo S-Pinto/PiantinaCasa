@@ -6,6 +6,7 @@ import { nomeDi, roomWalls } from './stanze.js';
 import { cardRooms, furnIn } from './casa.js';
 import { gruppi, misure3, nomeArredo } from './elenchi.js';
 import { nomeColore } from './colori.js';
+import { latoPorta, spazzata } from './spazio.js';
 
 /* «Foglio per il negozio»: una stanza su una pagina da stampare o salvare in PDF, con la pianta quotata, gli arredi numerati e le
    loro misure. Niente indirizzo né prezzi: è fatto per essere mostrato a un venditore. */
@@ -44,6 +45,9 @@ function disegna(f, lista){
       const p = w.h ? { x1:lo, x2:hi, y1:c, y2:c } : { x1:c, x2:c, y1:lo, y2:hi };
       s.append(sv('line', Object.assign({}, p, { stroke:'#fff', 'stroke-width':t * .5 })));
       if (vetro) s.append(sv('line', Object.assign({}, p, { stroke:'#2f6f8f', 'stroke-width':t * .16 })));
+      /* l'arco dell'anta, quando si apre in questa stanza: lì non ci può stare niente */
+      if (o.t === 'door' && latoPorta(o.muro, o.op) === w.sgn) spazzata(o.muro, o.op).forEach(q => { const d = l => l.map(p => p[0]*K + ' ' + p[1]*K).join('L');
+        s.append(sv('path', { d:'M' + d(q.arco) + (o.op.m === 'lib' ? '' : 'L' + d([q.poly[0]])), fill:'none', stroke:'#16201b', 'stroke-width':t * .08 })); });
       const x = w.h ? (lo + hi) / 2 : c + fuori * t * .8, y = w.h ? c + fuori * t * .8 : (lo + hi) / 2;
       s.append(scritta(x, y, APERTURA[o.t] + ' ' + Math.round(o.w * 100), Object.assign({ 'font-size':t * .72, fill:'#16201b' }, w.h ? {} : { transform:`rotate(-90 ${x} ${y})` })));
     });

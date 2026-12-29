@@ -7,9 +7,10 @@ import { FLOORS } from './materials.js';
 import { CATS, FURN, furnOptions } from './furniture.js';
 import { activeVar, isH } from './model.js';
 import { labelWpx } from './build.js';
-import { setHint } from './views.js';
-import { dilloScontri, limitiMuro, scontri, trattoDi } from './spazio.js';
-import { annullaPosa, cambiaTipo, giraAnteprima, posaAnteprima, scegliTipo, clearTxt, controllaPosto, deleteSel, flash, misuraArredo, duplicateSel, fmtLen, mutate, rightAngle, selItem, selectStacked, setSel, setTool, spazioAttorno, splitRail, wallGaps } from './editor.js';
+import { dirPianta, setHint } from './views.js';
+import { dilloScontri, limitiMuro, postoApertura, scontri, CORTO, spazzata, trattoDi, urtiPorta } from './spazio.js';
+import { eAperta, giraPorta } from './porte.js';
+import { annullaPosa, cambiaTipo, giraAnteprima, posaAnteprima, scegliTipo, clearTxt, controllaPosto, deleteSel, flash, misuraArredo, duplicateSel, fmtLen, mutate, opGaps, rightAngle, selItem, selectStacked, setSel, setTool, spazioAttorno, splitRail, wallGaps } from './editor.js';
 import { RUNK, SYS } from './catalogo-impianti.js';
 import { buildRunCatalog, buildSysCatalog, runKind, setCatLayer, sysProps, sysType } from './impianti.js';
 import { buildGroupPanel, wallGroupLinks } from './gruppi.js';
@@ -247,13 +248,11 @@ function refreshProps(){
     wallFinishSides(w, isH(w));
     acts.append(btn('Duplica', duplicateSel), btn('Elimina', deleteSel, 'danger'));
   } else if (it.type === 'op'){
-    const w = it.wall, o = it.op, h = isH(w);
+    const w = it.wall, o = it.op;
     title.textContent = { door:'Porta', win:'Finestra', pf:'Porta-finestra', open:'Varco' }[o.t];
     add(fld('Tipo', selIn([['door','Porta'],['win','Finestra'],['pf','Porta-finestra'],['open','Varco'],['lift','Porta ascensore']], o.t, v => mutate(() => { o.t = v; }))));
-    add(fld('Larghezza (m)', numIn(o.w * S, .05, .2, v => mutate(() => {
-      const t = trattoDi(w, o), nw = clamp(v/S, 6, t[1] - t[0]);
-      o.w = nw; o.p = clamp(o.p, t[0] + nw/2, t[1] - nw/2);
-    }))));
+    if (o.t === 'door') comeSiApre(w, o, add);
+    misureApertura(w, o, add);
     if (o.t === 'win' || o.t === 'pf'){
       const n = Math.round(o.n || 2), wm = o.w * S;
       add(section('Ante (finestre nello stesso vano)'));
@@ -271,10 +270,16 @@ function refreshProps(){
       frameColorUi(o);
     }
     if (o.t === 'door'){
+      add(section('Modello'));
+      add(scelta([['', 'Liscia'], ['pan', 'A pannelli'], ['vet', 'Con vetro']], o.st || '', v => mutate(() => { o.st = v || undefined; })));
       add(section('Colore della porta'));
       add(colorRow(o.col, v => mutate(() => { o.col = v || undefined; }), true));
     }
-    if (o.t === 'door') acts.append(btn('Inverti apertura', () => mutate(() => { o.s = -o.s; })));
+    if (o.t === 'pf'){ add(section('Come si apre')); add(scelta([['', 'A battente'], ['scorr', 'Scorrevole']], o.n > 2 || o.m === 'scorr' ? 'scorr' : '', v => mutate(() => { o.m = v || undefined; if (!v && o.n > 2) o.n = 2; }))); }
+    if (o.t === 'door' || o.t === 'pf'){
+      const b = btn(eAperta(w, o) ? 'Chiudi' : 'Apri', () => { giraPorta(w, o); b.textContent = eAperta(w, o) ? 'Chiudi' : 'Apri'; }); acts.append(b);
+    }
+    if (o.t === 'door') acts.append(btn('Cambia verso', () => mutate(() => { const l = versi(o), i = l.findIndex(q => q.s === o.s && q.c === (o.c || 1)), q = l[(i + 1) % l.length]; o.s = q.s; o.c = q.c === -1 ? -1 : undefined; })));
     acts.append(btn('Elimina', deleteSel, 'danger'));
   } else if (it.type === 'column'){
     const c = it.obj; title.textContent = 'Colonna';
@@ -364,6 +369,58 @@ function refreshProps(){
     acts.append(btn('Duplica', duplicateSel), btn('Elimina', deleteSel, 'danger'));
   }
   actsEl.appendChild(acts);
+}
+/* un gruppo di pulsanti di cui uno è premuto */
+function scelta(voci, val, fn){
+  const s = el('div', 'segs');
+  voci.forEach(([v, t]) => { const b = el('button', null, t); b.type = 'button'; b.setAttribute('aria-pressed', String(v === val)); b.addEventListener('click', () => fn(v)); s.append(b); });
+  return s;
+}
+/* Porta: a battente, scorrevole… e da che parte. I versi si scelgono dalla figura, disegnata come si vede la porta sulla pianta. */
+const APRE = [['', 'A battente'], ['due', 'A due ante'], ['scorr', 'Scorrevole nel muro'], ['bin', 'Scorrevole davanti al muro'], ['lib', 'A libro']];
+/* i versi possibili: con due ante la cerniera non conta, una scorrevole nel muro non ha un davanti */
+const versi = o => o.m === 'due' ? [{ s:1, c:1 }, { s:-1, c:1 }] : o.m === 'scorr' ? [{ s:o.s, c:1 }, { s:o.s, c:-1 }] : [{ s:1, c:1 }, { s:1, c:-1 }, { s:-1, c:-1 }, { s:-1, c:1 }];
+/* di quanto è girata la pianta sullo schermo (sul telefono è in verticale), in gradi */
+const girata = () => { const d = dirPianta(); return Math.round(Math.atan2(d.x, d.z) * 2 / Math.PI) * 90; };
+function figura(w, o){
+  const r = girata(), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  /* un muro finto con la porta al centro, largo 40: la geometria è quella vera (spazio.js) */
+  const h = isH(w), m = h ? { x1:4, x2:44, y1:24, y2:24, k:'i' } : { x1:24, x2:24, y1:4, y2:44, k:'i' }, q = Object.assign({}, o, { p:24, w:20, c:o.c === -1 ? -1 : undefined }), muro = (a, b) => h ? `M${a} 24H${b}` : `M24 ${a}V${b}`;
+  let p = `<path d="${muro(2, 14)}${muro(34, 46)}" stroke-width="4"/>`;
+  const pt = l => l.map(v => v.map(n => n.toFixed(1)).join(' ')).join('L');
+  spazzata(m, q).forEach(z => { const fine = z.arco[z.arco.length - 1]; p += `<path d="M${pt(z.arco)}" stroke-width="1.5" opacity=".55"/>`; if (o.m !== 'lib') p += `<path d="M${pt([z.poly[0], fine])}" stroke-width="2.5"/>`; });
+  if (o.m === 'scorr' || o.m === 'bin'){ const v = 24 + (o.m === 'bin' ? 5 * (o.s || 1) * (h ? -1 : 1) : 0), a = o.c === -1 ? 29 : 3, b = a + 16, f = o.c === -1 ? 1 : -1, t = 24 - f * 2, z = 24 + f * 7;
+    const L = (x, y) => h ? `${x} ${y}` : `${y} ${x}`; p += `<path d="M${L(a, v)}L${L(b, v)}" stroke-width="2.5" opacity=".55"/><path d="M${L(t, 34)}L${L(z, 34)}M${L(z - f * 4, 31)}L${L(z, 34)}L${L(z - f * 4, 37)}" stroke-width="2"/>`; }
+  svg.setAttribute('viewBox', '0 0 48 48'); svg.setAttribute('aria-hidden', 'true'); svg.innerHTML = `<g transform="rotate(${r} 24 24)" fill="none" stroke="currentColor" stroke-linecap="butt">${p}</g>`;
+  return svg;
+}
+function comeSiApre(w, o, add){
+  const urti = urtiPorta(st.plan, w, o), elenco = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : l[0];
+  if (urti.length){
+    $('stitle').dataset.nonsta = 'urta';
+    const cose = urti.filter(u => u !== CORTO);
+    add(el('p', 'note attento', (cose.length ? 'Aprendosi urta ' + elenco(cose) + '. ' : '') + (cose.length < urti.length ? 'Accanto non c’è abbastanza muro: aperta non rientra tutta.' : '')));
+  }
+  add(section('Come si apre'));
+  const modo = selIn(APRE, o.m || '', v => mutate(() => { o.m = v || undefined; })); modo.setAttribute('aria-label', 'Come si apre'); add(modo);
+  const g = el('div', 'versi'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Verso di apertura');
+  versi(o).forEach((q, i) => {
+    const prova = Object.assign({}, o, { s:q.s, c:q.c === -1 ? -1 : undefined }), male = urtiPorta(st.plan, w, prova), b = el('button'); b.type = 'button';
+    b.setAttribute('aria-pressed', String(q.s === o.s && (o.m === 'due' || q.c === (o.c || 1))));
+    b.setAttribute('aria-label', 'Verso ' + (i + 1) + (male.length ? ', non va: ' + elenco(male) : ', libero')); b.title = male.length ? 'Non va: ' + elenco(male) : 'Libero';
+    if (male.length) b.dataset.urta = '1';
+    b.append(figura(w, prova)); b.addEventListener('click', () => mutate(() => { o.s = prova.s; o.c = prova.c; })); g.append(b);
+  });
+  add(g);
+  if (g.querySelector('[data-urta]')) add(note('Il punto rosso segna i versi in cui l’anta urta qualcosa o non rientra.'));
+}
+/* larghezza e distanze dai muri accanto, in centimetri */
+function misureApertura(w, o, add){
+  const h = isH(w), g = opGaps(w, o), freccia = i => '→↓←↑'[(i + girata() / 90 + 4) % 4], largo = v => mutate(() => { const t = trattoDi(w, o), nw = clamp(v / S, 6, t[1] - t[0]); o.w = nw; o.p = clamp(o.p, t[0] + nw/2, t[1] - nw/2); });
+  const vai = p => mutate(() => { const q = postoApertura(w, o, o.w, p); if (q !== null) o.p = q; });
+  add(section('Misure (cm)'));
+  add(dims([['Larghezza', o.w * S, 5, largo], [freccia(h ? 2 : 3) + ' spazio', Math.max(0, o.p - o.w/2 - g.a) * S, 1, v => vai(g.a + v / S + o.w/2)], [freccia(h ? 0 : 1) + ' spazio', Math.max(0, g.b - o.p - o.w/2) * S, 1, v => vai(g.b - v / S - o.w/2)]]));
+  if (o.t === 'door') add(scelta([60, 70, 80, 90, 120].map(v => [v, String(v)]), Math.round(o.w * S * 100), v => largo(v / 100)));
 }
 /* Opzioni del modello (tipo di lavello, piano cottura, sanitari a terra o sospesi…): una tendina per ciascuna */
 function furnOptFields(f, d, add){

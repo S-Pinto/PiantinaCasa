@@ -91,6 +91,42 @@ async function arredaIn3D({ ctx, page, ok }, col){
   ok(await vedi(() => !window.__piantina.nascosti && !window.__piantina.vista3 && !window.__piantina.anteprima), 'uscendo da Arreda resta qualcosa della vista 3D');
 }
 
+/* Porte: aprire e chiudere toccandole, da sole camminando, e la scheda con versi, tipi e avviso */
+async function porteVere({ ctx, page, ok }){
+  const vedi = (f, a) => page.evaluate(f, a), d = await dita(ctx, page);
+  const primo = () => vedi(() => { for (const w of window.__piantina.plan.walls){ const i = w.ops.findIndex(o => o.t === 'door' && w.y1 === w.y2); if (i >= 0) return { id:w.id, i }; } });
+  const p = await primo(), aperta = () => vedi(async p => { const w = window.__piantina.plan.walls.find(w => w.id === p.id); return (await import('./src/porte.js')).eAperta(w, w.ops[p.i]); }, p);
+  ok(await aperta(), 'le porte non partono aperte');
+  await premi(page, '#btnMostra'); await premi(page, '#optPorte'); await attendi(900); ok(!await aperta(), '«Porte chiuse» non le chiude'); await premi(page, '#moschiudi');
+  /* un tocco sull'anta chiusa la apre e non apre la scheda di una stanza */
+  await vedi(async p => { const [{ X, Z }, { camera, canvas }, { controls }] = await Promise.all([import('./src/core.js'), import('./src/scene.js'), import('./src/views.js')]), w = window.__piantina.plan.walls.find(w => w.id === p.id), o = w.ops[p.i];
+    window.__piantina.tween = null; controls.target.set(X(o.p), 1.2, Z(w.y1)); camera.position.set(X(o.p), 3.6, Z(w.y1) + 2.2); controls.update(); }, p); await attendi(500);
+  await vedi(() => { window.__piantina.redraw = 5; }); await attendi(300);
+  const q = await vedi(async p => { const [{ X, Z }, { camera, canvas }, T] = await Promise.all([import('./src/core.js'), import('./src/scene.js'), import('three')]), w = window.__piantina.plan.walls.find(w => w.id === p.id), o = w.ops[p.i];
+    camera.updateMatrixWorld(); const v = new T.Vector3(X(o.p), 1.2, Z(w.y1)).project(camera), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, p);
+  await d.tocca(q); await attendi(700); ok(await aperta(), 'toccando una porta chiusa non si apre'); ok(!await vedi(() => window.__piantina.cardOpen), 'toccando una porta si apre la scheda della stanza');
+  await vedi(async () => (await import('./src/porte.js')).tutteChiuse(true));
+  /* camminando incontro a una porta chiusa si apre, e alle spalle si richiude */
+  await premi(page, '[data-mode=walk]'); await ferma(page, 600);
+  await vedi(async p => { const { X, Z } = await import('./src/core.js'), { camera } = await import('./src/scene.js'), { portami } = await import('./src/walk.js'), w = window.__piantina.plan.walls.find(w => w.id === p.id), o = w.ops[p.i];
+    camera.position.set(X(o.p), 1.62, Z(w.y1) + 1.6); window.__piantina.yaw = 0; portami([X(o.p), Z(w.y1) - 3]); }, p);
+  await page.waitForFunction(async p => { const w = window.__piantina.plan.walls.find(w => w.id === p.id); return (await import('./src/porte.js')).eAperta(w, w.ops[p.i]); }, p, { timeout:20000 }).catch(() => ok(false, 'camminando incontro a una porta chiusa non si apre'));
+  await page.waitForFunction(async p => { const w = window.__piantina.plan.walls.find(w => w.id === p.id); return !(await import('./src/porte.js')).eAperta(w, w.ops[p.i]); }, p, { timeout:40000 }).catch(() => ok(false, 'la porta non si richiude alle spalle'));
+  await premi(page, '[data-mode=orbit]'); await premi(page, '[data-area=progetta]'); await ferma(page, 600);
+  /* la scheda: quattro versi, la cerniera si salva, i tipi, la larghezza */
+  await vedi(async p => { (await import('./src/editor.js')).setSel({ type:'op', id:p.id, i:p.i }); (await import('./src/pannello.js')).altezza('pieno'); }, p); await attendi(400);
+  const op = () => vedi(p => { const { s, c, m, w } = window.__piantina.plan.walls.find(w => w.id === p.id).ops[p.i]; return { s, c, m, w }; }, p);
+  ok(await page.locator('.versi button').count() === 4, 'mancano i quattro versi');
+  await page.locator('.versi button[aria-pressed=false]').first().click(); await attendi(300); const o1 = await op();
+  ok(await page.locator('.versi button[aria-pressed=true]').count() === 1, 'il verso scelto non si vede');
+  await page.getByRole('button', { name:'80', exact:true }).click(); await attendi(300); ok(Math.abs((await op()).w - 20) < .01, 'la larghezza di 80 cm non viene presa');
+  await page.locator('#props select').nth(1).selectOption('scorr'); await attendi(300); ok((await op()).m === 'scorr' && await page.locator('.versi button').count() === 2, 'la porta non diventa scorrevole');
+  await page.locator('#undo').click(); await page.locator('#undo').click(); await attendi(300); const o2 = await op(); ok(o2.s === o1.s && o2.c === o1.c && !o2.m, 'Annulla non riporta la porta com’era');
+  /* un mobile davanti all'anta: la scheda lo dice */
+  await vedi(async p => { const s = window.__piantina, w = s.plan.walls.find(w => w.id === p.id), o = w.ops[p.i], f = s.plan.furniture.find(f => f.type === 'cassettiera'); (await import('./src/editor.js')).mutate(() => { f.x = o.p; f.y = w.y1 - (o.s || 1) * 14; f.rot = 0; }); }, p); await attendi(400);
+  ok(/urta/.test(await page.locator('#props .attento').first().textContent().catch(() => '')) && await page.locator('.versi [data-urta]').count() > 0, 'la scheda non dice che la porta urta un mobile');
+}
+
 export async function controlloTelefono(env, soglie, solo){
   const r = esito('Telefono'), errori = [];
   async function prova(nome, fn, schermo = SCHERMI.telefono, qualita = 'bassa'){
@@ -141,6 +177,7 @@ export async function controlloTelefono(env, soglie, solo){
     }),
     prova('arredi in 3D col dito', q => arredaIn3D(q, 'dito')),
     prova('arredi in 3D col mouse', q => arredaIn3D(q, 'mouse'), SCHERMI.computer),
+    prova('porte', porteVere),
     /* scrivere più dati di fila, annullare da ogni area, un tocco solo sul foglio */
     prova('muri col dito', async ({ ctx, page, ok }) => {
       const d = await dita(ctx, page); await premi(page, '[data-area=progetta]'); await ferma(page, 900);

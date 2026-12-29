@@ -68,6 +68,7 @@ const st = {
   cmpStanza: /** @type {string | null} */ (null),  // stanza inquadrata nel confronto (null: tutta la casa)
   vista3: false,         // in Arreda: si lavora in 3D (vista3.js) invece che dall'alto
   nascosti: /** @type {Set<string> | null} */ (null),   // arredi tolti dalla vista perché appesi ai muri abbassati
+  nuova: null,          // porta o finestra che un clic metterebbe: { k, w, op }
   anteprima: null,       // mobile del catalogo non ancora posato, nel punto in cui finirebbe
   legame: '', pari: false,   // a cosa si è agganciato il mobile che si muove; stesso spazio ai due lati
   colDito: false,        // l'ultimo tocco in modifica era un dito

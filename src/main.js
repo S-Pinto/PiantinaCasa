@@ -4,7 +4,7 @@ import { CMPG, MAING, camera, canvas, cmpVertical, editG, renderer, resize, scen
 import { normalize } from './model.js';
 import { rebuild, rebuildFurn } from './build.js';
 import { controls, initTheme, preset, setMode } from './views.js';
-import { walk, walkPointerDown, walkPointerMove, walkPointerUp } from './walk.js';
+import { vel, walk, walkPointerDown, walkPointerMove, walkPointerUp } from './walk.js';
 import { buildDock, ditoSposta, editorDown, editorMove, editorUp } from './editor.js';
 import { drawOverlay } from './overlay.js';
 import { initArtifact, initFileUi, initStorage } from './storage.js';
@@ -22,6 +22,7 @@ import { aggiorna, tastiStoria } from './pannello.js';
 import { initAree } from './aree.js';
 import { arredaFrame } from './arreda.js';
 import { muriDavanti } from './vista3.js';
+import { porteFrame } from './porte.js';
 import { quoteFrame } from './quote.js';
 import { miniFrame } from './miniature.js';
 import { spesaFrame } from './spesa.js';
@@ -91,6 +92,7 @@ function frame(time){
   }
   if (st.mode === 'walk') walk(Math.min(passato, .12)); else controls.update();
   if (st.needRebuild){ if (st.needRebuild === 'furn' || st.needRebuild === 'arredi') rebuildFurn(st.needRebuild === 'arredi' && !st.drag); else rebuild(); st.needRebuild = false; }
+  porteFrame(dt, vel);
   muriDavanti();
   if (st.overlayDirty){ drawOverlay(); st.overlayDirty = false; }
   updSysSprites();

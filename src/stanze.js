@@ -37,7 +37,7 @@ function nomeDi(f){
 function boundSegs(){
   const out = [];
   st.plan.walls.forEach(w => { const h = isH(w);
-    out.push({ h, c:h ? w.y1 : w.x1, a:h ? w.x1 : w.y1, b:h ? w.x2 : w.y2, t:wallT(w), ops:w.ops || [], kind:'wall' }); });
+    out.push({ h, c:h ? w.y1 : w.x1, a:h ? w.x1 : w.y1, b:h ? w.x2 : w.y2, t:wallT(w), ops:w.ops || [], kind:'wall', muro:w }); });
   st.plan.rails.forEach(r => { for (let i = 0; i < r.pts.length - 1; i++){
     const p = r.pts[i], q = r.pts[i + 1], h = Math.abs(p[1] - q[1]) < 1e-6, v = Math.abs(p[0] - q[0]) < 1e-6;
     if (!h && !v) continue;
@@ -95,7 +95,7 @@ function roomWalls(f, segs){
     const A = V[i], B = V[(i + 1) % n];
     const lo = e.h ? Math.min(A[0], B[0]) : Math.min(A[1], B[1]), hi = e.h ? Math.max(A[0], B[0]) : Math.max(A[1], B[1]);
     const ops = [];
-    e.hits.forEach(s => s.ops.forEach(o => { if (o.p > lo && o.p < hi) ops.push({ t:o.t, w:o.w * S, lo:o.p - o.w / 2, hi:o.p + o.w / 2 }); }));
+    e.hits.forEach(s => s.ops.forEach(o => { if (o.p > lo && o.p < hi) ops.push({ t:o.t, w:o.w * S, lo:o.p - o.w / 2, hi:o.p + o.w / 2, op:o, muro:s.muro }); }));
     ops.sort((p, q) => p.lo - q.lo);
     const len = (hi - lo) * S;
     /* quanto di questo lato è muro davvero: dove il muro si interrompe si passa nella stanza accanto (o c'è una vetrata) */

@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { st } from '../src/core.js';
 import { normalize } from '../src/model.js';
 import { nomeDi, nomeStanza, roomWalls } from '../src/stanze.js';
-import { corsaMuro, dilloScontri, ingombranti, limitiMuro, postoApertura, scontri, trattoDi } from '../src/spazio.js';
+import { corsaMuro, dilloScontri, ingombranti, limitiMuro, postoApertura, rientro, scontri, spazzata, trattoDi, urtiPorta } from '../src/spazio.js';
 
 const vera = () => normalize(JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '..', 'data', 'plan.json'), 'utf8')));
 const porta = (id, p, w = 20) => ({ id, p, w, t:'door', s:1 });
@@ -72,5 +72,23 @@ describe('misure e nomi della casa vera', () => {
     const nomi = st.plan.floors.map(nomeDi), quanti = n => nomi.filter(x => x === n).length;
     expect([quanti('Balcone 1'), quanti('Balcone 2'), quanti('Soggiorno'), quanti('Camera 1')]).toEqual([1, 1, 1, 1]);
     expect(quanti('Disimpegno 1') + quanti('Disimpegno 2')).toBe(4); expect(nomi).not.toContain('Disimpegno');
+  });
+});
+
+describe('come si apre una porta', () => {
+  /* muro orizzontale a y 100, porta da 88 cm al centro; s 1 si apre verso l'alto */
+  const casa = (o, furniture = []) => normalize({ walls:[{ id:'n', x1:0, y1:100, x2:200, y2:100, k:'i', ops:[Object.assign(porta('p', 100, 22), o)] }], floors:[{ id:'f', name:'Sala', pts:[[0, 0], [200, 0], [200, 200], [0, 200]] }], furniture });
+  const urti = (o, ...f) => { const p = casa(o, f); return urtiPorta(p, p.walls[0], p.walls[0].ops[0]); };
+  const comodino = x => ({ id:'c', type:'comodino', x, y:82, rot:0, w:.4, d:.4, h:.5 });
+  test('l’anta gira attorno alla sua cerniera', () => {
+    const fine = o => { const p = casa(o), a = spazzata(p.walls[0], p.walls[0].ops[0])[0].arco; return a[a.length - 1].map(Math.round); };
+    expect(fine({})).toEqual([90, 78]); expect(fine({ c:-1 })).toEqual([110, 78]); expect(fine({ s:-1 })).toEqual([90, 122]);
+  });
+  test('un mobile nell’angolo opposto alla cerniera non dà fastidio', () => {
+    expect(urti({}, comodino(94))).toEqual(['«Comodino»']); expect(urti({}, comodino(114))).toEqual([]); expect(urti({ c:-1 }, comodino(106))).toEqual(['«Comodino»']);
+    expect(urti({ s:-1 }, comodino(94))).toEqual([]); expect(urti({ m:'scorr' }, comodino(94))).toEqual([]);
+  });
+  test('scorrevole: serve abbastanza muro accanto', () => {
+    const p = casa({ m:'scorr' }), w = p.walls[0]; expect(rientro(w, w.ops[0])).toBe(89); w.x1 = 80; expect(urtiPorta(p, w, w.ops[0])).toEqual(['la fine del muro']); w.ops[0].c = -1; expect(urtiPorta(p, w, w.ops[0])).toEqual([]);
   });
 });

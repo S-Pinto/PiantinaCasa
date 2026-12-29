@@ -14,6 +14,12 @@ export interface Apertura {
   t: 'door' | 'win' | 'pf' | 'open' | 'lift';
   /** verso di apertura */
   s: 1 | -1;
+  /** cerniera (o rientro della scorrevole) alla fine dell'apertura invece che all'inizio */
+  c?: -1;
+  /** come si apre, se non a battente: scorrevole nel muro, scorrevole esterna su binario, a due ante, a libro */
+  m?: 'scorr' | 'bin' | 'due' | 'lib';
+  /** modello, se non liscia: a pannelli, con vetro */
+  st?: 'pan' | 'vet';
   /** numero di ante o vetri */
   n?: number;
   col?: string; fc?: string;

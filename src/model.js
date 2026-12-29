@@ -90,12 +90,14 @@ function migrate(p){
    anche qui (il test «la piantina vera» se ne accorge se manca). */
 const CAMPI = {
   piantina:['v','walls','columns','floors','rails','labels','furniture','sys','runs','groups','variants','active'],
-  walls:['id','x1','y1','x2','y2','k','col','tx','sa','sb','ops'], ops:['id','p','w','t','s','n','col','fc'],
+  walls:['id','x1','y1','x2','y2','k','col','tx','sa','sb','ops'], ops:['id','p','w','t','s','n','col','fc','c','m','st'],
   columns:['id','x0','x1','y0','y1','col','tx'], floors:['id','name','m','col','pts'],
   rails:['id','kind','h','col','tx','base','bcol','pw','fc','sa','sb','pts'], labels:['id','text','x','y','w','g'],
   furniture:['id','type','x','y','rot','w','d','h','col','col2','o','pr','shop','url','own'],
   sys:['id','t','x','y','z','rot','circ'], runs:['id','k','h','circ','pts'], groups:['id','name','m'], variants:['id','name','furniture','fin']
 };
+/* modo di aprirsi e modello di una porta; senza, è a battente e liscia */
+const MODI = ['scorr','bin','due','lib'], MODELLI = ['pan','vet'];
 const APERTURE = ['door','win','pf','open','lift'], PARAPETTI = ['rail','glazed','fence'];
 /** La piantina grezza contiene qualcosa che questa versione dell'app non conosce (l'ha salvata un'app più nuova)?
     In quel caso non va riscritta: si perderebbe. Restituisce la prima cosa sconosciuta, o '' se si legge tutta. */
@@ -118,7 +120,7 @@ function sconosciuto(p){
     for (const o of Array.isArray(l) ? l : []){
       const c = extra(o, k); if (c) return k + '.' + c;
       const t = tipo && tipo(o); if (t) return k + ' «' + t + '»';
-      const s = k === 'walls' ? lista(o.ops, 'ops', q => !q.t || APERTURE.includes(q.t) ? '' : String(q.t))
+      const s = k === 'walls' ? lista(o.ops, 'ops', q => q.t && !APERTURE.includes(q.t) ? String(q.t) : q.m && !MODI.includes(q.m) ? String(q.m) : q.st && !MODELLI.includes(q.st) ? String(q.st) : '')
         : k === 'variants' ? lista(o.furniture, 'furniture', arredo) || finiture(o.fin) : ''; if (s) return s;
     }
     return '';
@@ -174,7 +176,8 @@ function normalize(p){
       k:w.k === 'e' ? 'e' : 'i', col:okCol(w.col), tx:okTex(w.tx), sa:normSide(w.sa), sb:normSide(w.sb),
       ops:codiciAperture(w.ops || []).filter(o => num(o.p) && num(o.w)).map(o => ({ id:o.id, p:o.p, w:Math.max(6,o.w), col:okCol(o.col),
         t:APERTURE.indexOf(o.t) >= 0 ? o.t : 'door', s:o.s === -1 ? -1 : 1,
-        n:num(o.n) && o.n >= 1 ? clamp(Math.round(o.n), 1, 24) : undefined, fc:okCol(o.fc) })) });
+        n:num(o.n) && o.n >= 1 ? clamp(Math.round(o.n), 1, 24) : undefined, fc:okCol(o.fc),
+        c:o.c === -1 ? -1 : undefined, m:MODI.includes(o.m) ? o.m : undefined, st:MODELLI.includes(o.st) ? o.st : undefined })) });
     apertureDentro(out.walls[out.walls.length - 1]);
   });
   (p.columns || []).forEach(c => {

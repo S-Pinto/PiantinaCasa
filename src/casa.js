@@ -7,6 +7,7 @@ import { floorElev } from './build.js';
 import { casaIntera, controls, dirPianta, fitShot, insets, preset, setMode, updateLow } from './views.js';
 import { EYE } from './walk.js';
 import { amb } from './ambiente.js';
+import { toccaPorta } from './porte.js';
 import { OUTDOOR, SKIP, misFmtA, roomInfo, selectRoom, setMeasures } from './misure.js';
 import { nomeDi as roomLabel } from './stanze.js';
 import { revealSel, setSel } from './editor.js';
@@ -264,6 +265,7 @@ canvas.addEventListener('pointerup', e => {
   const r = canvas.getBoundingClientRect();
   cardNdc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   cardRay.setFromCamera(cardNdc, camera);
+  if (toccaPorta(cardRay)) return;
   if (!cardRay.ray.intersectPlane(cardPlane, cardHit)) return;
   const px = cardHit.x / S + CX, py = cardHit.z / S + CY;
   let best = null, ba = Infinity;

@@ -110,3 +110,12 @@ test('annulla dopo un arrivo durante il gesto: se l’arrivo si registra a gesto
   const p = s.annulla(JSON.stringify(mergePlans(base, mia, normalize(loro))));
   expect(p.furniture[0].x).toBe(base.furniture[0].x); expect(p.furniture.some(f => f.id === 'tel')).toBe(true);
 });
+
+describe('porte: cerniera, tipo e modello', () => {
+  const con = o => ({ walls:[{ id:'w', x1:0, y1:0, x2:100, y2:0, k:'i', ops:[Object.assign({ id:'a', p:50, w:20, t:'door', s:1 }, o)] }], floors:[], furniture:[] });
+  test('si conservano, e quelli sbagliati tornano a battente', () => {
+    expect(normalize(con({ c:-1, m:'bin', st:'vet' })).walls[0].ops[0]).toMatchObject({ c:-1, m:'bin', st:'vet' });
+    const o = normalize(con({ c:1, m:'boh', st:3 })).walls[0].ops[0]; expect([o.c, o.m, o.st]).toEqual([undefined, undefined, undefined]);
+  });
+  test('un tipo di porta di un’app più nuova non viene riscritto', () => { expect(sconosciuto(con({ m:'bin' }))).toBe(''); expect(sconosciuto(con({ m:'girevole' }))).toContain('girevole'); });
+});

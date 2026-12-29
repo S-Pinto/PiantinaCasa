@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import { H, HEAD, S, SILL, WELL, X, Z, clamp, pointInPoly, st } from './core.js';
 import { CMPG, MAING, labelsG, staticG } from './scene.js';
 import { TEXDEF, toTex } from './textures.js';
-import { FLOORS, doorColorMat, doorMat, finishMat, finishMatD, flatMat, floorMatFor, frameMatFor, glassMat, mat, parSide, parTop, stairMat, tileOf, wallMatsFor, wallTop } from './materials.js';
+import { FLOORS, finishMat, finishMatD, flatMat, floorMatFor, frameMatFor, glassMat, mat, parSide, parTop, stairMat, tileOf, wallMatsFor, wallTop } from './materials.js';
 import { FURN, furnOptions, separateFaces } from './furniture.js';
 import { isH, variantPlan, wallRenderEnds, wallT } from './model.js';
 import { nomeScritta, railThick } from './stanze.js';
 import { syncVariants } from './variants.js';
 import { mergeDeep, mergeStatic } from './prestazioni.js';
 import { rebuildSys } from './impianti.js';
+import { costruisciPorta, svuotaPorte } from './porte.js';
 import { raggioArredo } from './cammino.js';
 
 /* ------------------------- Utilità di costruzione ------------------------- */
@@ -143,7 +144,7 @@ function buildWall(w, eps){
   const dentro = (lo,hi) => [Math.max(ends[0], lo - .25), Math.min(ends[1], hi + .25)];
   const lintel = (lo,hi,h0,h1) => { const [p,q] = dentro(lo,hi); part(p,q,h0,h1,t,wm,'nocol',NESSUNA); };
 
-  /* telaio con n ante: un montante fra un’anta e l’altra */
+  /* telaio con n ante: un montante fra un’anta e l’altra. Con n = 0 solo il giro: ante e vetri li mette porte.js */
   const frame = (lo,hi,h0,h1,n,frameMat) => {
     /* montanti 2 mm dentro la faccia dei traversi: alla pari, negli angoli in alto e in basso si contendevano gli stessi pixel */
     const ft = 3, fm = 2.9, fw = 1.6;
@@ -152,21 +153,10 @@ function buildWall(w, eps){
     part(lo,hi,h1-0.05,h1,ft,frameMat,false);
     if (h0 > 0) part(lo,hi,h0,h0+0.05,ft,frameMat,false);
     for (let k=1; k<n; k++){ const q = lo + k*(hi-lo)/n; part(q-fw/2,q+fw/2,h0,h1,fm,frameMat,false); }
+    if (!n) return;
     if (horiz) box(lo+fw,hi-fw,c-0.35,c+0.35,h0,h1,glassMat,wallsG,false,false);
     else box(c-0.35,c+0.35,lo+fw,hi-fw,h0,h1,glassMat,wallsG,false,false);
   };
-  const leaf = o => {
-    const lw = (o.hi - o.lo) * S - 0.03;
-    const grp = new THREE.Group();
-    let geo, off;
-    if (horiz){ geo = new THREE.BoxGeometry(lw, 2.05, 0.04); off = [lw/2, 1.025, 0]; grp.position.set(X(o.lo), 0, Z(c)); }
-    else      { geo = new THREE.BoxGeometry(0.04, 2.05, lw); off = [0, 1.025, lw/2]; grp.position.set(X(c), 0, Z(o.lo)); }
-    const m = new THREE.Mesh(geo, o.col ? doorColorMat(o.col) : doorMat);
-    m.position.set(off[0], off[1], off[2]); m.castShadow = true; m.receiveShadow = true;
-    grp.add(m); grp.rotation.y = 1.25 * (o.s || 1);
-    wallsG.add(grp);
-  };
-
   /* tratto pieno fra due aperture (o le estremità): la testa verso un'apertura si vede solo dove c'è il vano */
   const vano = o => o.t === 'win' ? [SILL, HEAD] : [0, HEAD];
   const pieno = (lo,hi,prima,dopo) => {
@@ -178,8 +168,8 @@ function buildWall(w, eps){
     pieno(cur, o.lo, prima, o);
     cur = o.hi; prima = o;
     if (o.t === 'win'){ const [p,q] = dentro(o.lo, o.hi); solidPiece(p, q, 0, SILL, NESSUNA); lintel(o.lo, o.hi, HEAD, H); frame(o.lo, o.hi, SILL, HEAD, paneCount(o), frameMatFor(o.fc)); }
-    else if (o.t === 'pf'){ lintel(o.lo, o.hi, HEAD, H); frame(o.lo, o.hi, 0, HEAD, paneCount(o), frameMatFor(o.fc)); }
-    else if (o.t === 'door'){ lintel(o.lo, o.hi, HEAD, H); leaf(o); }
+    else if (o.t === 'pf'){ lintel(o.lo, o.hi, HEAD, H); frame(o.lo, o.hi, 0, HEAD, 0, frameMatFor(o.fc)); costruisciPorta(o, horiz, c, t + eps, wallsG, paneCount(o)); }
+    else if (o.t === 'door'){ lintel(o.lo, o.hi, HEAD, H); costruisciPorta(o, horiz, c, t + eps, wallsG, 1); }
     else if (o.t === 'lift'){
       /* porta dell'ascensore: due ante d'acciaio scorrevoli, chiuse, con cornice e pulsantiera */
       const lh = 2.1, fw = 1.6;
@@ -438,7 +428,7 @@ function buildFurn(f, noCollide){
 }
 
 function rebuild(){
-  clearGroup(floorsG); clearGroup(wallsG); clearGroup(labelsG, true); clearGroup(furnG);
+  svuotaPorte(); clearGroup(floorsG); clearGroup(wallsG); clearGroup(labelsG, true); clearGroup(furnG);
   colliders.length = 0; staticColliders.forEach(c => colliders.push(c));
   st.plan.floors.forEach(buildFloor);
   buildWalls();
