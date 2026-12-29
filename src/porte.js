@@ -36,6 +36,10 @@ function maglia(pezzi, m, ombra){
   const o = new THREE.Mesh(g, m); o.castShadow = ombra !== false; o.receiveShadow = true; return o;
 }
 
+/* le maniglie si disegnano solo da vicino: nella vista di tutta la casa sono un pixel, e ognuna costa alla scheda video */
+let maniglie = [];
+function ferramenta(p){ const m = maglia(p, maniglia, false); m.visible = vicino; maniglie.push(m); return m; }
+let vicino = false;
 /* un'anta lunga l, da x = 0 verso d (1 o -1), spessa ANTA da z = 0 verso -v. manico: 'leva', 'incasso' o niente.
    battuta: il listello dentro lo spessore che chiude la fessura fra due ante, dove passerebbe un filo di luce che lampeggia */
 function anta(l, d, v, alta, m, stile, manico, battuta){
@@ -61,7 +65,7 @@ function anta(l, d, v, alta, m, stile, manico, battuta){
       if (manico === 'incasso') p.push(b(x - .012, x + .012, y - .09, y + .09, f, f + k * .004));
       else p.push(b(x - .022, x + .022, y - .022, y + .022, f, f + k * .008), b(x - .009, x + .009, y - .009, y + .009, f + k * .008, f + k * .05), b(x - .115, x + .012, y - .009, y + .009, f + k * .04, f + k * .056));
     });
-    g.add(maglia(p, maniglia, false));
+    g.add(ferramenta(p));
   }
   return g;
 }
@@ -109,7 +113,7 @@ function antaVetro(l, d, m, manico){
   const g = new THREE.Group(), e = .05, h = .0225, y0 = TERRA, y1 = HEAD - .052, b = (a, c, p, q, r = h) => pezzo(d * a, d * c, p, q, -r, r);
   g.add(maglia([cornice(0, d * l, y0, y1, d * e, d * (l - e), y0 + e + .02, y1 - e, -h, h)], m));
   const v = maglia([b(e, l - e, y0 + e + .02, y1 - e, .006)], glassMat, false); v.receiveShadow = false; g.add(v);
-  if (manico) g.add(maglia([-1, 1].map(k => pezzo(d * (l - .035), d * (l - .017), .98, 1.12, k * h, k * (h + .03))), maniglia, false));
+  if (manico) g.add(ferramenta([-1, 1].map(k => pezzo(d * (l - .035), d * (l - .017), .98, 1.12, k * h, k * (h + .03)))));
   return g;
 }
 function anteVetrate(o, L, n, dentro){
@@ -153,7 +157,7 @@ function costruisciPorta(o, horiz, c, t, dove, n){
   metti(a); g.add(mobile); g.userData.porta = k; dove.add(g);
   if (principale) porte.push({ k, pf, x:X(horiz ? o.p : c), z:Z(horiz ? c : o.p), ax:horiz ? 1 : 0, az:horiz ? 0 : 1, L, v:a, a, sola:false, metti });
 }
-function svuotaPorte(){ porte = []; }
+function svuotaPorte(){ porte = []; maniglie = []; }
 
 function muovi(p, a, aMano){ p.a = a; p.sola = !aMano; if (aMano) scelte.set(p.k, a); st.redraw = Math.max(st.redraw, 4); }
 const trova = k => porte.find(p => p.k === k);
@@ -200,6 +204,7 @@ $('optPorte').checked = chiuse; $('optPorte').addEventListener('change', () => t
 const DITO = matchMedia('(pointer:coarse)').matches; let giro = 0;
 function porteFrame(dt, vel){
   if (st.mode === 'walk' && !st.editing) camminando(vel); else if (vicina || !bottone.hidden) mostra(null);
+  const v = st.mode === 'walk' || st.vista3; if (v !== vicino){ vicino = v; maniglie.forEach(m => { m.visible = v; }); st.redraw = Math.max(st.redraw, 3); }
   let mosse = false, ferme = false;
   porte.forEach(p => { if (p.v === p.a) return; const d = dt / .6; p.v = p.a > p.v ? Math.min(p.a, p.v + d) : Math.max(p.a, p.v - d); p.metti(p.v); mosse = true; if (p.v === p.a) ferme = true; });
   if (mosse){ st.redraw = Math.max(st.redraw, 3); if (ferme || !DITO && ++giro % 5 === 0) st.shadowDirty = true; }
