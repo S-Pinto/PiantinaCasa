@@ -12,6 +12,8 @@ const H = 3.0, SILL = 0.9, HEAD = 2.1;
 const WELL = { x0:301, x1:340, y0:42, y1:132 };      /* altezza dei soffitti dalla planimetria catastale: 3,00 m */
 const X = px => (px - CX) * S;
 const Z = py => (py - CY) * S;
+/* altezza da terra del bordo di sopra e di sotto di un'apertura, in metri: quelle di sempre se non sono state cambiate */
+const sopraAp = o => o.h || HEAD, sottoAp = o => o.t === 'win' ? o.z || SILL : 0;
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 /** Elemento della pagina per id (any: ogni pannello usa le proprietà del suo tipo, input, canvas, dialog…)
     @type {(id: string) => any} */
@@ -46,7 +48,7 @@ const st = {
   mode: 'orbit',         // 'orbit' | 'plan' | 'walk'
   editing: false,
   tool: 'select', sel: null, wset: null, stack: null, drag: null, draft: null, finishSide: 'both',
-  needRebuild: /** @type {boolean | 'furn'} */ (false), overlayDirty: false,
+  needRebuild: /** @type {boolean | 'furn' | 'arredi'} */ (false), overlayDirty: false,
   cmpId: null,           // versione mostrata nel confronto affiancato
   tween: null,           // animazione della camera
   yaw: Math.PI, pitch: 0,
@@ -59,9 +61,20 @@ const st = {
   redraw: 12,            // fotogrammi ancora da disegnare: se la scena è ferma non ridisegno (all’avvio ne bastano pochi)
   fastMotion: false,     // su schede video lente, mentre la camera si muove salto l’occlusione ambientale
   velocita: false,       // prova velocità in corso (velocita.js)
-  quartiere: true,       // palazzi e strade intorno anche in Prospettiva (scelta nel menu)
-  pano: false,           // Panorama 3D attivo
-  foto: false            // Foto realistica aperta (foto.js disegna al posto del ciclo normale)
+  quartiere: false,      // palazzi e strade intorno anche in 3D (scelta in Mostra)
+  vuoto: false,          // niente quartiere: la casa sta su un fondo di colore pieno
+  area: 'casa',          // 'casa' | 'arreda' | 'spesa' | 'progetta' (aree.js)
+  stanza: /** @type {string | null} */ (null),     // stanza su cui si lavora, la stessa in Casa e in Arreda
+  extra: /** @type {string | null} */ (null),      // pannello aperto a mano sopra quello dell'area (pannello.js)
+  livello: 'pareti',     // ultimo livello usato in Progetta
+  cmpStanza: /** @type {string | null} */ (null),  // stanza inquadrata nel confronto (null: tutta la casa)
+  vista3: false,         // in Arreda: si lavora in 3D (vista3.js) invece che dall'alto
+  nascosti: /** @type {Set<string> | null} */ (null),   // arredi tolti dalla vista perché appesi ai muri abbassati
+  nuova: null,          // porta o finestra che un clic metterebbe: { k, w, op }
+  anteprima: null,       // mobile del catalogo non ancora posato, nel punto in cui finirebbe
+  legame: '', pari: false,   // a cosa si è agganciato il mobile che si muove; stesso spazio ai due lati
+  colDito: false,        // l'ultimo tocco in modifica era un dito
+  scheda: false          // in modifica: c'è una scheda da mostrare (elemento scelto o catalogo)
 };
 
-export { $, CX, CY, H, HEAD, S, SILL, WELL, X, Z, byId, clamp, clone, isRectPts, pointInPoly, polyArea, segDist, st };
+export { $, CX, CY, H, HEAD, S, SILL, WELL, X, Z, byId, clamp, clone, isRectPts, pointInPoly, polyArea, segDist, sopraAp, sottoAp, st };

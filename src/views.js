@@ -1,21 +1,17 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { $, H, X, Z, st } from './core.js';
-import { cssVar } from './dom.js';
 import { MAING, camera, canvas, cmpVertical, walkFov } from './scene.js';
-import { plate, road } from './build.js';
+import { temaCambiato } from './ambiente.js';
 import { EYE, fermati, vel } from './walk.js';
 import { LEVEL_TIPS, TIPS, setEditing } from './editor.js';
+import { aggiorna, coperto, narrowUI } from './pannello.js';
 
 /* Tema chiaro/scuro, camera, modalità di visualizzazione e opzioni di vista. */
 
 /* ------------------------- Tema ------------------------- */
-function applyTheme(){
-  plate.material.color.set(cssVar('--ground') || '#d7dee4');
-  road.material.color.set(cssVar('--road') || '#a9b3bc');
-}
+const applyTheme = () => temaCambiato();
 function initTheme(){
-  applyTheme();
   if (window.matchMedia) {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     (mq.addEventListener ? mq.addEventListener.bind(mq,'change') : mq.addListener.bind(mq))(applyTheme);
@@ -27,18 +23,17 @@ function initTheme(){
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI/2 - 0.03;
+controls.zoomToCursor = true;                           /* rotella e pizzico ingrandiscono il punto che si sta guardando */
 controls.minDistance = 3; controls.maxDistance = 110;
 
 
 const coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
 const hints = {
-  orbit:'Trascina per ruotare, rotella o pizzico per zoomare.',
-  plan:'Vista dall’alto, con Via Mantova in basso. Rotella o pizzico per zoomare.',
-  planTall:'Vista dall’alto, girata per lo schermo in verticale: Via Mantova è a destra. Pizzico per zoomare.',
+  orbit:'Trascina per ruotare, ' + (coarse ? 'pizzica' : 'usa la rotella') + ' per ingrandire.',
+  plan:'Vista dall’alto, con Via Mantova in basso. ' + (coarse ? 'Pizzica' : 'Usa la rotella') + ' per ingrandire.',
+  planTall:'Vista dall’alto, girata per lo schermo in verticale: Via Mantova è a destra. Pizzica per ingrandire.',
   walk: coarse ? 'Tocca dove vuoi andare o usa il joystick. Trascina per guardare.'
-               : 'Clicca la scena per guardare col mouse (Esc per liberarlo), muoviti con W A S D, Maiusc per correre. Clicca la mappa per spostarti.',
-  edit: coarse ? 'Tocca un elemento per sceglierlo, poi trascinalo. Un dito sposta la vista, due dita ingrandiscono.'
-               : 'Clicca un elemento per modificarlo, oppure scegli uno strumento. Tasto destro per spostare la vista.'
+               : 'Clicca la scena per guardare col mouse (Esc per liberarlo), muoviti con W A S D, Maiusc per correre. Clicca la mappa per spostarti.'
 };
 const hintEl = $('hint'), padEl = $('walkui');
 
@@ -47,27 +42,21 @@ function aspect(){
   if (st.cmpId){ if (cmpVertical()) h /= 2; else w /= 2; }      /* nel confronto ogni vista occupa metà schermo */
   return Math.max(.35, w / Math.max(1, h));
 }
-/* Spazio dello schermo coperto dall’interfaccia (barra in alto, pulsanti a destra, strumenti dell’editor):
+/* Spazio della vista coperto dall’interfaccia (pulsanti in basso, foglio sul telefono):
    la casa va inquadrata nella parte libera, altrimenti finisce sotto i pannelli. */
 function insets(){
   const w = canvas.clientWidth, h = canvas.clientHeight, r = { l:10, r:10, t:10, b:14 };
   if (st.cmpId) return r;                               /* nel confronto le due metà sono già piccole */
   const box = id => { const e = $(id); if (!e || e.hidden || !e.offsetWidth) return null; const b = e.getBoundingClientRect(), c = canvas.getBoundingClientRect();
     return { l:b.left - c.left, r:b.right - c.left, t:b.top - c.top, b:b.bottom - c.top, w:b.width, h:b.height }; };
-  const tb = /** @type {HTMLElement} */ (document.querySelector('.topbar'));
-  if (tb && tb.offsetWidth) r.t = Math.max(r.t, tb.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 8);
-  if (st.editing){
-    const lv = box('levels'); if (lv) r.t = Math.max(r.t, lv.b + 8);
-    /* sul telefono il suggerimento del livello resta in alto per tutta la modifica: la casa va sotto di lui */
-    const hn = box('hint'); if (hn && hn.w > w * .6){ if (hn.t < h / 2) r.t = Math.max(r.t, hn.b + 6); else r.b = Math.max(r.b, h - hn.t + 6); }
-    const dk = box('dock');
-    if (dk){ if (dk.h > dk.w) r.l = Math.max(r.l, dk.r + 8); else r.b = Math.max(r.b, h - dk.t + 8); }
-  } else {
-    const vt = box('vtools'); if (vt) r.r = Math.max(r.r, w - vt.l + 8);
-  }
-  /* se l’interfaccia mangia troppo (schermi minuscoli) tengo almeno metà vista */
+  /* i pulsanti della vista stanno in basso (sul telefono sopra al pannello, che si appoggia alla scena) */
+  const v = box('vista') || box('dview');
+  if (v) r.b = Math.max(r.b, h - v.t + 8); else r.b = Math.max(r.b, coperto() + 8);
+  const hn = box('hint'); if (hn && st.editing && !narrowUI() && hn.t < h / 2) r.t = Math.max(r.t, hn.b + 6);
+  /* se l’interfaccia mangia troppo (schermi minuscoli) tengo almeno metà vista (sul telefono, col foglio aperto, un quinto) */
+  const max = narrowUI() ? .8 : .6;
   if (r.l + r.r > w * .5){ const k = w * .5 / (r.l + r.r); r.l *= k; r.r *= k; }
-  if (r.t + r.b > h * .5){ const k = h * .5 / (r.t + r.b); r.t *= k; r.b *= k; }
+  if (r.t + r.b > h * max){ const k = h * max / (r.t + r.b); r.t *= k; r.b *= k; }
   return r;
 }
 /* Ingombro della casa (pavimenti e muri) in metri */
@@ -115,20 +104,20 @@ function fitShot(dir, fov, top, box, ins0, yTop){
 /* Pianta su uno schermo in verticale (telefono): la casa è lunga e stretta, quindi la giro di 90°
    con Via Mantova a destra; così occupa quasi il doppio dello schermo. */
 const planTall = () => aspect() < .8;
+const dirPianta = () => planTall() ? new THREE.Vector3(-0.0004, 1, 0).normalize() : new THREE.Vector3(0, 1, 0.0004).normalize();
 function preset(m){
-  if (m === 'plan') return fitShot(planTall() ? new THREE.Vector3(-0.0004, 1, 0).normalize() : new THREE.Vector3(0, 1, 0.0004).normalize(), PLAN_FOV, true);
-  /* in verticale la casa (lunga e stretta) è limitata dalla larghezza: guardo più dall’alto, così guadagna profondità */
-  const a = aspect(), turn = THREE.MathUtils.clamp((1.15 - a) / .55, 0, 1);
-  const el = (40 + turn * 16) * Math.PI / 180;
-  const dir = new THREE.Vector3(0, Math.sin(el), Math.cos(el));
+  if (m === 'plan') return fitShot(dirPianta(), PLAN_FOV, true);
+  /* anche in 3D, su uno schermo in verticale, la casa si guarda dal lato corto: è lunga e stretta e così lo riempie */
+  const alto = planTall(), el = (alto ? 62 : 48) * Math.PI / 180;
+  const dir = alto ? new THREE.Vector3(-Math.cos(el), Math.sin(el), 0) : new THREE.Vector3(0, Math.sin(el), Math.cos(el));
   return fitShot(dir, ORBIT_FOV, false);
 }
 function applyLook(){ camera.rotation.set(st.pitch, st.yaw, 0, 'YXZ'); }
 function setHint(){
   let t = hints[st.mode === 'plan' && planTall() ? 'planTall' : st.mode];
-  if (st.editing) t = st.tool !== 'select' ? TIPS[st.tool] : (st.sel || levelSeen[st.level] ? '' : (LEVEL_TIPS[st.level] || hints.edit));
+  if (st.editing) t = st.tool !== 'select' ? TIPS[st.tool] : (st.sel || st.level !== 'arredi' || narrowUI() || levelSeen[st.level] ? '' : LEVEL_TIPS[st.level]);
   if (st.cmpId) t = '';
-  hintEl.textContent = t || ''; hintEl.hidden = !t;
+  delete hintEl.dataset.avviso; hintEl.textContent = t || ''; hintEl.hidden = !t;
   /* i suggerimenti di navigazione servono solo all’inizio: spariscono dopo qualche secondo o al primo gesto */
   clearTimeout(hintTimer);
   /* in modifica il suggerimento del livello si legge una volta e poi lascia libera la pianta;
@@ -150,10 +139,12 @@ canvas.addEventListener('pointerdown', () => {
 });
 
 function setMode(m){
-  if (st.editing && m !== 'plan') setEditing(false);
+  if (st.editing && m !== 'plan' && !(st.vista3 && m === 'orbit')) setEditing(false);
   st.mode = m; fermati();
+  if (m === 'walk' && st.area === 'spesa') st.area = 'casa';
+  aggiorna();
   if (m !== 'walk' && document.pointerLockElement) document.exitPointerLock();
-  document.querySelectorAll('.seg button').forEach((/** @type {HTMLElement} */ b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+  document.querySelectorAll('[data-mode]').forEach((/** @type {HTMLElement} */ b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
   setHint();
   padEl.dataset.on = m === 'walk' ? '1' : '0';
   if (m === 'walk'){
@@ -168,37 +159,44 @@ function setMode(m){
   if (camera.fov > 60){ camera.fov = ORBIT_FOV; camera.updateProjectionMatrix(); }   /* dalla passeggiata */
   const p = preset(m);
   controls.maxDistance = Math.max(110, p.dist * 1.6);
-  st.tween = { t:0, dur:.9, fp:camera.position.clone(), ft:controls.target.clone(), tp:p.pos, tt:p.tgt, ff:camera.fov, tf:p.fov };
+  st.tween = intera = { t:0, dur:.9, fp:camera.position.clone(), ft:controls.target.clone(), tp:p.pos, tt:p.tgt, ff:camera.fov, tf:p.fov };
 }
-document.querySelectorAll('.seg button').forEach((/** @type {HTMLElement} */ b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+/* Sul telefono il foglio cambia altezza a seconda di cosa mostra: se si sta guardando tutta la casa e nessuno ha mosso la vista,
+   la reinquadro nello spazio rimasto. */
+let intera = null, attesa = 0;
+function casaIntera(m, dur){
+  const p = preset(m);
+  st.tween = intera = { t:0, dur, fp:camera.position.clone(), ft:controls.target.clone(), tp:p.pos, tt:p.tgt, ff:camera.fov, tf:p.fov };
+}
+function reinquadra(){
+  if (st.vista3 && st.editing && narrowUI() && !st.drag){ document.dispatchEvent(new Event('piantina:spazio')); return; }
+  if (!intera || !narrowUI() || st.mode === 'walk' || st.cmpId || coperto() > canvas.clientHeight * .7) return;
+  if (st.tween ? st.tween !== intera : camera.position.distanceTo(intera.tp) > .05 || controls.target.distanceTo(intera.tt) > .05) return;
+  if (preset(st.mode).pos.distanceTo(intera.tp) >= .3) casaIntera(st.mode, .45);
+}
+document.addEventListener('piantina:foglio', () => { clearTimeout(attesa); attesa = window.setTimeout(reinquadra, 200); });
+document.querySelectorAll('[data-mode]').forEach((/** @type {HTMLElement} */ b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 
-/* Pareti basse: dal menu, oppure in modifica se lo scegli (pulsante Muri alti/bassi, ricordato sul dispositivo).
+/* Pareti basse: da Mostra, oppure in modifica se lo scegli (pulsante Muri alti/bassi, ricordato sul dispositivo).
    Arredi: nascosti da soli quando modifichi i muri, a meno che non li riaccendi dal pulsante Arredi. */
 const EDIT_LOW_KEY = 'piantina-muri-in-modifica';
 try { st.editLow = localStorage.getItem(EDIT_LOW_KEY) !== 'alti'; } catch(_){ st.editLow = true; }
 function updateLow(){
   /* con la scheda di una stanza aperta i muri scendono a metà: si vede dentro, ma restano colori e porte */
-  st.lowTarget = ($('optLow').checked || (st.editing && st.editLow)) ? 0.07 : (st.roomFocus && !st.editing && st.mode !== 'walk') ? 0.42 : 1;
+  /* arredando in 3D i muri di una stanza restano alti: si abbassano solo quelli davanti (vista3.js); con tutta la casa, tutti */
+  if (st.vista3 && st.editing) st.lowTarget = st.editLow && !st.stanza ? .17 : 1;
+  else st.lowTarget = ($('optLow').checked || (st.editing && st.editLow)) ? 0.07 : ((st.roomFocus || st.cmpStanza) && !st.editing && st.mode !== 'walk') ? 0.42 : 1;
   const hideFurn = st.editing && st.level === 'pareti' && !st.wallFurn;
-  MAING.u.visible = st.showFurn && !hideFurn;
+  /* in Arreda gli arredi si vedono sempre, anche se in Mostra sono spenti */
+  MAING.u.visible = (st.showFurn || st.editing && st.level === 'arredi') && !hideFurn;
   st.redraw = Math.max(st.redraw || 0, 4); st.shadowDirty = true;
 }
 function setEditLow(on){ st.editLow = on; try { localStorage.setItem(EDIT_LOW_KEY, on ? 'bassi' : 'alti'); } catch(_){} updateLow(); }
 $('optLow').addEventListener('change', updateLow);
-const CTX_KEY = 'piantina-quartiere';
-try { st.quartiere = localStorage.getItem(CTX_KEY) !== '0'; } catch(_){}
+const CTX_KEY = 'piantina-quartiere-3d';
+try { st.quartiere = localStorage.getItem(CTX_KEY) === '1'; } catch(_){}
 $('optCtx').checked = st.quartiere;
 $('optCtx').addEventListener('change', e => { st.quartiere = e.target.checked; st.redraw = 30; try { localStorage.setItem(CTX_KEY, st.quartiere ? '1' : '0'); } catch(_){} });
 $('optFurn').addEventListener('change', e => { st.showFurn = e.target.checked; updateLow(); });
 
-/* Sul telefono la colonna degli strumenti parte chiusa: il pulsante ⋮ la apre e la richiude (ricordato) */
-const VT_KEY = 'piantina-strumenti';
-try { $('vtools').dataset.open = localStorage.getItem(VT_KEY) === '1' ? '1' : '0'; } catch(_){}
-$('btnVt').setAttribute('aria-expanded', String($('vtools').dataset.open === '1'));
-$('btnVt').addEventListener('click', () => {
-  const on = $('vtools').dataset.open !== '1';
-  $('vtools').dataset.open = on ? '1' : '0'; $('btnVt').setAttribute('aria-expanded', String(on));
-  try { localStorage.setItem(VT_KEY, on ? '1' : '0'); } catch(_){}
-});
-
-export { applyLook, controls, fitShot, hintEl, initTheme, insets, preset, setEditLow, setHint, setMode, updateLow };
+export { applyLook, casaIntera, controls, dirPianta, fitShot, hintEl, initTheme, insets, preset, setEditLow, setHint, setMode, updateLow };

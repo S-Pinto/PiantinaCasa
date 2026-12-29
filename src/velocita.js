@@ -6,6 +6,8 @@ import { flash, setEditing } from './editor.js';
 import { SKIP } from './stanze.js';
 import { controls, preset, setMode } from './views.js';
 import { setCompare } from './variants.js';
+import { closeCard } from './casa.js';
+import { aggiorna } from './pannello.js';
 import { inViaggio, portami } from './walk.js';
 
 /* Prova velocità: un giro automatico di un minuto (vista dall'alto, passeggiata di giorno, passeggiata di sera) che misura
@@ -26,12 +28,11 @@ function inizia(){
   if (prova) return;
   if (st.editing) setEditing(false);
   setCompare(null);
-  if (!$('menu').hidden) $('btnMenu').click();
-  for (const id of ['rcclose', 'mclose', 'hclose']) if ($(id).offsetParent) $(id).click();
+  st.extra = null; closeCard(false);
   prova = { i:-1, t:0, tempi:[], esiti:[], chiamate:0, triangoli:0, meta:0, blocco:null,
     mete:st.plan.floors.filter(f => f.name && !SKIP.test(f.name) && polyArea(f.pts) > 1200).map(metaDi).sort((a, b) => a[0] - b[0]),
     prima:{ hour:amb.hour, preset:amb.preset, mode:st.mode, pos:camera.position.clone(), tgt:controls.target.clone(), fov:camera.fov, yaw:st.yaw, pitch:st.pitch } };
-  st.velocita = true; $('velo').hidden = false;
+  st.velocita = true; $('velo').hidden = false; aggiorna();
   /* il telefono non deve spegnere lo schermo a metà */
   if (navigator.wakeLock) navigator.wakeLock.request('screen').then(b => { if (prova) prova.blocco = b; else b.release(); }).catch(() => {});
   renderer.info.autoReset = false; renderer.info.reset();
@@ -69,7 +70,7 @@ function smetti(){
   prova = null; st.velocita = false; $('velo').hidden = true; renderer.info.autoReset = true;
   if (p.blocco) p.blocco.release().catch(() => {});
   amb.preset = p.prima.preset; setHour(p.prima.hour, false);
-  setMode(p.prima.mode); st.tween = null;
+  setMode(p.prima.mode); st.tween = null; aggiorna();
   camera.position.copy(p.prima.pos); controls.target.copy(p.prima.tgt); camera.fov = p.prima.fov; camera.updateProjectionMatrix();
   if (p.prima.mode === 'walk'){ st.yaw = p.prima.yaw; st.pitch = p.prima.pitch; camera.rotation.set(st.pitch, st.yaw, 0, 'YXZ'); }
   st.redraw = 30;

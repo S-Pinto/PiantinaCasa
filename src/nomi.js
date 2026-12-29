@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { $, H, S, X, Z, pointInPoly, polyArea, st } from './core.js';
 import { camera, canvas, labelsG, scene } from './scene.js';
-import { SKIP, boundSegs, misFmtA, nomeStanza, roomWalls } from './misure.js';
+import { amb } from './ambiente.js';
+import { misFmtA } from './misure.js';
+import { SKIP, boundSegs, nomeScritta, roomWalls } from './stanze.js';
 
-/* Nomi delle stanze in 3D: un cartellino quasi trasparente sospeso sopra ogni stanza, sempre rivolto verso chi guarda,
-   con il nome e la superficie netta. Si accendono e spengono col tasto "Nomi" (e dal menu); la scelta resta salvata.
+/* Nomi delle stanze in 3D: un cartellino sospeso sopra ogni stanza, sempre rivolto verso chi guarda,
+   con il nome e la superficie netta. Si accendono e spengono da Mostra; la scelta resta salvata.
    In modifica tornano i nomi scritti sul pavimento, che si possono spostare e correggere. */
 
 const namesG = new THREE.Group();
@@ -19,21 +21,20 @@ const nameTexCache = {};
 function nameTexture(name, sub){
   const key = name + '|' + sub;
   if (nameTexCache[key]) return nameTexCache[key];
-  const k = 2, f1 = 30 * k, f2 = 21 * k, padX = 18 * k, padY = 10 * k, gap = 4 * k;
+  const k = 2, f1 = 30 * k, f2 = 21 * k, padX = 17 * k, padY = 10 * k, gap = 4 * k;
   const cv = document.createElement('canvas'), g = cv.getContext('2d');
-  const font1 = '700 ' + f1 + 'px Figtree, system-ui, sans-serif', font2 = '600 ' + f2 + 'px Figtree, system-ui, sans-serif';
+  const font1 = '600 ' + f1 + 'px Archivo, system-ui, sans-serif', font2 = '600 ' + f2 + 'px Archivo, system-ui, sans-serif';
   g.font = font1; const w1 = g.measureText(name).width;
   g.font = font2; const w2 = sub ? g.measureText(sub).width : 0;
   const w = Math.ceil(Math.max(w1, w2) + padX * 2), h = Math.ceil(padY * 2 + f1 + (sub ? gap + f2 : 0));
   cv.width = w; cv.height = h;
-  const r = 16 * k;
-  const path = () => { g.beginPath(); g.moveTo(r, 1); g.lineTo(w - r, 1); g.quadraticCurveTo(w - 1, 1, w - 1, r); g.lineTo(w - 1, h - r); g.quadraticCurveTo(w - 1, h - 1, w - r, h - 1);
-    g.lineTo(r, h - 1); g.quadraticCurveTo(1, h - 1, 1, h - r); g.lineTo(1, r); g.quadraticCurveTo(1, 1, r, 1); g.closePath(); };
-  path(); g.fillStyle = 'rgba(255,255,255,0.62)'; g.fill();
-  g.lineWidth = 2 * k; g.strokeStyle = 'rgba(255,255,255,0.95)'; g.stroke();
+  /* cartellino pieno, come un'etichetta: si legge su qualsiasi pavimento */
+  const r = 7 * k;
+  g.beginPath(); g.moveTo(r, 1); g.arcTo(w - 1, 1, w - 1, h - 1, r); g.arcTo(w - 1, h - 1, 1, h - 1, r); g.arcTo(1, h - 1, 1, 1, r); g.arcTo(1, 1, w - 1, 1, r); g.closePath();
+  g.fillStyle = '#ffffff'; g.fill(); g.lineWidth = k; g.strokeStyle = '#d8deda'; g.stroke();
   g.textAlign = 'center'; g.textBaseline = 'top';
-  g.font = font1; g.fillStyle = '#15202b'; g.fillText(name, w / 2, padY + 2);
-  if (sub){ g.font = font2; g.fillStyle = '#3d4a57'; g.fillText(sub, w / 2, padY + f1 + gap + 2); }
+  g.font = font1; g.fillStyle = '#16201b'; g.fillText(name, w / 2, padY + 3);
+  if (sub){ g.font = font2; g.fillStyle = '#56625b'; g.fillText(sub, w / 2, padY + f1 + gap + 2); }
   const tx = new THREE.CanvasTexture(cv);
   tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; tx.userData = { aspect: w / h, h };
   return (nameTexCache[key] = tx);
@@ -61,12 +62,12 @@ function roomTags(){
     t.floors.push(f); t.area += a;
   });
   return tags.filter(t => t.floors.length || t.l).map(t => {
-    const name = nomeStanza(t.l, t.floors[0]);
+    const name = t.l ? nomeScritta(t.l) : t.floors[0].name;
     return { name, x:t.x, y:t.y, area:t.area, sub:t.area ? misFmtA(t.area) : '' };
   });
 }
 
-/* ogni cartellino: due versioni (nome + m², solo nome), linea guida e piedino; la più grande ha la precedenza */
+/* ogni cartellino: nome, linea guida e piedino; la più grande ha la precedenza */
 let tagItems = [];
 function buildNames(){
   namesRev = st.rev; namesSizeKey = '';
@@ -78,11 +79,11 @@ function buildNames(){
       const s = new THREE.Sprite(m); s.center.set(0.5, 0); s.position.set(X(t.x), NAME_Y, Z(t.y)); s.renderOrder = 9; s.userData.tex = tx;
       namesG.add(s); return s;
     };
-    const full = mk(t.sub), short = mk('');
+    const full = mk('');      /* solo il nome: la superficie sta nell'elenco accanto */
     const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(X(t.x), 0.1, Z(t.y)), new THREE.Vector3(X(t.x), NAME_Y, Z(t.y))]);
     const l = new THREE.Line(g, leaderMat); l.renderOrder = 8; namesG.add(l);
     const d = new THREE.Mesh(footGeo, footMat); d.position.set(X(t.x), 0.1, Z(t.y)); d.renderOrder = 8; namesG.add(d);
-    return { full, short, l, d, anchor:new THREE.Vector3(X(t.x), NAME_Y, Z(t.y)) };
+    return { full, l, d, anchor:new THREE.Vector3(X(t.x), NAME_Y, Z(t.y)) };
   });
 }
 
@@ -93,10 +94,12 @@ const tagNdc = new THREE.Vector3();
 function layoutNames(){
   const W = canvas.clientWidth || 1, Hh = canvas.clientHeight || 1;
   const small = W < 600, rowPx = small ? 13 : 17;       /* altezza della riga del nome, in pixel */
-  const key = W + 'x' + Hh + '@' + camera.fov.toFixed(2);     /* in Pianta il campo visivo cambia: senza, i cartellini restano giganti */
+  const key = W + 'x' + Hh + '@' + camera.fov.toFixed(2) + amb.quality;     /* in Pianta il campo visivo cambia: senza, i cartellini restano giganti */
   if (key !== namesSizeKey){
     namesSizeKey = key;
-    tagItems.forEach(it => [it.full, it.short].forEach(s => {
+    /* in qualità Alta anche i cartellini passano dal tone mapping: un bianco un po' più forte resta bianco */
+    const luce = amb.quality === 'alta' ? 1.25 : 1; tagItems.forEach(it => it.full.material.color.setScalar(luce));
+    tagItems.forEach(it => [it.full].forEach(s => {
       const tx = s.userData.tex, px = rowPx * tx.userData.h / 60;      /* 60 = riga del nome nella texture (disegnata al doppio) */
       const k = px / Hh * 2 * Math.tan(camera.fov * Math.PI / 360);     /* sizeAttenuation:false: scala in unità a distanza 1 */
       s.scale.set(k * tx.userData.aspect, k, 1);
@@ -108,11 +111,11 @@ function layoutNames(){
     tagNdc.copy(it.anchor).project(camera);
     const sx = (tagNdc.x + 1) / 2 * W, sy = (1 - tagNdc.y) / 2 * Hh;
     let pick = null;
-    for (const s of [it.full, it.short]){
+    for (const s of [it.full]){
       const w = s.userData.wpx + 4, h = s.userData.hpx + 2, x = sx - w / 2, y = sy - h;
       if (tagNdc.z < 1 && fits(x, y, w, h)){ pick = s; placed.push([x, y, w, h]); break; }
     }
-    it.full.visible = pick === it.full; it.short.visible = pick === it.short;
+    it.full.visible = pick === it.full;
     it.l.visible = it.d.visible = !!pick && !small;
   });
 }
@@ -120,24 +123,26 @@ function layoutNames(){
 function setNames(on){
   st.namesOn = on;
   try { localStorage.setItem(NAMES_KEY, on ? '1' : '0'); } catch(_){}
-  $('btnNames').setAttribute('aria-pressed', String(on));
   $('optLabels').checked = on;
 }
-$('btnNames').addEventListener('click', () => setNames(!st.namesOn));
 $('optLabels').addEventListener('change', e => setNames(e.target.checked));
 setNames(st.namesOn);
 
 function namesFrame(){
   /* con le misure accese parlano le quote; con la scheda di una stanza aperta il nome è già nella scheda */
-  const floating = st.namesOn && !st.editing && st.mode !== 'walk' && !st.pano && !st.measOn && !st.cardOpen;
+  const floating = st.namesOn && !st.editing && st.mode !== 'walk' && !st.measOn && !st.cardOpen;
   if (floating && namesRev !== st.rev) buildNames();
   namesG.visible = floating;
   if (floating) layoutNames();
   /* nomi scritti sul pavimento: solo in modifica. Mentre si cammina erano scritte giganti per terra davanti
      ai piedi: il nome della stanza c'è già accanto alla mappa */
-  const flat = st.editing;
+  const flat = st.editing && !st.vista3;
   /* in modifica (vista dall’alto) i nomi stanno sopra agli arredi, così non spariscono sotto un divano */
-  labelsG.children.forEach((/** @type {any} */ m) => { if (!m.userData.street){ m.visible = flat; m.material.depthTest = !st.editing; m.renderOrder = st.editing ? 7 : 2; } });
+  /* e restano leggibili anche con tutta la casa in vista: sotto una certa misura li ingrandisco; sul telefono girano con la pianta */
+  const mpx = flat ? 2 * camera.position.y * Math.tan(camera.fov * Math.PI / 360) / (canvas.clientHeight || 1) : 0, gira = flat && camera.aspect < .8 ? -Math.PI / 2 : 0;
+  labelsG.children.forEach((/** @type {any} */ m) => { if (m.userData.street) m.visible = !st.vuoto; else {
+    if (flat){ m.rotation.z = gira; m.scale.setScalar(Math.min(4, Math.max(1, 11 * mpx / (m.geometry.parameters.width * .109)))); }
+    m.visible = flat; m.material.depthTest = !st.editing; m.renderOrder = st.editing ? 7 : 2; } });
 }
 
 export { namesFrame, roomTags };

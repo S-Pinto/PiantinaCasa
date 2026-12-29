@@ -4,14 +4,20 @@ import { editG } from './scene.js';
 import { isH, wallT } from './model.js';
 import { clearGroup, labelWpx } from './build.js';
 import { getHandles, selItem, snapLines } from './editor.js';
+import { FURN } from './furniture.js';
+import { disegnaQuote } from './quote.js';
+import { scontri, spazzata, urtiPorta } from './spazio.js';
 import { sysOverlay } from './impianti.js';
 
 /* ---------- evidenziazioni 3D ---------- */
-const ACC = 0x2f8fff, ORG = 0xff9f1a, SNAPC = 0xff2d8a;
+const ACC = 0x1fa06e, ORG = 0xff9f1a, SNAPC = 0xff2d8a;
 const ovMat = (c,o) => new THREE.MeshBasicMaterial({ color:c, transparent:true, opacity:o, depthTest:false, side:THREE.DoubleSide });
-function ovRot(cx, cy, wp, hp, rot, h, c, o){
-  const m = new THREE.Mesh(new THREE.BoxGeometry(wp*S, h, hp*S), ovMat(c, o));
-  m.position.set(X(cx), h/2, Z(cy)); m.rotation.y = -rot * Math.PI / 180; m.renderOrder = 20; editG.add(m);
+/* arredo scelto: solo il contorno, così colore e materiale che si stanno scegliendo si vedono */
+function ovCornice(f, c){
+  const w = f.w + .06, d = f.d + .06, s = .05, g = new THREE.Group(), h = f.h + ((FURN[f.type] && FURN[f.type].z) || 0) + .02;
+  [[w, s, 0, d/2], [w, s, 0, -d/2], [s, d, w/2, 0], [s, d, -w/2, 0]].forEach(q => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(q[0] + (q[0] === s ? 0 : s), .02, q[1]), ovMat(c, .95)); m.position.set(q[2], h, q[3]); m.renderOrder = 20; g.add(m); });
+  g.position.set(X(f.x), 0, Z(f.y)); g.rotation.y = -f.rot * Math.PI / 180; editG.add(g);
 }
 function ovBox(x0,x1,y0,y1,h0,h1,c,o){
   const m = new THREE.Mesh(new THREE.BoxGeometry((x1-x0)*S, h1-h0, (y1-y0)*S), ovMat(c,o));
@@ -27,10 +33,13 @@ function ovHandle(x,y,c){
   const grp = new THREE.Group();
   const a = new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.06,24), ovMat(0xffffff,1)); a.renderOrder = 30;
   const b = new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.08,24), ovMat(c,1)); b.renderOrder = 31;
-  grp.add(a,b); grp.position.set(X(x), .5, Z(y)); grp.userData.handle = true; editG.add(grp);
+  grp.add(a,b); grp.position.set(X(x), st.vista3 ? .07 : .5, Z(y)); grp.userData.handle = true; editG.add(grp);
 }
+/* dove passa l'anta: verde se è libero, rosso se urta qualcosa */
+function ovAnta(w, o){ if (o.t === 'door'){ const c = urtiPorta(st.plan, w, o).length ? 0xd43a1f : ACC; spazzata(w, o).forEach(q => ovPoly(q.poly, c, .3, .09)); } }
 function drawOverlay(){
   clearGroup(editG, true);
+  disegnaQuote();
   if (!st.editing) return;
   const it = selItem();
   if (it){
@@ -47,6 +56,7 @@ function drawOverlay(){
       const w = it.wall, o = it.op, h = isH(w), c = h ? w.y1 : w.x1, t = wallT(w) + 4;
       if (h) ovBox(o.p - o.w/2, o.p + o.w/2, c - t/2, c + t/2, 0, .4, ORG, .6);
       else   ovBox(c - t/2, c + t/2, o.p - o.w/2, o.p + o.w/2, 0, .4, ORG, .6);
+      ovAnta(w, o);
     } else if (it.type === 'column'){
       const c = it.obj; ovBox(c.x0-1, c.x1+1, c.y0-1, c.y1+1, 0, .34, ACC, .5);
     } else if (it.type === 'floor'){
@@ -65,12 +75,18 @@ function drawOverlay(){
         }
       }
     } else if (it.type === 'furn'){
-      const f = it.obj; ovRot(f.x, f.y, f.w / S + 2, f.d / S + 2, f.rot, .06, ACC, .45);
+      if (!st.vista3) ovCornice(it.obj, scontri(st.plan, it.obj).length ? 0xd43a1f : ACC);
     } else if (it.type === 'label'){
       const l = it.obj, wp = labelWpx(l), hp = wp/4;
       ovBox(l.x - wp/2, l.x + wp/2, l.y - hp/2, l.y + hp/2, .1, .14, ACC, .3);
     }
     getHandles().forEach(h => ovHandle(h.x, h.y, col));
+  }
+  /* la porta che un clic metterebbe qui */
+  if (st.nuova && st.tool === st.nuova.op.t){
+    const { w, op:o } = st.nuova, h = isH(w), c = h ? w.y1 : w.x1, t = wallT(w) + 4, a = o.p - o.w/2, b = o.p + o.w/2;
+    if (h) ovBox(a, b, c - t/2, c + t/2, 0, .4, ORG, .5); else ovBox(c - t/2, c + t/2, a, b, 0, .4, ORG, .5);
+    ovAnta(w, o);
   }
   /* pareti scelte con lo strumento Gruppi: il muro in azzurro e il lato in arancione */
   if (st.tool === 'groups' && st.wset) st.wset.m.forEach(x => {
@@ -82,9 +98,10 @@ function drawOverlay(){
   });
   sysOverlay(it);
   /* linee guida dell’aggancio: mostrano a cosa si è allineato l’elemento */
+  const q = st.vista3 ? .06 : .5;                        /* in 3D stanno sul pavimento, dove si vede a cosa corrispondono */
   snapLines.forEach(l => {
-    if (l.ax === 'x') ovBox(l.v - .45, l.v + .45, l.a, l.b, .5, .52, SNAPC, .95);
-    else ovBox(l.a, l.b, l.v - .45, l.v + .45, .5, .52, SNAPC, .95);
+    if (l.ax === 'x') ovBox(l.v - .45, l.v + .45, l.a, l.b, q, q + .02, SNAPC, .95);
+    else ovBox(l.a, l.b, l.v - .45, l.v + .45, q, q + .02, SNAPC, .95);
   });
   if (st.draft){
     if (st.draft.kind === 'rect'){

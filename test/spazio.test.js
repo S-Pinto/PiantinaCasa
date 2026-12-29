@@ -4,8 +4,8 @@ import path from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { st } from '../src/core.js';
 import { normalize } from '../src/model.js';
-import { nomeStanza, roomWalls } from '../src/stanze.js';
-import { corsaMuro, dilloScontri, limitiMuro, postoApertura, scontri, trattoDi } from '../src/spazio.js';
+import { nomeDi, nomeStanza, roomWalls } from '../src/stanze.js';
+import { corsaMuro, dilloScontri, ingombranti, limitiMuro, postoApertura, rientro, scontri, spazzata, trattoDi, urtiPorta } from '../src/spazio.js';
 
 const vera = () => normalize(JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '..', 'data', 'plan.json'), 'utf8')));
 const porta = (id, p, w = 20) => ({ id, p, w, t:'door', s:1 });
@@ -40,15 +40,55 @@ describe('arredi che non ci stanno', () => {
   });
 });
 
+describe('porte e pilastri', () => {
+  /* porta che si apre verso il basso della pianta (s -1), pilastro accanto al muro */
+  const casa = normalize({ walls:[{ id:'n', x1:0, y1:100, x2:200, y2:100, k:'i', ops:[Object.assign(porta('p', 100, 22), { s:-1 })] }], columns:[{ id:'c', x0:20, x1:30, y0:110, y1:120 }],
+    floors:[{ id:'f', name:'Sala', pts:[[0, 0], [200, 0], [200, 200], [0, 200]] }], furniture:[] });
+  const con = (type, x, y, piu) => scontri(casa, Object.assign({ id:'x', type, x, y, rot:0, w:1, d:.6, h:.8 }, piu));
+  test('davanti a una porta: conta l’anta da una parte, il passaggio dall’altra', () => {
+    expect(con('madia', 100, 115)).toMatchObject([{ tipo:'porta', anta:true }]); expect(dilloScontri(con('madia', 100, 115))).toBe('non lascia aprire la porta');
+    expect(con('madia', 100, 85)).toMatchObject([{ tipo:'porta', anta:false }]); expect(con('madia', 100, 75)).toEqual([]);
+    expect(con('madia', 140, 112)).toEqual([]); expect(con('tappeto', 100, 115, { h:.02 })).toEqual([]);
+  });
+  test('dentro un pilastro', () => { expect(con('madia', 40, 115)).toMatchObject([{ tipo:'pilastro' }]); expect(con('madia', 44, 115)).toEqual([]); });
+  test('attorno contano i mobili, non sedie e tappeti', () => {
+    const plan = Object.assign({}, casa, { furniture:[{ id:'a', type:'madia', h:.8 }, { id:'b', type:'sedia', h:.9 }, { id:'c', type:'tappeto', h:.02 }, { id:'d', type:'quadri', h:.8 }] });
+    expect(ingombranti(plan, { id:'x', type:'divano', h:.8 }).map(o => o.id)).toEqual(['a']);
+  });
+});
+
 describe('misure e nomi della casa vera', () => {
   beforeAll(() => { st.plan = vera(); });
   test('dove il muro si interrompe non è muro, e non si pittura', () => {
     const rw = roomWalls(st.plan.floors.find(f => f.name === 'Soggiorno')), b = rw.walls.find(w => w.vuoto > 1);
-    expect(b.len).toBeCloseTo(5.88, 1); expect(b.vuoto).toBeCloseTo(2.2, 1); expect(b.muro + b.vuoto).toBeCloseTo(b.len, 5);
+    expect(b.len).toBeCloseTo(5.88, 1); expect(b.vuoto).toBeCloseTo(2.2, 1); expect(b.buchi).toHaveLength(1); expect(b.muro + b.vuoto).toBeCloseTo(b.len, 5);
     expect(rw.paint).toBeGreaterThan(50); expect(rw.paint).toBeLessThan(62);
   });
   test('le tre camere hanno tre nomi, le abbreviazioni diventano parole', () => {
     const nomi = st.plan.labels.filter(l => !l.g).map(l => nomeStanza(l, st.plan.floors.find(f => l.x >= Math.min(...f.pts.map(p => p[0])) && l.x <= Math.max(...f.pts.map(p => p[0])) && l.y >= Math.min(...f.pts.map(p => p[1])) && l.y <= Math.max(...f.pts.map(p => p[1])))));
     expect(nomi).toEqual(expect.arrayContaining(['Camera 1', 'Camera 2', 'Camera 3', 'Ripostiglio', 'Soggiorno'])); expect(nomi).not.toContain('Letto');
+  });
+  test('stanze con lo stesso nome prendono un numero; i pezzi di corridoio senza scritta il nome di quello vicino', () => {
+    const nomi = st.plan.floors.map(nomeDi), quanti = n => nomi.filter(x => x === n).length;
+    expect([quanti('Balcone 1'), quanti('Balcone 2'), quanti('Soggiorno'), quanti('Camera 1')]).toEqual([1, 1, 1, 1]);
+    expect(quanti('Disimpegno 1') + quanti('Disimpegno 2')).toBe(4); expect(nomi).not.toContain('Disimpegno');
+  });
+});
+
+describe('come si apre una porta', () => {
+  /* muro orizzontale a y 100, porta da 88 cm al centro; s 1 si apre verso l'alto */
+  const casa = (o, furniture = []) => normalize({ walls:[{ id:'n', x1:0, y1:100, x2:200, y2:100, k:'i', ops:[Object.assign(porta('p', 100, 22), o)] }], floors:[{ id:'f', name:'Sala', pts:[[0, 0], [200, 0], [200, 200], [0, 200]] }], furniture });
+  const urti = (o, ...f) => { const p = casa(o, f); return urtiPorta(p, p.walls[0], p.walls[0].ops[0]); };
+  const comodino = x => ({ id:'c', type:'comodino', x, y:82, rot:0, w:.4, d:.4, h:.5 });
+  test('l’anta gira attorno alla sua cerniera', () => {
+    const fine = o => { const p = casa(o), a = spazzata(p.walls[0], p.walls[0].ops[0])[0].arco; return a[a.length - 1].map(Math.round); };
+    expect(fine({})).toEqual([90, 78]); expect(fine({ c:-1 })).toEqual([110, 78]); expect(fine({ s:-1 })).toEqual([90, 122]);
+  });
+  test('un mobile nell’angolo opposto alla cerniera non dà fastidio', () => {
+    expect(urti({}, comodino(94))).toEqual(['«Comodino»']); expect(urti({}, comodino(114))).toEqual([]); expect(urti({ c:-1 }, comodino(106))).toEqual(['«Comodino»']);
+    expect(urti({ s:-1 }, comodino(94))).toEqual([]); expect(urti({ m:'scorr' }, comodino(94))).toEqual([]);
+  });
+  test('scorrevole: serve abbastanza muro accanto', () => {
+    const p = casa({ m:'scorr' }), w = p.walls[0]; expect(rientro(w, w.ops[0])).toBe(89); w.x1 = 80; expect(urtiPorta(p, w, w.ops[0])).toEqual(['la fine del muro']); w.ops[0].c = -1; expect(urtiPorta(p, w, w.ops[0])).toEqual([]);
   });
 });

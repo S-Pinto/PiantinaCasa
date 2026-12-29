@@ -1,6 +1,6 @@
-import { clamp, clone, st } from './core.js';
+import { HEAD, SILL, clamp, clone, st } from './core.js';
 import { TEXDEF } from './textures.js';
-import { FLOORS } from './materials.js';
+import { FLOORS, LEGNI } from './materials.js';
 import { FURN } from './furniture.js';
 import { RUNK, SYS } from './catalogo-impianti.js';
 
@@ -90,12 +90,26 @@ function migrate(p){
    anche qui (il test «la piantina vera» se ne accorge se manca). */
 const CAMPI = {
   piantina:['v','walls','columns','floors','rails','labels','furniture','sys','runs','groups','variants','active'],
-  walls:['id','x1','y1','x2','y2','k','col','tx','sa','sb','ops'], ops:['id','p','w','t','s','n','col','fc'],
+  walls:['id','x1','y1','x2','y2','k','col','tx','sa','sb','ops'], ops:['id','p','w','t','s','n','col','fc','c','m','h','z','st','fn','tc','mc','mf','v','os','oc','oa'],
   columns:['id','x0','x1','y0','y1','col','tx'], floors:['id','name','m','col','pts'],
-  rails:['id','kind','h','col','tx','base','bcol','pw','fc','sa','sb','pts'], labels:['id','text','x','y','w','g'],
+  rails:['id','kind','h','col','tx','base','bcol','pw','fc','fn','sa','sb','pts'], labels:['id','text','x','y','w','g'],
   furniture:['id','type','x','y','rot','w','d','h','col','col2','o','pr','shop','url','own'],
   sys:['id','t','x','y','z','rot','circ'], runs:['id','k','h','circ','pts'], groups:['id','name','m'], variants:['id','name','furniture','fin']
 };
+/* modo di aprirsi e modello di una porta; senza, è a battente e liscia */
+const MODI = ['scorr','bin','due','lib','vas','fis'];
+/* Come è fatta una porta o una finestra: modello, essenza, colore del telaio, maniglia (finitura e forma), vetro, oscuranti con il
+   loro colore e quanto sono chiusi. Cambia da una versione di arredo all'altra, come i colori: nelle versioni che non si guardano
+   sta in fin.ops, per «muro/apertura». */
+const STILE = { st:['pan','vet','ing','dog','tra'], fn:Object.keys(LEGNI), tc:'col', mc:['nera','ottone','bianca'], mf:['pomo','lunga'], v:['tra','sat','fum'], os:['tap','per'], oc:'col', oa:'%' };
+const STILI = Object.keys(STILE);
+function normStile(o){
+  const out = {};
+  STILI.forEach(k => { const d = STILE[k], v = o[k], q = d === 'col' ? okCol(v) : d === '%' ? (typeof v === 'number' && v > 0 ? clamp(Math.round(v), 1, 100) : undefined) : d.includes(v) ? v : undefined; if (q !== undefined) out[k] = q; });
+  return out;
+}
+/* il primo valore di stile che questa app non conosce, o '' */
+const stileIgnoto = o => { const k = STILI.find(k => Array.isArray(STILE[k]) && o[k] && !STILE[k].includes(o[k])); return k ? String(o[k]) : ''; };
 const APERTURE = ['door','win','pf','open','lift'], PARAPETTI = ['rail','glazed','fence'];
 /** La piantina grezza contiene qualcosa che questa versione dell'app non conosce (l'ha salvata un'app più nuova)?
     In quel caso non va riscritta: si perderebbe. Restituisce la prima cosa sconosciuta, o '' se si legge tutta. */
@@ -109,6 +123,7 @@ function sconosciuto(p){
   const pavim = f => !f.m || FLOORS[f.m] || f.m === 'colore' ? '' : String(f.m);
   const finiture = fin => {
     for (const k of Object.keys(fin || {})){
+      if (k === 'ops'){ for (const e of Object.values(fin.ops || {})){ const c = Object.keys(e || {}).find(c => !STILE[c]) || stileIgnoto(e || {}); if (c) return 'fin.ops «' + c + '»'; } continue; }
       if (!FIN_KEYS[k]) return 'fin.' + k;
       for (const e of Object.values(fin[k] || {})){ const t = k === 'floors' ? pavim(e) : lati(e); if (t) return 'fin.' + k + ' «' + t + '»'; }
     }
@@ -118,7 +133,7 @@ function sconosciuto(p){
     for (const o of Array.isArray(l) ? l : []){
       const c = extra(o, k); if (c) return k + '.' + c;
       const t = tipo && tipo(o); if (t) return k + ' «' + t + '»';
-      const s = k === 'walls' ? lista(o.ops, 'ops', q => !q.t || APERTURE.includes(q.t) ? '' : String(q.t))
+      const s = k === 'walls' ? lista(o.ops, 'ops', q => q.t && !APERTURE.includes(q.t) ? String(q.t) : q.m && !MODI.includes(q.m) ? String(q.m) : stileIgnoto(q))
         : k === 'variants' ? lista(o.furniture, 'furniture', arredo) || finiture(o.fin) : ''; if (s) return s;
     }
     return '';
@@ -130,7 +145,7 @@ function sconosciuto(p){
   };
   const c = extra(p, 'piantina'); if (c) return c;
   return lista(p.walls, 'walls', lati) || lista(p.columns, 'columns', trama)
-    || lista(p.rails, 'rails', o => o.kind && !PARAPETTI.includes(o.kind) ? String(o.kind) : lati(o)) || lista(p.labels, 'labels') || lista(p.groups, 'groups')
+    || lista(p.rails, 'rails', o => o.kind && !PARAPETTI.includes(o.kind) ? String(o.kind) : o.fn && !LEGNI[o.fn] ? String(o.fn) : lati(o)) || lista(p.labels, 'labels') || lista(p.groups, 'groups')
     || lista(p.floors, 'floors', pavim)
     || lista(p.furniture, 'furniture', arredo) || lista(p.sys, 'sys', o => SYS[o.t] ? '' : String(o.t))
     || lista(p.runs, 'runs', r => RUNK[r.k] ? '' : String(r.k)) || lista(p.variants, 'variants');
@@ -158,6 +173,13 @@ function apertureDentro(w){
   });
 }
 
+/* altezza del bordo di sopra e, per le finestre, di quello di sotto: solo se diverse da quelle di sempre */
+function altezze(o){
+  const n = v => typeof v === 'number' && isFinite(v), win = o.t === 'win', out = {}; if (o.t === 'lift') return out;
+  const h = n(o.h) ? clamp(o.h, win ? .6 : 1.6, 2.85) : HEAD; if (Math.abs(h - HEAD) > .001) out.h = h;
+  if (win){ const z = clamp(n(o.z) ? o.z : SILL, .1, h - .3); if (Math.abs(z - SILL) > .001) out.z = z; }
+  return out;
+}
 /** pulisce e completa una piantina grezza (JSON) dopo averla portata all'ultimo formato
     @returns {import('./piantina').Piantina} */
 function normalize(p){
@@ -172,9 +194,10 @@ function normalize(p){
     if (Math.abs(x2-x1) + Math.abs(y2-y1) < 0.5) return;
     out.walls.push({ id:w.id || uid(), x1:Math.min(x1,x2), y1:Math.min(y1,y2), x2:Math.max(x1,x2), y2:Math.max(y1,y2),
       k:w.k === 'e' ? 'e' : 'i', col:okCol(w.col), tx:okTex(w.tx), sa:normSide(w.sa), sb:normSide(w.sb),
-      ops:codiciAperture(w.ops || []).filter(o => num(o.p) && num(o.w)).map(o => ({ id:o.id, p:o.p, w:Math.max(6,o.w), col:okCol(o.col),
+      ops:codiciAperture(w.ops || []).filter(o => num(o.p) && num(o.w)).map(o => Object.assign({ id:o.id, p:o.p, w:Math.max(6,o.w), col:okCol(o.col),
         t:APERTURE.indexOf(o.t) >= 0 ? o.t : 'door', s:o.s === -1 ? -1 : 1,
-        n:num(o.n) && o.n >= 1 ? clamp(Math.round(o.n), 1, 24) : undefined, fc:okCol(o.fc) })) });
+        n:num(o.n) && o.n >= 1 ? clamp(Math.round(o.n), 1, 24) : undefined, fc:okCol(o.fc),
+        c:o.c === -1 ? -1 : undefined, m:MODI.includes(o.m) ? o.m : undefined }, altezze(o), normStile(o))) });
     apertureDentro(out.walls[out.walls.length - 1]);
   });
   (p.columns || []).forEach(c => {
@@ -187,7 +210,7 @@ function normalize(p){
   });
   (p.rails || []).forEach(r => {
     if (!Array.isArray(r.pts) || r.pts.length < 2 || !r.pts.every(q => Array.isArray(q) && num(q[0]) && num(q[1]))) return;
-    out.rails.push({ id:r.id || uid(), kind:(r.kind === 'glazed' || r.kind === 'fence') ? r.kind : 'rail', h:(typeof r.h === 'number' && isFinite(r.h)) ? clamp(r.h, .3, 2) : undefined, col:okCol(r.col), tx:okTex(r.tx), base:(typeof r.base === 'number' && isFinite(r.base)) ? clamp(r.base, 0, 1.2) : undefined, bcol:okCol(r.bcol), pw:num(r.pw) ? clamp(r.pw, .2, 4) : undefined, fc:okCol(r.fc), sa:normSide(r.sa), sb:normSide(r.sb), pts:r.pts.map(q => [q[0],q[1]]) });
+    out.rails.push({ id:r.id || uid(), kind:(r.kind === 'glazed' || r.kind === 'fence') ? r.kind : 'rail', h:(typeof r.h === 'number' && isFinite(r.h)) ? clamp(r.h, .3, 2) : undefined, col:okCol(r.col), tx:okTex(r.tx), base:(typeof r.base === 'number' && isFinite(r.base)) ? clamp(r.base, 0, 1.2) : undefined, bcol:okCol(r.bcol), pw:num(r.pw) ? clamp(r.pw, .2, 4) : undefined, fc:okCol(r.fc), fn:LEGNI[r.fn] ? r.fn : undefined, sa:normSide(r.sa), sb:normSide(r.sb), pts:r.pts.map(q => [q[0],q[1]]) });
   });
   (p.labels || []).forEach(l => {
     if (!num(l.x) || !num(l.y)) return;
@@ -282,8 +305,11 @@ function normFin(fin, muri){
       m[id] = o;
     });
   });
+  const so = {}; Object.keys(fin.ops && typeof fin.ops === 'object' ? fin.ops : {}).forEach(k => { const e = normStile(fin.ops[k] || {}); if (Object.keys(e).length) so[k] = e; });
+  if (Object.keys(so).length) out.ops = so;
   return out;
 }
+const ogniApertura = (p, fn) => p.walls.forEach(w => w.ops.forEach(o => fn(o, w.id + '/' + o.id, w)));
 function takeFinishes(p){
   const fin = {};
   Object.keys(FIN_KEYS).forEach(k => {
@@ -295,6 +321,8 @@ function takeFinishes(p){
       m[o.id] = e;
     });
   });
+  const so = {}; ogniApertura(p, (op, k) => { const e = normStile(op); if (Object.keys(e).length) so[k] = e; });
+  if (Object.keys(so).length) fin.ops = so;
   return fin;
 }
 function putFinishes(p, fin){
@@ -307,6 +335,7 @@ function putFinishes(p, fin){
       if (k === 'walls') o.ops.forEach(op => { op.col = (e.dc && e.dc[op.id]) || undefined; });
     });
   });
+  ogniApertura(p, (op, k, w) => { if (!fin || !fin.walls || !fin.walls[w.id]) return; STILI.forEach(c => { delete op[c]; }); Object.assign(op, jc((fin.ops && fin.ops[k]) || {})); });
 }
 /* Un muro o un pavimento aggiunto mentre guardi una versione prende le stesse finiture anche nelle altre; quelle di elementi
    eliminati si tolgono. Così ogni versione è completa e cambiare quella che si guarda non modifica i dati. */
@@ -320,6 +349,8 @@ function completaFin(p){
       const m = v.fin[k] = {}, f = fin[k] || {};
       p[k].forEach(o => { m[o.id] = f[o.id] || jc(ora[k][o.id]); });
     });
+    const so = {}; ogniApertura(p, (op, k, w) => { const e = ((fin.walls && fin.walls[w.id] ? fin.ops : ora.ops) || {})[k]; if (e) so[k] = jc(e); });
+    if (Object.keys(so).length) v.fin.ops = so;
   });
 }
 const activeVar = p => p.variants.find(v => v.id === p.active);
@@ -361,6 +392,7 @@ function expandPlan(p){
     if (k === 'floors') delete o.m;
     if (k === 'walls') o.ops.forEach(op => { delete op.col; });
   }));
+  ogniApertura(c, op => STILI.forEach(k => { delete op[k]; }));
   delete c.furniture;
   return c;
 }
@@ -432,6 +464,9 @@ function mergePlans(baseP, mineP, pubP){
   out.variants = mergeList(b && b.variants, m.variants, u.variants, 'variants', (bv, mv, uv) => {
     const fin = {};
     Object.keys(FIN_KEYS).forEach(k => { fin[k] = mergeMap(bv && bv.fin[k], mv.fin[k], uv.fin[k], 'fin.' + k); });
+    const so = {}, bo = bv && (bv.fin.ops || {}), mo = mv.fin.ops || {}, uo = uv.fin.ops || {};      /* chi non ha voce è senza stile: anche toglierlo è un cambiamento */
+    new Set(Object.keys(mo).concat(Object.keys(uo))).forEach(id => { const e = mergeCampi(bo && (bo[id] || {}), mo[id] || {}, uo[id] || {}, 'fin.ops'); if (Object.keys(e).length) so[id] = e; });
+    if (Object.keys(so).length) fin.ops = so;
     return { id:mv.id, name:(!bv || mv.name !== bv.name) ? mv.name : uv.name,
       furniture:bv ? mergeList(bv.furniture, mv.furniture, uv.furniture, 'furniture') : mv.furniture, fin:fin };
   });
@@ -456,4 +491,4 @@ function planToJson(p){
   return out.join('\n') + '\n';
 }
 
-export { PLAN_V, activeVar, conVersione, contenuto, isH, loadVariant, mergePlans, migrate, normalize, planToJson, sconosciuto, snapWallEnds, storeActive, uid, variantPlan, wallJoin, wallRenderEnds, wallT };
+export { PLAN_V, STILI, activeVar, conVersione, contenuto, isH, loadVariant, mergePlans, migrate, normalize, planToJson, sconosciuto, snapWallEnds, storeActive, uid, variantPlan, wallJoin, wallRenderEnds, wallT };

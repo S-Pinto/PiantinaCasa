@@ -11,7 +11,7 @@ import { colorRow, propsEl, refreshProps, tileRow } from './props.js';
    Si possono scegliere più pareti e cambiarle tutte insieme (colore, texture, rivestimento):
    - tutte le pareti di una stanza, trovate da sole dal pavimento della stanza;
    - gruppi salvati con un nome (st.plan.groups = [{ id, name, m:[[id, lato], ...] }]), comuni a tutte le versioni.
-   Ogni parete resta un elemento a sé: con Seleziona se ne cambia una sola e le altre non si toccano.
+   Ogni parete resta un elemento a sé: con «Scegli e sposta» se ne cambia una sola e le altre non si toccano.
    La scelta in corso sta in st.wset = { m:[[id, lato], ...], gid } (gid = gruppo salvato aperto, se c'è).
    ========================================================================= */
 const faceKey = m => m[0] + ':' + m[1];
@@ -170,7 +170,7 @@ function buildGroupPanel(){
     add(colorRow(tcol, v => setFaces(ws.m, 'tcol', v), true));
   }
   if (mixed) add(note('Le pareti scelte adesso non sono tutte uguali: quello che scegli qui lo diventano.'));
-  add(note('Tocca altre pareti per aggiungerle o toglierle. Per cambiarne una sola usa Seleziona: le altre restano come sono, anche se sono nello stesso gruppo.'));
+  add(note('Tocca altre pareti per aggiungerle o toglierle. Per cambiarne una sola usa «Scegli e sposta»: le altre restano come sono, anche se sono nello stesso gruppo.'));
 }
 
 /* nella scheda di un muro: scorciatoie per cambiare insieme le pareti della stanza o del gruppo di cui fa parte */

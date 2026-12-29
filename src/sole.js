@@ -4,7 +4,8 @@ import { MAING, renderer, scene } from './scene.js';
 import { SEASONS, amb, sunAt, sunVec, sunsetHour } from './ambiente.js';
 import { ctxG } from './contesto.js';
 import { OUTDOOR, SKIP } from './misure.js';
-import { roomLabel } from './casa.js';
+import { nomeDi } from './stanze.js';
+import { registra } from './pannello.js';
 
 /* Mappa del sole: quante ore di sole diretto prende ogni punto della casa in un giorno della stagione scelta.
    Per ogni mezz’ora fra alba e tramonto disegno la casa (muri, arredi, soffitti delle stanze e i palazzi vicini)
@@ -131,7 +132,7 @@ function fillSun(samples){
   /* stanze con lo stesso nome (i disimpegni) contano insieme */
   const by = {};
   sunRooms.forEach(r => {
-    const lab = roomLabel(r.f), k = /disimpegno/i.test(r.f.name) ? lab : r.f.id;
+    const lab = nomeDi(r.f), k = /disimpegno/i.test(r.f.name) ? lab : r.f.id;
     const g = by[k] || (by[k] = { name:lab, n:0, sum:0, area:0 }); g.n += r.n; g.sum += r.sum; g.area += polyArea(r.f.pts) * S * S;
   });
   /* due stanze con lo stesso nome (i letti, i balconi): le distinguo con la superficie */
@@ -154,6 +155,9 @@ function setSunMap(on){
   if (on) sunRev = -1;
 }
 $('sunbtn').addEventListener('click', () => setSunMap(!sunOn));
+
+/* chiudendo Luce si spegne anche la mappa: senza la legenda i colori sul pavimento non dicono niente */
+registra('apanel', { chiudi:() => { if (sunOn) setSunMap(false); } });
 
 function sunFrame(){
   const vis = sunOn && !st.editing && st.mode !== 'walk';

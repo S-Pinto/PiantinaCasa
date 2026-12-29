@@ -1,34 +1,32 @@
-import { $, S, clamp, st } from './core.js';
-import { btn, el, fld, note, numIn, numerico, numero, section, selIn, txtIn } from './dom.js';
+import { $, S, clamp, pointInPoly, sopraAp, sottoAp, st } from './core.js';
+import { btn, el, fld, note, numIn, numerico, numero, prezzo, section, selIn, txtIn } from './dom.js';
+import { PALETTE, nomeColore } from './colori.js';
 import { fotoUrl } from './pbr.js';
 import { TEXDEF, cherryBase, gresBase, makeHerringbone, makeMosaicParquet, makeTerracotta, texCanvas } from './textures.js';
-import { FLOORS } from './materials.js';
+import { FLOORS, LEGNI, legnoMat } from './materials.js';
 import { CATS, FURN, furnOptions } from './furniture.js';
-import { activeVar, isH } from './model.js';
-import { labelWpx } from './build.js';
-import { setHint } from './views.js';
-import { dilloScontri, limitiMuro, scontri, trattoDi } from './spazio.js';
-import { clearTxt, clearances, controllaPosto, deleteSel, flash, misuraArredo, duplicateSel, fmtLen, furnHalf, mutate, obstacleFaces, revealSel, rightAngle, selItem, selectStacked, setSel, splitRail, wallGaps } from './editor.js';
+import { STILI, activeVar, isH } from './model.js';
+import { labelWpx, paneCount } from './build.js';
+import { dirPianta, setHint } from './views.js';
+import { dilloScontri, limitiMuro, postoApertura, scontri, CORTO, spazzata, trattoDi, urtiPorta } from './spazio.js';
+import { eAperta, giraPorta, provino, versoDentro } from './porte.js';
+import { annullaPosa, cambiaTipo, giraAnteprima, posaAnteprima, scegliTipo, clearTxt, controllaPosto, deleteSel, flash, misuraArredo, duplicateSel, fmtLen, mutate, opGaps, rightAngle, selItem, selectStacked, setSel, setTool, spazioAttorno, splitRail, wallGaps } from './editor.js';
 import { RUNK, SYS } from './catalogo-impianti.js';
 import { buildRunCatalog, buildSysCatalog, runKind, setCatLayer, sysProps, sysType } from './impianti.js';
 import { buildGroupPanel, wallGroupLinks } from './gruppi.js';
-import { eur, spesaSum } from './spesa.js';
+import { spesaSum } from './spesa.js';
+import { eur } from './elenchi.js';
+import { figuraGrande, miniTipo } from './miniature.js';
+import { aggiorna, altezza, narrowUI } from './pannello.js';
 
 /* ---------- scheda delle proprietà ---------- */
-const propsEl = $('props'), sheetEl = $('sheet'), actsEl = $('sacts'), stackEl = $('sstack');
+const propsEl = $('props'), actsEl = $('sacts'), stackEl = $('sstack');
 
-/* Sul telefono la scheda sta in basso sopra la pianta: quando scegli qualcosa resta ridotta a una riga
-   (nome e pulsanti principali), così l'arredo si vede e si trascina; le altre opzioni si aprono col titolo. */
-const narrowUI = () => !!(window.matchMedia && matchMedia('(max-width:719px)').matches);
-function setSheetCollapsed(c){
-  sheetEl.dataset.collapsed = c ? '1' : '0';
-  $('scollapse').setAttribute('aria-label', c ? 'Apri la scheda' : 'Riduci la scheda');
-  $('scollapse').title = c ? 'Altre opzioni' : 'Riduci';
-  $('scollapse').style.transform = c ? 'rotate(180deg)' : '';
-}
+/* Sul telefono la scheda sta nel foglio in basso: quando scegli qualcosa resta bassa (nome e pulsanti principali),
+   così l'arredo si vede e si trascina; le altre opzioni si aprono tirandola su o toccando il titolo. */
+const setSheetCollapsed = c => altezza(c ? 'basso' : 'meta');
 let sheetKey = '';
 
-const PALETTE = ['#ffffff','#efede8','#e6d9c3','#d3bf9a','#c4a98a','#b9c7b2','#9db4c9','#d5dde2','#9aa5b1','#69707b','#3a4048','#1d252d','#d98b73','#a63a2b','#2f6f8f','#4b7f52','#e2bd4f','#e8c6c6'];
 const thumbCache = {};
 /* materiali che nella scena usano la foto (pbr.js): la miniatura è la stessa foto */
 const THUMB_FOTO = { 'f:gres':'gres', 'f:pietra':'pietra', 'f:cotto':'cotto', 't:pietra':'pietra', 't:mattoni':'mattoni', 't:mosaico':'mosaico' };
@@ -39,7 +37,8 @@ function thumb(id){
   const cv = document.createElement('canvas'); cv.width = cv.height = 72;
   const g = cv.getContext('2d');
   let src = null, flat = null;
-  if (id.indexOf('t:') === 0) src = texCanvas(id.slice(2));
+  if (id.indexOf('l:') === 0){ const k = id.slice(2); src = legnoMat(k).map.image; flat = LEGNI[k].c; }
+  else if (id.indexOf('t:') === 0) src = texCanvas(id.slice(2));
   else if (id === 'f:parquet') src = cherryBase.image;
   else if (id === 'f:gres') src = gresBase.image;
   else if (id === 'f:pietra') src = texCanvas('pietra');
@@ -50,19 +49,55 @@ function thumb(id){
   else if (id === 'f:cemento') flat = '#c3c6ca';
   else if (id === 'f:balcone') flat = '#b7a595';
   else if (id === 'f:ascensore') flat = '#3a424b';
-  if (src){ const q = Math.min(src.width, src.height); g.drawImage(src, 0, 0, q, q, 0, 0, 72, 72); }
+  if (src){ const q = Math.min(src.width, src.height); g.drawImage(src, 0, 0, q, q, 0, 0, 72, 72); if (flat){ g.globalCompositeOperation = 'multiply'; g.fillStyle = flat; g.fillRect(0, 0, 72, 72); } }
   else { g.fillStyle = flat || '#cccccc'; g.fillRect(0, 0, 72, 72); }
   return (thumbCache[id] = cv.toDataURL('image/png'));
 }
-/* Colore degli infissi (telai di finestre, porte-finestre e vetrate), con la scorciatoia per darlo a tutti */
-function setAllFrames(c){
-  st.plan.walls.forEach(w => (w.ops || []).forEach(o => { if (o.t === 'win' || o.t === 'pf') o.fc = c; }));
-  st.plan.rails.forEach(r => { if (r.kind === 'glazed') r.fc = c; });
+/* ---------- aspetto di porte, finestre e vetrate ---------- */
+const selConNome = (nome, voci, val, fn) => { const s = selIn(voci, val, fn); s.setAttribute('aria-label', nome); return s; };
+/* legno o colore: scegliere l'uno toglie l'altro */
+function finitura(add, titolo, o, colore){
+  add(section(titolo));
+  add(tileRow(Object.keys(LEGNI).map(k => ({ id:k, label:LEGNI[k].n, thumb:'l:' + k })), o.fn, v => mutate(() => { o.fn = v; }), false));
+  add(colorRow(o.fn ? '#legno' : colore, v => mutate(() => { delete o.fn; delete o.fc; if (o.pts) o.fc = v || undefined; else o.col = v || undefined; }), true));
 }
-function frameColorUi(obj){
-  propsEl.appendChild(section('Colore degli infissi'));
-  propsEl.appendChild(colorRow(obj.fc, v => mutate(() => { obj.fc = v || undefined; }), true));
-  propsEl.appendChild(btn('Usa questo colore per tutti gli infissi', () => mutate(() => setAllFrames(obj.fc))));
+const MANIGLIE = [['', 'Acciaio'], ['nera', 'Nera'], ['ottone', 'Ottone'], ['bianca', 'Bianca']], VETRI = { tra:'Trasparente', sat:'Satinato', fum:'Fumé' };
+const vetri = solito => [['', VETRI[solito]], ...Object.keys(VETRI).filter(k => k !== solito).map(k => [k, VETRI[k]])];
+function aspetto(w, o, add){
+  const porta = o.t === 'door', set = k => v => mutate(() => { if (v) o[k] = v; else delete o[k]; }), campo = (nome, voci, k) => add(fld(nome, selIn(voci, o[k] || '', set(k))));
+  add(section('Aspetto'));
+  if (porta) campo('Modello', [['', 'Liscia'], ['pan', 'A pannelli'], ['dog', 'A doghe'], ['vet', 'Con vetro'], ['ing', 'Vetro a riquadri']], 'st');
+  else campo('Divisioni', [['', 'Vetro intero'], ['ing', 'A riquadri'], ['tra', 'Un traverso']], 'st');
+  if (!porta || o.st === 'vet' || o.st === 'ing') campo('Vetro', vetri(porta ? 'sat' : 'tra'), 'v');
+  if (o.m !== 'fis') campo('Maniglia', MANIGLIE, 'mc');
+  if (porta && !['scorr', 'bin', 'lib'].includes(o.m)) campo('Forma della maniglia', [['', 'A leva'], ['pomo', 'Pomello'], ['lunga', 'Maniglione']], 'mf');
+  finitura(add, porta ? 'Legno o colore' : 'Legno o colore dell’infisso', o, o.col || (porta ? null : o.fc));
+  if (porta){ add(section('Telaio (se diverso dalla porta)')); add(colorRow(o.tc, set('tc'), true)); }
+  else {
+    add(section('Tapparelle o persiane'));
+    add(scelta([['', 'Nessuna'], ['tap', 'Tapparella'], ['per', 'Persiane']], o.os || '', v => mutate(() => { if (!v){ delete o.os; delete o.oa; delete o.oc; } else { o.os = v; o.oa = v === 'tap' ? 40 : undefined; } })));
+    if (o.os){
+      add(scelta(o.os === 'tap' ? [[0, 'Su'], [40, 'A metà'], [80, 'Quasi giù'], [100, 'Giù']] : [[0, 'Aperte'], [50, 'Di traverso'], [100, 'Chiuse']], o.oa || 0, v => mutate(() => { o.oa = v || undefined; })));
+      add(colorRow(o.oc, set('oc'), true));
+    }
+  }
+  add(btn(porta ? 'Usa questo aspetto per tutte le porte interne' : 'Usa questo aspetto per tutti gli infissi', () => perTutte(w, o)));
+  if (st.plan.variants.length > 1) add(note('L’aspetto vale per la versione «' + activeVar(st.plan).name + '»: nelle altre resta com’è.'));
+}
+/* che cosa c'è dalle due parti di un'apertura */
+const accanto = (w, o) => [-1, 1].map(q => { const h = isH(w), x = h ? o.p : w.x1 + q * 9, y = h ? w.y1 + q * 9 : o.p, f = st.plan.floors.find(f => pointInPoly(x, y, f.pts)); return f ? f.name : ''; });
+/* dà l'aspetto di o alle altre: le porte interne (non quella d'ingresso), o tutti gli infissi, vetrate comprese. Misure e modo di aprirsi restano */
+function perTutte(w, o){
+  const porta = o.t === 'door'; let n = 0;
+  mutate(() => {
+    st.plan.walls.forEach(v => v.ops.forEach(q => {
+      if (q === o || (porta ? q.t !== 'door' || accanto(v, q).some(s => !s || /scale|ascensore/i.test(s)) : q.t !== 'win' && q.t !== 'pf')) return;
+      const dentro = !porta && versoDentro(isH(v), isH(v) ? v.y1 : v.x1, q.p) === null;      /* fra due stanze niente tapparelle */
+      ['col', ...(porta ? [] : ['fc']), ...STILI].forEach(k => { if (dentro && ['os', 'oc', 'oa'].includes(k)) return; if (o[k] === undefined) delete q[k]; else q[k] = o[k]; }); n++;
+    }));
+    if (!porta) st.plan.rails.forEach(r => { if (r.kind === 'glazed'){ r.fc = o.col || o.fc; r.fn = o.fn; n++; } });
+  });
+  flash(n ? (porta ? (n === 1 ? 'Cambiata un’altra porta' : 'Cambiate altre ' + n + ' porte') + ', non quella d’ingresso.' : 'Cambiati altri ' + n + ' infissi.') + ' Se non ti piace, tocca Annulla.' : 'Non ce ne sono altre.', 4000);
 }
 function colorRow(cur, onPick, allowNone){
   const row = el('div','sws'), lc = cur ? cur.toLowerCase() : null;
@@ -72,7 +107,7 @@ function colorRow(cur, onPick, allowNone){
     b.setAttribute('aria-pressed', String(!lc)); b.addEventListener('click', () => onPick(null)); row.appendChild(b);
   }
   PALETTE.forEach(c => {
-    const b = el('button','swb'); b.type = 'button'; b.style.background = c; b.title = c; b.setAttribute('aria-label','Colore ' + c);
+    const b = el('button','swb'); b.type = 'button'; b.style.background = c; b.title = nomeColore(c); b.setAttribute('aria-label','Colore ' + nomeColore(c));
     b.setAttribute('aria-pressed', String(lc === c)); b.addEventListener('click', () => onPick(c)); row.appendChild(b);
   });
   const cu = el('label','swb custom'); cu.title = 'Scegli un altro colore';
@@ -143,6 +178,8 @@ function wallFinishSides(w, h){
    I filtri lavorano sul posto, senza ridisegnare la scheda, così la tastiera resta aperta. */
 let furnCat = null, furnQuery = '';
 const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+/* oggetti piccoli e doppioni (il WC sospeso è anche un'opzione del WC): non affollano le categorie, si trovano scrivendone il nome */
+const SOLO_CERCA = new Set(['tostapane', 'bollitore', 'planetaria', 'friggitrice', 'console', 'tastiera', 'portatile', 'ciotole', 'wcsosp', 'bidetsosp']);
 function buildCatalog(){
   const cats = {};
   Object.keys(FURN).forEach(k => { (cats[FURN[k].cat] = cats[FURN[k].cat] || []).push(k); });
@@ -153,18 +190,17 @@ function buildCatalog(){
   const chips = el('div','fcats'), secs = {};
   order.forEach(c => {
     const b = el('button', null, c); b.type = 'button'; b.dataset.cat = c;
-    b.appendChild(el('small', null, String(cats[c].length)));
+    b.appendChild(el('small', null, String(cats[c].filter(k => !SOLO_CERCA.has(k)).length)));
     b.addEventListener('click', () => { furnCat = c; furnQuery = ''; q.value = ''; apply(); });
     chips.appendChild(b);
   });
   propsEl.append(q, chips);
   order.forEach(c => {
-    const head = section(c), row = el('div','tex');
+    const head = section(c), row = el('div','griglia');
     cats[c].forEach(k => {
-      const b = el('button','tx none', FURN[k].n); b.type = 'button'; b.dataset.k = norm(FURN[k].n + ' ' + k + ' ' + c);
-      b.style.height = 'auto'; b.style.padding = '12px 4px'; b.style.lineHeight = '1.15';
+      const b = el('button','cat'); b.type = 'button'; b.append(miniTipo(k), el('span', null, FURN[k].n)); b.dataset.k = norm(FURN[k].n + ' ' + k); b.dataset.c = norm(c); if (SOLO_CERCA.has(k)) b.dataset.cerca = '1';
       b.setAttribute('aria-pressed', String(k === st.furnType));
-      b.addEventListener('click', () => { st.furnType = k; furnCat = c; furnQuery = ''; refreshProps(); if (narrowUI()) setSheetCollapsed(true); });
+      b.addEventListener('click', () => { scegliTipo(k); furnCat = c; furnQuery = ''; refreshProps(); if (narrowUI()) setSheetCollapsed(true); });
       row.appendChild(b);
     });
     secs[c] = { head, row }; propsEl.append(head, row);
@@ -174,10 +210,12 @@ function buildCatalog(){
   function apply(){
     /* ogni parola deve comparire; senza vocale finale, così «pianta» trova anche «Piante» */
     const t = norm(furnQuery.trim()), words = t.split(/\s+/).filter(Boolean).map(w => w.length > 3 ? w.replace(/[aeiou]$/, '') : w);
-    const hit = k => words.every(w => k.includes(w)); let any = false;
+    const hit = k => words.every(w => k.includes(w)), tutti = [...propsEl.querySelectorAll('.cat')]; let any = false;
+    /* prima i nomi degli arredi; la categoria («sedute», «bagno») solo se nessun nome corrisponde */
+    const campo = t && !tutti.some((/** @type {HTMLElement} */ b) => hit(b.dataset.k)) ? 'c' : 'k';
     order.forEach(c => {
       let n = 0;
-      secs[c].row.querySelectorAll('button').forEach(b => { const ok = !t || hit(b.dataset.k); b.hidden = !ok; if (ok) n++; });
+      secs[c].row.querySelectorAll('button').forEach(b => { const ok = t ? hit(b.dataset[campo]) : !b.dataset.cerca; b.hidden = !ok; if (ok) n++; });
       const show = t ? n > 0 : c === furnCat;
       secs[c].head.hidden = secs[c].row.hidden = !show; if (show) any = true;
     });
@@ -189,18 +227,44 @@ function buildCatalog(){
   }
   q.addEventListener('input', () => { furnQuery = q.value; apply(); });
   apply();
-  propsEl.appendChild(note('Scegli un arredo e tocca la pianta per metterlo. Poi lo sposti trascinandolo, lo ruoti col cerchio o dalla scheda, e puoi cambiarne misure e colore.'));
+  propsEl.appendChild(note('Scegli un arredo: nella stanza si vede dove finirebbe, prima di posarlo. Gli oggetti piccoli, come un tostapane, si trovano con la ricerca.'));
+}
+/* Scrivendo in un campo della scheda e passando al successivo (Tab, o toccando un pulsante) la scheda va rifatta con i valori nuovi:
+   lo faccio appena finito il gesto, e rimetto il cursore dov'era arrivato. Rifarla subito toglierebbe da sotto il campo o il pulsante.
+   Se nel campo nuovo si sta già scrivendo aspetto che si finisca: rifacendola le cifre andrebbero perse. */
+let sporco = /** @type {EventTarget | null} */ (null);
+propsEl.addEventListener('input', e => { sporco = e.target; }, true);
+propsEl.addEventListener('focusout', () => { sporco = null; if (daRifare) setTimeout(rifaiScheda); });
+let inCampo = false, premuto = false, daRifare = false;
+propsEl.addEventListener('change', e => { if (e.target instanceof HTMLInputElement && /^(text|url)$/.test(e.target.type)){ inCampo = true; setTimeout(() => { inCampo = false; }); } }, true);
+window.addEventListener('pointerdown', () => { premuto = true; }, true);
+['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, () => { premuto = false; if (daRifare) setTimeout(rifaiScheda, 60); }, true));
+const fuochi = () => /** @type {HTMLElement[]} */ ([...$('sheet').querySelectorAll('input,select,button,a[href]')]);
+function rifaiScheda(){
+  if (!daRifare || premuto || sporco && sporco === document.activeElement) return;
+  const i = fuochi().indexOf(/** @type {HTMLElement} */ (document.activeElement));
+  refreshProps();
+  if (i >= 0 && fuochi()[i]) fuochi()[i].focus({ preventScroll:true });
 }
 function refreshProps(){
+  if (inCampo){ daRifare = true; setTimeout(rifaiScheda); return; }
+  daRifare = false;
   delete $('stitle').dataset.nonsta;
   propsEl.textContent = ''; actsEl.textContent = ''; stackEl.textContent = ''; stackEl.hidden = true;
   const it = (st.editing && st.tool === 'select') ? selItem() : null;
   const cat = st.editing && st.tool === 'furn', gcat = st.editing && st.tool === 'groups' && !!st.wset, scat = st.editing && st.tool === 'sys', rcat = st.editing && st.tool === 'run';
-  sheetEl.hidden = !(it || cat || gcat || scat || rcat);
+  st.scheda = !!(it || cat || gcat || scat || rcat);
   const key = it ? it.type + ':' + st.sel.id + ':' + (st.sel.i || 0) : cat ? 'cat' : gcat ? 'gcat' : scat ? 'scat' : rcat ? 'rcat' : '';
-  if (key !== sheetKey){ sheetKey = key; if (key && narrowUI()) setSheetCollapsed(!!it); }
+  const nuova = key !== sheetKey; sheetKey = key;
+  if (nuova && key) st.extra = null;
+  aggiorna();
+  if (nuova && key){ propsEl.scrollTop = 0; if (narrowUI()) setSheetCollapsed(!!it); }
+  $('storna').textContent = st.area === 'progetta' ? 'Strumenti' : st.stanza ? 'Arredi della stanza' : 'Le stanze';
   setHint();
-  if (cat){ $('stitle').textContent = FURN[st.furnType] ? 'Aggiungi: ' + FURN[st.furnType].n : 'Arredi'; buildCatalog(); return; }
+  if (cat){ $('stitle').textContent = FURN[st.furnType] ? 'Metti: ' + FURN[st.furnType].n : 'Arredi'; buildCatalog();
+    /* col dito il mobile si sistema e poi si posa da qui, dove stanno i comandi di un arredo scelto */
+    if (st.anteprima && st.colDito){ const a = el('div','acts'); a.append(btn('Metti qui', posaAnteprima, 'primary'), btn('Ruota 90°', giraAnteprima), btn('Annulla', annullaPosa)); actsEl.append(a); }
+    return; }
   if (gcat){ buildGroupPanel(); return; }
   if (scat){ setCatLayer(SYS[sysType].l); $('stitle').textContent = 'Impianti: ' + SYS[sysType].n; buildSysCatalog(); return; }
   if (rcat){ $('stitle').textContent = 'Tracciati: ' + RUNK[runKind].n; buildRunCatalog(); return; }
@@ -221,16 +285,19 @@ function refreshProps(){
     wallFinishSides(w, isH(w));
     acts.append(btn('Duplica', duplicateSel), btn('Elimina', deleteSel, 'danger'));
   } else if (it.type === 'op'){
-    const w = it.wall, o = it.op, h = isH(w);
-    title.textContent = { door:'Porta', win:'Finestra', pf:'Porta-finestra', open:'Varco' }[o.t];
-    add(fld('Tipo', selIn([['door','Porta'],['win','Finestra'],['pf','Porta-finestra'],['open','Varco'],['lift','Porta ascensore']], o.t, v => mutate(() => { o.t = v; }))));
-    add(fld('Larghezza (m)', numIn(o.w * S, .05, .2, v => mutate(() => {
-      const t = trattoDi(w, o), nw = clamp(v/S, 6, t[1] - t[0]);
-      o.w = nw; o.p = clamp(o.p, t[0] + nw/2, t[1] - nw/2);
-    }))));
+    const w = it.wall, o = it.op;
+    title.textContent = { door:'Porta', win:'Finestra', pf:'Porta-finestra', open:'Varco', lift:'Porta ascensore' }[o.t];
+    const vera = o.t === 'door' || o.t === 'win' || o.t === 'pf';
+    if (vera) add(figuraGrande('ap|' + w.k + JSON.stringify(Object.assign({}, o, { id:0, p:0, s:0 })), () => provino(w, o, paneCount(o))));
+    add(fld('Tipo', selIn([['door','Porta'],['win','Finestra'],['pf','Porta-finestra'],['open','Varco'],['lift','Porta ascensore']], o.t, v => mutate(() => { o.t = v; ['m', 'col', 'z', ...STILI].forEach(k => { delete o[k]; }); }))));
+    if (o.t === 'door') comeSiApre(w, o, add);
+    misureApertura(w, o, add);
     if (o.t === 'win' || o.t === 'pf'){
       const n = Math.round(o.n || 2), wm = o.w * S;
-      add(section('Ante (finestre nello stesso vano)'));
+      add(section('Come si apre'));
+      add(selConNome('Come si apre', o.t === 'win' ? [['', 'A battente'], ['vas', 'A vasistas, dall’alto'], ['scorr', 'Scorrevole'], ['fis', 'Fissa, non si apre']] : [['', 'A battente'], ['scorr', 'Scorrevole'], ['fis', 'Fissa, non si apre']],
+        o.m === 'fis' || o.m === 'vas' && o.t === 'win' ? o.m : o.t === 'pf' && o.n > 2 || o.m === 'scorr' ? 'scorr' : '', v => mutate(() => { o.m = v || undefined; if (!v && o.t === 'pf' && o.n > 2) o.n = 2; })));
+      add(section('Ante'));
       const ni = numIn(n, 1, 1, v => mutate(() => { o.n = clamp(Math.round(v), 1, 24); })); ni.value = String(n); ni.inputMode = 'numeric';
       add(fld('Numero di ante', ni));
       const seg = el('div','segs');
@@ -242,13 +309,12 @@ function refreshProps(){
       });
       add(seg);
       add(note('Ogni anta è larga ' + fmtLen(o.w / n) + '.'));
-      frameColorUi(o);
     }
-    if (o.t === 'door'){
-      add(section('Colore della porta'));
-      add(colorRow(o.col, v => mutate(() => { o.col = v || undefined; }), true));
+    if (vera) aspetto(w, o, add);
+    if (vera && o.m !== 'fis'){
+      const b = btn(eAperta(w, o) ? 'Chiudi' : 'Apri', () => { giraPorta(w, o); b.textContent = eAperta(w, o) ? 'Chiudi' : 'Apri'; }); acts.append(b);
     }
-    if (o.t === 'door') acts.append(btn('Inverti apertura', () => mutate(() => { o.s = -o.s; })));
+    if (o.t === 'door') acts.append(btn('Cambia verso', () => mutate(() => { const l = versi(o), i = l.findIndex(q => q.s === o.s && q.c === (o.c || 1)), q = l[(i + 1) % l.length]; o.s = q.s; o.c = q.c === -1 ? -1 : undefined; })));
     acts.append(btn('Elimina', deleteSel, 'danger'));
   } else if (it.type === 'column'){
     const c = it.obj; title.textContent = 'Colonna';
@@ -283,7 +349,7 @@ function refreshProps(){
       });
       add(seg);
       add(note('Circa ' + Math.max(1, Math.round(len * S / pw)) + ' finestre su ' + fmtLen(len) + '. Colore e texture qui sotto riguardano il muretto sotto la vetrata; il lato interno della veranda è quello verso sud o est.'));
-      frameColorUi(r);
+      finitura(add, 'Legno o colore dell’infisso', r, r.fc);
     }
     if (r.kind === 'fence'){
       add(section('Colore della ringhiera'));
@@ -301,10 +367,13 @@ function refreshProps(){
     const nonSta = scontri(st.plan, f);
     if (nonSta.length) title.dataset.nonsta = '1';      /* con la scheda ridotta (telefono) resta scritto nel titolo */
     if (nonSta.length) add(el('p', 'note attento', 'Così non ci sta: ' + dilloScontri(nonSta) + '.'));
-    add(section('Misure (m)'));
-    add(dims([['Larghezza', f.w, .1, v => misuraArredo(f, 'w', clamp(v, .1, 8))],
-              ['Profondità', f.d, .1, v => misuraArredo(f, 'd', clamp(v, .1, 8))],
-              ['Altezza', f.h, .01, v => misuraArredo(f, 'h', clamp(v, .01, 4))]]));
+    add(section('Misure (cm)'));
+    add(dims([['Larghezza', f.w, 10, v => misuraArredo(f, 'w', clamp(v, .1, 8))],
+              ['Profondità', f.d, 10, v => misuraArredo(f, 'd', clamp(v, .1, 8))],
+              ['Altezza', f.h, 1, v => misuraArredo(f, 'h', clamp(v, .01, 4))]]));
+    const attorno = spazioAttorno(f);
+    if (attorno) add(note('Spazio attorno: ' + attorno.replace(/ {3}/g, ', ') + '.'));
+    buyFields(f, add);
     /* rotazione: i quattro versi con un tocco; gli angoli storti (dal cerchio) si correggono a mano */
     add(section('Rotazione'));
     const rs = el('div','segs');
@@ -314,11 +383,10 @@ function refreshProps(){
     });
     add(rs);
     if (!rightAngle(f.rot)) add(fld('Angolo (°)', numIn(f.rot, 5, 0, v => mutate(() => { f.rot = ((v % 360) + 360) % 360; }))));
-    if (rightAngle(f.rot)){
-      const hh = furnHalf(f, f.rot), cl = clearTxt(clearances(f.x - hh[0], f.x + hh[0], f.y - hh[1], f.y + hh[1], obstacleFaces()));
-      if (cl) add(note('Distanza dai muri: ' + cl + '. Avvicinalo a un muro e si appoggia da solo; tieni premuto Alt per muoverlo libero.'));
-    }
     const d = FURN[f.type];
+    add(section('Tipo'));
+    const simili = Object.keys(FURN).filter(k => k === f.type || FURN[k].cat === d.cat && !SOLO_CERCA.has(k)).sort((a, b) => FURN[a].n.localeCompare(FURN[b].n, 'it'));
+    const tipo = selIn(simili.map(k => [k, FURN[k].n]), f.type, v => cambiaTipo(f, v)); tipo.setAttribute('aria-label', 'Cambia tipo di arredo'); add(tipo);
     furnOptFields(f, d, add);
     add(section(d.n1 ? 'Colore ' + d.n1 : 'Colore'));
     add(colorRow(f.col, v => mutate(() => { f.col = v || undefined; }), true));
@@ -326,7 +394,6 @@ function refreshProps(){
       add(section('Colore ' + d.n2));
       add(colorRow(f.col2, v => mutate(() => { f.col2 = v || undefined; }), true));
     }
-    buyFields(f, add);
     acts.append(btn('Ruota 90°', () => { mutate(() => { f.rot = (f.rot + 90) % 360; }); controllaPosto(); }), btn('Duplica', duplicateSel), btn('Elimina', deleteSel, 'danger'));
   } else if (it.type === 'sys' || it.type === 'run'){
     sysProps(it, add, acts, title);
@@ -337,6 +404,63 @@ function refreshProps(){
     acts.append(btn('Duplica', duplicateSel), btn('Elimina', deleteSel, 'danger'));
   }
   actsEl.appendChild(acts);
+}
+/* un gruppo di pulsanti di cui uno è premuto */
+function scelta(voci, val, fn){
+  const s = el('div', 'segs');
+  voci.forEach(([v, t]) => { const b = el('button', null, t); b.type = 'button'; b.setAttribute('aria-pressed', String(v === val)); b.addEventListener('click', () => fn(v)); s.append(b); });
+  return s;
+}
+/* Porta: a battente, scorrevole… e da che parte. I versi si scelgono dalla figura, disegnata come si vede la porta sulla pianta. */
+const APRE = [['', 'A battente'], ['due', 'A due ante'], ['scorr', 'Scorrevole nel muro'], ['bin', 'Scorrevole davanti al muro'], ['lib', 'A libro']];
+/* i versi possibili: con due ante la cerniera non conta, una scorrevole nel muro non ha un davanti */
+const versi = o => o.m === 'due' ? [{ s:1, c:1 }, { s:-1, c:1 }] : o.m === 'scorr' ? [{ s:o.s, c:1 }, { s:o.s, c:-1 }] : [{ s:1, c:1 }, { s:1, c:-1 }, { s:-1, c:-1 }, { s:-1, c:1 }];
+/* di quanto è girata la pianta sullo schermo (sul telefono è in verticale), in gradi */
+const girata = () => { const d = dirPianta(); return Math.round(Math.atan2(d.x, d.z) * 2 / Math.PI) * 90; };
+function figura(w, o){
+  const r = girata(), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  /* un muro finto con la porta al centro, largo 40: la geometria è quella vera (spazio.js) */
+  const h = isH(w), m = h ? { x1:4, x2:44, y1:24, y2:24, k:'i' } : { x1:24, x2:24, y1:4, y2:44, k:'i' }, q = Object.assign({}, o, { p:24, w:20, c:o.c === -1 ? -1 : undefined }), muro = (a, b) => h ? `M${a} 24H${b}` : `M24 ${a}V${b}`;
+  let p = `<path d="${muro(2, 14)}${muro(34, 46)}" stroke-width="4"/>`;
+  const pt = l => l.map(v => v.map(n => n.toFixed(1)).join(' ')).join('L');
+  spazzata(m, q).forEach(z => { const fine = z.arco[z.arco.length - 1]; p += `<path d="M${pt(z.arco)}" stroke-width="1.5" opacity=".55"/>`; if (o.m !== 'lib') p += `<path d="M${pt([z.poly[0], fine])}" stroke-width="2.5"/>`; });
+  if (o.m === 'scorr' || o.m === 'bin'){ const v = 24 + (o.m === 'bin' ? 5 * (o.s || 1) * (h ? -1 : 1) : 0), a = o.c === -1 ? 29 : 3, b = a + 16, f = o.c === -1 ? 1 : -1, t = 24 - f * 2, z = 24 + f * 7;
+    const L = (x, y) => h ? `${x} ${y}` : `${y} ${x}`; p += `<path d="M${L(a, v)}L${L(b, v)}" stroke-width="2.5" opacity=".55"/><path d="M${L(t, 34)}L${L(z, 34)}M${L(z - f * 4, 31)}L${L(z, 34)}L${L(z - f * 4, 37)}" stroke-width="2"/>`; }
+  svg.setAttribute('viewBox', '0 0 48 48'); svg.setAttribute('aria-hidden', 'true'); svg.innerHTML = `<g transform="rotate(${r} 24 24)" fill="none" stroke="currentColor" stroke-linecap="butt">${p}</g>`;
+  return svg;
+}
+function comeSiApre(w, o, add){
+  const urti = urtiPorta(st.plan, w, o), elenco = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : l[0];
+  if (urti.length){
+    $('stitle').dataset.nonsta = 'urta';
+    const cose = urti.filter(u => u !== CORTO);
+    add(el('p', 'note attento', (cose.length ? 'Aprendosi urta ' + elenco(cose) + '. ' : '') + (cose.length < urti.length ? 'Accanto non c’è abbastanza muro: aperta non rientra tutta.' : '')));
+  }
+  add(section('Come si apre'));
+  const modo = selIn(APRE, o.m || '', v => mutate(() => { o.m = v || undefined; })); modo.setAttribute('aria-label', 'Come si apre'); add(modo);
+  const g = el('div', 'versi'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Verso di apertura');
+  versi(o).forEach((q, i) => {
+    const prova = Object.assign({}, o, { s:q.s, c:q.c === -1 ? -1 : undefined }), male = urtiPorta(st.plan, w, prova), b = el('button'); b.type = 'button';
+    b.setAttribute('aria-pressed', String(q.s === o.s && (o.m === 'due' || q.c === (o.c || 1))));
+    b.setAttribute('aria-label', 'Verso ' + (i + 1) + (male.length ? ', non va: ' + elenco(male) : ', libero')); b.title = male.length ? 'Non va: ' + elenco(male) : 'Libero';
+    if (male.length) b.dataset.urta = '1';
+    b.append(figura(w, prova)); b.addEventListener('click', () => mutate(() => { o.s = prova.s; o.c = prova.c; })); g.append(b);
+  });
+  add(g);
+  if (g.querySelector('[data-urta]')) add(note('Il punto rosso segna i versi in cui l’anta urta qualcosa o non rientra.'));
+}
+/* larghezza e distanze dai muri accanto, in centimetri */
+function misureApertura(w, o, add){
+  const h = isH(w), g = opGaps(w, o), freccia = i => '→↓←↑'[(i + girata() / 90 + 4) % 4], largo = v => mutate(() => { const t = trattoDi(w, o), nw = clamp(v / S, 6, t[1] - t[0]); o.w = nw; o.p = clamp(o.p, t[0] + nw/2, t[1] - nw/2); });
+  const vai = p => mutate(() => { const q = postoApertura(w, o, o.w, p); if (q !== null) o.p = q; });
+  add(section('Misure (cm)'));
+  add(dims([['Larghezza', o.w * S, 5, largo], [freccia(h ? 2 : 3) + ' spazio', Math.max(0, o.p - o.w/2 - g.a) * S, 1, v => vai(g.a + v / S + o.w/2)], [freccia(h ? 0 : 1) + ' spazio', Math.max(0, g.b - o.p - o.w/2) * S, 1, v => vai(g.b - v / S - o.w/2)]]));
+  if (o.t === 'door') add(scelta([60, 70, 80, 90, 120].map(v => [v, String(v)]), Math.round(o.w * S * 100), v => largo(v / 100)));
+  if (o.t !== 'lift'){
+    const giu = sottoAp(o), su = sopraAp(o), alte = [['Altezza', su - giu, 40, v => mutate(() => { o.h = clamp(giu + v, o.t === 'win' ? giu + .3 : 1.6, 2.85); })]];
+    if (o.t === 'win') alte.push(['Da terra', giu, 10, v => mutate(() => { const z = clamp(v, .1, 2.4), l = Math.min(su - giu, 2.85 - z); o.h = z + l; o.z = z; })]);
+    add(dims(alte));
+  }
 }
 /* Opzioni del modello (tipo di lavello, piano cottura, sanitari a terra o sospesi…): una tendina per ciascuna */
 function furnOptFields(f, d, add){
@@ -353,9 +477,9 @@ function furnOptFields(f, d, add){
 /* Acquisto: prezzo, negozio e link del prodotto, per la lista della spesa di ogni versione */
 function buyFields(f, add){
   add(section('Acquisto'));
-  const pr = document.createElement('input'); numerico(pr);
-  pr.placeholder = 'da trovare'; pr.value = f.pr > 0 ? String(f.pr).replace('.', ',') : '';
-  pr.addEventListener('change', () => { const v = numero(pr.value); if (pr.value.trim() && !isFinite(v)){ pr.value = f.pr > 0 ? String(f.pr).replace('.', ',') : ''; return; } mutate(() => { f.pr = isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : undefined; }); });
+  const pr = document.createElement('input'), scritto = () => f.pr > 0 ? f.pr.toLocaleString('it-IT', { useGrouping:'always', maximumFractionDigits:2 }) : ''; numerico(pr);
+  pr.placeholder = 'da trovare'; pr.value = scritto();
+  pr.addEventListener('change', () => { const v = prezzo(pr.value); if (pr.value.trim() && !isFinite(v)){ pr.value = scritto(); return; } mutate(() => { f.pr = isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : undefined; }); });
   add(fld('Prezzo (€)', pr));
   const sh = txtIn(f.shop || '', v => mutate(() => { f.shop = v || undefined; }));
   sh.placeholder = 'es. IKEA, Maisons du Monde…';
@@ -375,12 +499,12 @@ function buyFields(f, add){
   own.append(cb, el('span', null, 'Già ce l’ho (non conta nella spesa)'));
   add(own);
   const s = spesaSum(activeVar(st.plan));
-  add(note('Versione «' + activeVar(st.plan).name + '»: ' + eur(s.tot) + ' da comprare. Tutta la lista da Versioni › Lista della spesa.'));
+  add(note('Versione «' + activeVar(st.plan).name + '»: ' + eur(s.tot) + ' da comprare. L’elenco completo è in Spesa.'));
 }
-/* più misure affiancate in una riga (larghezza, profondità, altezza) */
+/* larghezza, profondità e altezza affiancate, in centimetri come sui siti dei negozi; chi scrive «2,40» intende metri */
 function dims(list){
   const row = el('div','dims');
-  list.forEach(q => { const lb = el('label','dim'); lb.append(el('span', null, q[0]), numIn(q[1], .05, q[2], q[3])); row.appendChild(lb); });
+  list.forEach(q => { const lb = el('label','dim'); lb.append(el('span', null, q[0]), numIn(Math.round(q[1] * 100), 5, q[2], q[3], t => { const v = numero(t); return v < 10 && /[,.]/.test(t) ? v * 100 : v; }, v => v / 100)); row.appendChild(lb); });
   return row;
 }
 /* arredi uno sopra l'altro nel punto toccato (es. tavolo e sedie sotto la pergola): si sceglie dall'elenco */
@@ -396,9 +520,6 @@ function stackPicker(f){
   });
   stackEl.hidden = false;
 }
-$('sclose').addEventListener('click', () => setSel(null));
-function toggleSheet(){ setSheetCollapsed(sheetEl.dataset.collapsed !== '1'); revealSel(); }
-$('scollapse').addEventListener('click', toggleSheet);
-$('stitle').addEventListener('click', () => { if (narrowUI()) toggleSheet(); });
+$('sclose').addEventListener('click', () => { if (st.tool !== 'select') setTool('select'); setSel(null); });
 
-export { colorRow, narrowUI, propsEl, refreshProps, setSheetCollapsed, tileRow };
+export { colorRow, propsEl, refreshProps, setSheetCollapsed, tileRow };

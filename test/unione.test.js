@@ -110,3 +110,33 @@ test('annulla dopo un arrivo durante il gesto: se l’arrivo si registra a gesto
   const p = s.annulla(JSON.stringify(mergePlans(base, mia, normalize(loro))));
   expect(p.furniture[0].x).toBe(base.furniture[0].x); expect(p.furniture.some(f => f.id === 'tel')).toBe(true);
 });
+
+describe('porte: cerniera, tipo e modello', () => {
+  const con = o => ({ walls:[{ id:'w', x1:0, y1:0, x2:100, y2:0, k:'i', ops:[Object.assign({ id:'a', p:50, w:20, t:'door', s:1 }, o)] }], floors:[], furniture:[] });
+  test('si conservano, e quelli sbagliati tornano a battente', () => {
+    expect(normalize(con({ c:-1, m:'bin', st:'vet' })).walls[0].ops[0]).toMatchObject({ c:-1, m:'bin', st:'vet' });
+    const o = normalize(con({ c:1, m:'boh', st:3 })).walls[0].ops[0]; expect([o.c, o.m, o.st]).toEqual([undefined, undefined, undefined]);
+  });
+  test('un tipo di porta di un’app più nuova non viene riscritto', () => { expect(sconosciuto(con({ m:'bin' }))).toBe(''); expect(sconosciuto(con({ m:'girevole' }))).toContain('girevole'); });
+});
+
+describe('aspetto di porte e finestre', () => {
+  const w = conPorte, id = w.ops[0].id, ap = p => muro(p).ops.find(o => o.id === id);
+  test('ogni versione ha il suo, e cambiare versione non lo perde', () => {
+    const p = copia(base), qui = p.active; Object.assign(ap(p), { fn:'rovere', os:'tap', oa:40, mc:'nera' });
+    let q = normalize(p); cambia(q, altra); expect(ap(q).fn).toBeUndefined(); expect(ap(q).os).toBeUndefined();
+    ap(q).fn = 'noce'; q = normalize(copia(q)); cambia(q, qui); q = normalize(copia(q));
+    expect(ap(q)).toMatchObject({ fn:'rovere', os:'tap', oa:40, mc:'nera' }); cambia(q, altra); expect(ap(q).fn).toBe('noce'); expect(sconosciuto(q)).toBe('');
+  });
+  test('legno da una parte e maniglia dall’altra: restano tutti e due; tolto vuol dire tolto', () => {
+    dueModi(p => { ap(p).fn = 'rovere'; }, p => { ap(p).mc = 'nera'; }, u => { expect(ap(u).fn).toBe('rovere'); expect(ap(u).mc).toBe('nera'); });
+    const b = copia(base); ap(b).fn = 'rovere'; const B = normalize(b), a = copia(B); delete ap(a).fn;
+    expect(ap(mergePlans(B, normalize(a), B)).fn).toBeUndefined(); expect(ap(mergePlans(B, B, normalize(a))).fn).toBeUndefined();
+  });
+  test('altezze comuni a tutte le versioni e dentro i limiti; stili nuovi riconosciuti', () => {
+    const p = copia(base); Object.assign(ap(p), { t:'win', h:9, z:2.8 }); const q = normalize(p); expect(ap(q).h).toBe(2.85); expect(ap(q).z).toBeCloseTo(2.55);
+    cambia(q, altra); expect(ap(q).h).toBe(2.85);
+    const r = copia(base); ap(r).fn = 'plutonio'; expect(sconosciuto(r)).toContain('plutonio');
+    const s = copia(base); s.variants.find(v => v.fin).fin.ops = { 'a/b':{ blu:1 } }; expect(sconosciuto(s)).toContain('fin.ops');
+  });
+});

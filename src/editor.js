@@ -6,14 +6,18 @@ import { FURN } from './furniture.js';
 import { isH, normalize, snapWallEnds, uid, wallJoin, wallT } from './model.js';
 import { labelWpx, rebuild } from './build.js';
 import { controls, hintEl, setEditLow, setHint, setMode, updateLow } from './views.js';
-import { narrowUI, refreshProps } from './props.js';
+import { refreshProps } from './props.js';
+import { aggiorna, coperto, narrowUI, tastiStoria as histBtns } from './pannello.js';
 import { setCompare } from './variants.js';
 import { flushSave, scheduleSave } from './storage.js';
 import { storia } from './storia.js';
 import { RUNK, SYS } from './catalogo-impianti.js';
 import { fmtM, layerOn, placeSys, runKind, runLen, setLayer, sysHit, sysType, wallSnap } from './impianti.js';
 import { pickFaces } from './gruppi.js';
-import { corsaMuro, dilloScontri, limitiMuro, postoApertura, scontri, trattoDi } from './spazio.js';
+import { asseDivano, postoCompagno, postoLibero } from './agganci.js';
+import { chiudiVista, scegliVista, sottoPuntatore, stanzaDi, suPiano, vistaArredi } from './vista3.js';
+import { mostraAnteprima } from './quote.js';
+import { corsaMuro, dilloScontri, ingombranti, limitiMuro, postoApertura, scontri, trattoDi, urtiPorta } from './spazio.js';
 
 /* =========================================================================
    EDITOR
@@ -36,15 +40,15 @@ const LEVELS = {
 const LEVEL_KEY = 'piantina-livello-modifica';
 const levelOf = type => Object.keys(LEVELS).find(k => LEVELS[k].types.indexOf(type) >= 0);
 const LEVEL_TIPS = {
-  pareti:'Livello Pareti: muri, porte, finestre e vetrate. Gli arredi sono nascosti (pulsante Arredi per vederli).',
-  pavimenti:'Livello Pavimenti: stanze e nomi. Muri e arredi sono bloccati.',
-  arredi:'Livello Arredi: muri e pavimenti sono bloccati. Tocca un arredo per sceglierlo, poi trascinalo; oppure Aggiungi.',
-  impianti:'Livello Impianti: prese, luci, tubi e sensori. Il resto della casa è bloccato.'
+  pareti:'Pareti: muri, porte, finestre e vetrate. Gli arredi sono nascosti.',
+  pavimenti:'Pavimenti: stanze e nomi. Muri e arredi sono bloccati.',
+  arredi:'Tocca un arredo per sceglierlo, poi trascinalo. Con una stanza scelta si lavora in 3D.',
+  impianti:'Impianti: prese, luci, tubi e sensori. Il resto della casa è bloccato.'
 };
 const TIPS = {
   wallE:'Trascina per disegnare un muro esterno. Puoi disegnarne quanti vuoi di fila; Esc per finire.',
   wallI:'Trascina per disegnare un muro interno. Puoi disegnarne quanti vuoi di fila; Esc per finire.',
-  door:'Clicca su un muro per inserire una porta. Il lato su cui clicchi decide verso dove si apre.',
+  door:'Tocca un muro per mettere una porta: si apre dalla parte in cui tocchi.',
   win:'Clicca su un muro per inserire una finestra.',
   pf:'Clicca su un muro per inserire una porta-finestra.',
   open:'Clicca su un muro per aprire un varco senza porta.',
@@ -55,7 +59,7 @@ const TIPS = {
   fence:'Trascina per disegnare una ringhiera.',
   groups:'Tocca le pareti da cambiare insieme, o dentro una stanza per prenderle tutte.',
   cut:'Tocca un parapetto, una vetrata o una ringhiera per dividerlo in due pezzi.',
-  furn:'Scegli un arredo dall’elenco e tocca la pianta: vicino a un muro si appoggia da solo.',
+  furn:'Scegli un arredo dall’elenco: si vede dove finirebbe, poi lo posi.',
   label:'Clicca per aggiungere il nome di una stanza.',
   sys:'Scegli un elemento e tocca la pianta. Quelli a parete si agganciano al muro più vicino, dal lato dove tocchi.',
   run:'Scegli il tipo di linea e trascina sulla pianta per tracciare un tratto. Puoi tracciarne quanti vuoi, uno dopo l’altro.'
@@ -70,6 +74,7 @@ const WALLBACK = new Set(['divano','mobiletv','libreria','vetrina','cucina','pen
 /* ---------- puntatore sulla pianta ---------- */
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), gplane = new THREE.Plane(new THREE.Vector3(0,1,0),0), hitV = new THREE.Vector3();
 function ground(e){
+  if (st.drag && st.drag.quota !== undefined) return suPiano(e, st.drag.quota);      /* in 3D il mobile segue il punto toccato, non la sua ombra a terra */
   const r = canvas.getBoundingClientRect();
   ndc.set(((e.clientX - r.left)/r.width)*2 - 1, -((e.clientY - r.top)/r.height)*2 + 1);
   ray.setFromCamera(ndc, camera);
@@ -91,6 +96,8 @@ function tolPx(){
    disegnare la linea guida fra l’oggetto che sposti e quello a cui si è agganciato. */
 let freeMove = false;                                   // Alt tenuto premuto: niente aggancio
 const snapOn = () => opt.snap && !freeMove;
+/* a cosa si è agganciato il mobile che si muove: lo scrive quote.js accanto al mobile */
+const lega = (testo = '', pari = false) => { st.legame = testo; st.pari = pari; };
 const snapLines = [];                                    // linee guida da disegnare: { ax, v, a, b }
 function guides(ex){
   const g = { xs:[], ys:[], xr:[], yr:[] };
@@ -153,16 +160,17 @@ function obstacleFaces(exWall){
 }
 /* distanza libera dai quattro lati di un rettangolo [x0,x1,y0,y1] alla faccia più vicina (in px), null se non c’è */
 function clearances(x0, x1, y0, y1, F){
-  const r = { n:null, s:null, w:null, e:null };
+  const r = { n:null, s:null, w:null, e:null, chi:{} };
+  const metti = (k, d, f) => { if (r[k] === null || d < r[k]){ r[k] = d; r.chi[k] = f.chi; } };
   F.forEach(f => {
     if (f.ax === 'y'){
       if (f.hi < x0 + .5 || f.lo > x1 - .5) return;
-      if (f.side === 1 && f.v <= y0 + .5){ const d = y0 - f.v; if (r.n === null || d < r.n) r.n = d; }
-      if (f.side === -1 && f.v >= y1 - .5){ const d = f.v - y1; if (r.s === null || d < r.s) r.s = d; }
+      if (f.side === 1 && f.v <= y0 + .5)metti('n', y0 - f.v, f);
+      if (f.side === -1 && f.v >= y1 - .5)metti('s', f.v - y1, f);
     } else {
       if (f.hi < y0 + .5 || f.lo > y1 - .5) return;
-      if (f.side === 1 && f.v <= x0 + .5){ const d = x0 - f.v; if (r.w === null || d < r.w) r.w = d; }
-      if (f.side === -1 && f.v >= x1 - .5){ const d = f.v - x1; if (r.e === null || d < r.e) r.e = d; }
+      if (f.side === 1 && f.v <= x0 + .5)metti('w', x0 - f.v, f);
+      if (f.side === -1 && f.v >= x1 - .5)metti('e', f.v - x1, f);
     }
   });
   return r;
@@ -174,7 +182,7 @@ function fmtLen(px){
 }
 function clearTxt(c, keys){
   const A = { n:'↑', s:'↓', w:'←', e:'→' };
-  return (keys || ['w','e','n','s']).filter(k => c[k] !== null && c[k] < 400).map(k => A[k] + ' ' + fmtLen(c[k])).join('   ');
+  return (keys || ['w','e','n','s']).filter(k => c[k] !== null && c[k] < 400).map(k => A[k] + ' ' + fmtLen(c[k]) + (c.chi && c.chi[k] ? ' (' + c.chi[k] + ')' : '')).join('   ');
 }
 /* misure in tempo reale vicino al puntatore */
 const readEl = $('readout');
@@ -194,9 +202,11 @@ function furnHalf(f, rot){
   return [ (q ? f.d : f.w) / S / 2, (q ? f.w : f.d) / S / 2 ];
 }
 function furnGuides(f){
-  const g = { xs:[], ys:[], xr:[], yr:[] };
+  const g = { xs:[], ys:[], xr:[], yr:[] }, qui = stanzaDi(f);
   st.plan.furniture.forEach(o => {
     if (o.id === f.id || !rightAngle(o.rot)) return;
+    /* solo la stessa stanza, o quello che sta a meno di due metri: allinearsi a un mobile di un'altra stanza non serve */
+    if (qui && stanzaDi(o) !== qui && Math.hypot(o.x - f.x, o.y - f.y) * S > 2) return;
     const h = furnHalf(o, o.rot), xr = [o.y - h[1], o.y + h[1]], yr = [o.x - h[0], o.x + h[0]];
     [o.x - h[0], o.x + h[0], o.x].forEach(v => { g.xs.push(v); g.xr.push(xr); });
     [o.y - h[1], o.y + h[1], o.y].forEach(v => { g.ys.push(v); g.yr.push(yr); });
@@ -209,10 +219,15 @@ function addFaces(g, F, ax, lo, hi){
     if (ax === 'x'){ g.xs.push(f.v); g.xr.push([f.lo, f.hi]); } else { g.ys.push(f.v); g.yr.push([f.lo, f.hi]); }
   });
 }
+const versoMuro = fc => fc.ax === 'y' ? (fc.side > 0 ? 0 : 180) : (fc.side > 0 ? 270 : 90);
 function moveFurn(f, o, dx, dy, tol, F){
   let nx = o.x + dx, ny = o.y + dy, rot = o.rot;
-  f.x = nx; f.y = ny; f.rot = rot;
-  if (!snapOn()){ readout(clearTxt(clearances(nx - 1, nx + 1, ny - 1, ny + 1, F))); return; }
+  f.x = nx; f.y = ny; f.rot = rot; lega();
+  const dito = () => readout(st.colDito && rightAngle(f.rot) ? clearTxt(attorno(f)) : '');      /* col dito le distanze stanno sopra il dito, col mouse sul pavimento */
+  if (!snapOn()){ dito(); return; }
+  /* 0. accanto al mobile con cui sta: letto e comodino, tavolo e sedia… */
+  const c = postoCompagno(st.plan, f, nx, ny);
+  if (c){ f.x = c.x; f.y = c.y; f.rot = c.rot; lega(c.testo); readout(''); return; }
   /* 1. schienale contro il muro */
   let wall = null;
   if (WALLBACK.has(f.type)){
@@ -225,10 +240,14 @@ function moveFurn(f, o, dx, dy, tol, F){
       const dist = (nrm - fc.v) * fc.side;              // > 0 dal lato verso cui guarda la faccia
       if (dist < D*.2 || dist > D/2 + tol*2.2) return;
       const sc = Math.abs(dist - D/2);
-      if (sc < bs){ bs = sc; wall = fc; }
+      if (sc >= bs) return;
+      /* un mobile grande messo di lato si gira solo se lo si spinge contro il muro: passandoci vicino resta com'è */
+      const r = versoMuro(fc);
+      if (!o.nuovo && r !== o.rot && rightAngle(o.rot) && Math.max(f.w, f.d) > 1.3 && dist > furnHalf(f, o.rot)[fc.ax === 'y' ? 1 : 0] - .2 / S) return;
+      bs = sc; wall = fc;
     });
     if (wall){
-      rot = wall.ax === 'y' ? (wall.side > 0 ? 0 : 180) : (wall.side > 0 ? 270 : 90);
+      rot = versoMuro(wall);
       if (wall.ax === 'y') ny = wall.v + wall.side * D/2; else nx = wall.v + wall.side * D/2;
       const h = furnHalf(f, rot);
       if (wall.ax === 'y') snapLines.push({ ax:'y', v:wall.v, a:nx - h[0] - 6, b:nx + h[0] + 6 });
@@ -238,6 +257,16 @@ function moveFurn(f, o, dx, dy, tol, F){
   /* 2. bordi allineati a muri e altri arredi (solo con rotazioni a 90°) */
   if (rightAngle(rot)){
     const h = furnHalf(f, rot), g = furnGuides(f);
+    /* lungo il muro: prima in asse con il divano (le TV), poi a metà fra gli ostacoli ai due lati */
+    if (wall){
+      const y = wall.ax === 'y', v = y ? nx : ny, a = asseDivano(st.plan, { ...f, x:nx, y:ny }, rot, y, v, .3 / S);
+      f.x = nx; f.y = ny; f.rot = rot;
+      const q = attorno(f), p = y ? q.w : q.n, s = y ? q.e : q.s, m = p !== null && s !== null && Math.abs(s - p) / 2 * S < .1 && Math.max(p, s) * S > .06 ? v + (s - p) / 2 : null;
+      if (a || m !== null){
+        if (y) f.x = a ? a.v : m; else f.y = a ? a.v : m;
+        lega(a ? a.testo : 'Al centro: stesso spazio ai due lati', !a); readout(''); return;
+      }
+    }
     if (!wall || wall.ax === 'y'){
       addFaces(g, F, 'x', ny - h[1], ny + h[1]);
       const ddx = snapDelta([nx - h[0], nx + h[0], nx], 0, g, 'x', tol, [ny - h[1], ny + h[1]]);
@@ -248,8 +277,7 @@ function moveFurn(f, o, dx, dy, tol, F){
       const ddy = snapDelta([ny - h[1], ny + h[1], ny], 0, g, 'y', tol, [nx - h[0], nx + h[0]]);
       ny += ddy;
     }
-    f.x = nx; f.y = ny; f.rot = rot;
-    readout(clearTxt(clearances(nx - h[0], nx + h[0], ny - h[1], ny + h[1], F)));
+    f.x = nx; f.y = ny; f.rot = rot; dito();
   } else {
     f.x = Math.round(nx/GRID)*GRID; f.y = Math.round(ny/GRID)*GRID; f.rot = rot; readout('');
   }
@@ -363,9 +391,8 @@ function getHandles(){
 }
 
 /* ---------- storia (annulla / ripeti) ---------- */
-function histBtns(){ $('undo').disabled = !storia.puoAnnullare; $('redo').disabled = !storia.puoRipetere; }
 function pushUndo(before){ storia.ricorda(before); histBtns(); scheduleSave(); }
-function afterHistory(){ rebuild(); validateSel(); st.overlayDirty = true; refreshProps(); histBtns(); scheduleSave(); }
+function afterHistory(){ rebuild(); validateSel(); st.overlayDirty = true; refreshProps(); histBtns(); scheduleSave(); document.dispatchEvent(new CustomEvent('piantina:storia')); }
 function undo(){ const p = storia.annulla(JSON.stringify(st.plan)); if (p){ st.plan = p; afterHistory(); } }
 function redo(){ const p = storia.ripeti(JSON.stringify(st.plan)); if (p){ st.plan = p; afterHistory(); } }
 function mutate(fn){
@@ -378,7 +405,7 @@ $('undo').addEventListener('click', undo);
 $('redo').addEventListener('click', redo);
 
 let flashT = 0;
-function flash(msg, ms){ hintEl.textContent = msg; hintEl.hidden = false; clearTimeout(flashT); flashT = setTimeout(setHint, ms || 2400); }
+function flash(msg, ms){ hintEl.dataset.avviso = '1'; hintEl.textContent = msg; hintEl.hidden = false; clearTimeout(flashT); flashT = setTimeout(setHint, ms || 2400); }
 
 /* dopo aver messo, spostato, girato o ingrandito un arredo: se non ci sta lo dico subito (resta scritto anche nella scheda) */
 function controllaPosto(){
@@ -386,6 +413,25 @@ function controllaPosto(){
   const s = scontri(st.plan, it.obj);
   if (s.length) flash('Attenzione: ' + FURN[it.obj.type].n + ' ' + dilloScontri(s) + '.', 4500);
 }
+/* segna degli arredi come già presenti (o da comprare), tutti in una volta */
+function giaMio(list, si){ mutate(() => list.forEach(f => { f.own = si ? 1 : undefined; })); }
+/* un altro modello al suo posto: restano posizione, prezzo e link, cambiano misure e aspetto */
+function cambiaTipo(f, tipo){
+  const n = FURN[tipo]; if (!n || tipo === f.type) return;
+  mutate(() => {
+    if (WALLBACK.has(f.type) && WALLBACK.has(tipo)){ const t = f.rot * Math.PI / 180, q = (n.d - f.d) / S / 2; f.x -= Math.sin(t) * q; f.y += Math.cos(t) * q; }
+    Object.assign(f, { type:tipo, w:n.w, d:n.d, h:n.h, col:undefined, col2:undefined, o:undefined });
+  });
+  controllaPosto();
+}
+/* spazio libero ai quattro lati di un arredo: muri, colonne e altri arredi alti abbastanza da dare fastidio, con il nome di quello che si trova per primo */
+function attorno(f){
+  const h = furnHalf(f, f.rot), F = obstacleFaces();
+  ingombranti(st.plan, f).forEach(o => { if (!rightAngle(o.rot)) return; const q = furnHalf(o, o.rot), x0 = o.x - q[0], x1 = o.x + q[0], y0 = o.y - q[1], y1 = o.y + q[1], chi = FURN[o.type].n;
+    F.push({ ax:'y', v:y0, lo:x0, hi:x1, side:-1, chi }, { ax:'y', v:y1, lo:x0, hi:x1, side:1, chi }, { ax:'x', v:x0, lo:y0, hi:y1, side:-1, chi }, { ax:'x', v:x1, lo:y0, hi:y1, side:1, chi }); });
+  return clearances(f.x - h[0], f.x + h[0], f.y - h[1], f.y + h[1], F);
+}
+const spazioAttorno = f => rightAngle(f.rot) ? clearTxt(attorno(f)) : '';
 /* cambia una misura di un arredo; la profondità cresce verso la stanza, lo schienale resta dov'è */
 function misuraArredo(f, k, v){
   mutate(() => {
@@ -445,6 +491,10 @@ function duplicateSel(){
     const key = { wall:'walls', column:'columns', floor:'floors', rail:'rails', label:'labels', furn:'furniture', sys:'sys', run:'runs' }[it.type];
     const c = clone(it.obj); c.id = uid(); nid = c.id;
     if (it.type === 'sys' && SYS[c.t].m === 'w'){ const v = c.rot === 90 || c.rot === 270; shiftItem('sys', c, v ? 0 : 5, v ? 5 : 0); }
+    else if (it.type === 'furn' && postoLibero(st.plan, it.obj)){
+      /* l'altro comodino va dall'altro lato del letto, la sedia al posto libero più vicino */
+      const q = postoLibero(st.plan, it.obj); c.x = q.x; c.y = q.y; c.rot = q.rot;
+    }
     else if (it.type === 'furn' && rightAngle(c.rot)){
       /* la copia va accanto all’originale, lungo il muro: dal primo lato in cui ci sta (altrimenti dove capita, con l'avviso) */
       const h = furnHalf(c, c.rot), q = ((c.rot % 180) + 180) % 180 === 90, a = [q ? 0 : h[0]*2, q ? h[1]*2 : 0], b = [q ? h[0]*2 : 0, q ? 0 : h[1]*2];
@@ -513,6 +563,7 @@ function opGaps(w, o){
 /* ---------- livelli e strumenti ---------- */
 function setTool(t){
   st.tool = t; if (t !== 'select') st.sel = null;
+  girata = 0; mostraAnteprima(null); lega();
   st.wset = t === 'groups' ? { m:[], gid:null } : null;
   if (t === 'sys') setLayer(SYS[sysType].l, true);
   if (t === 'run') setLayer(RUNK[runKind].l, true);
@@ -521,9 +572,14 @@ function setTool(t){
   canvas.style.cursor = t === 'select' ? 'default' : 'crosshair';
   st.overlayDirty = true; refreshProps();
 }
+/* gli impianti accesi per lavorarci tornano com'erano (in Mostra) appena si passa ad altro */
+let stratiPrima = null;
+function ridaiStrati(){ if (stratiPrima) Object.keys(stratiPrima).forEach(k => { if (layerOn[k] !== stratiPrima[k]) setLayer(k, stratiPrima[k]); }); stratiPrima = null; }
 function setLevel(l){
   if (!LEVELS[l]) l = 'arredi';
-  st.level = l;
+  if (l !== 'arredi' && st.vista3) vistaArredi(false);
+  if (l === 'impianti' && st.level !== l || !st.editing) stratiPrima = Object.assign({}, layerOn); else if (l !== 'impianti') ridaiStrati();
+  st.level = l; if (l !== 'arredi') st.livello = l;
   if (l === 'pareti') st.wallFurn = false;             /* entrando nei muri gli arredi si nascondono sempre */
   try { localStorage.setItem(LEVEL_KEY, l); } catch(_){}
   document.querySelectorAll('#levels button[data-level]').forEach((/** @type {HTMLElement} */ b) => b.setAttribute('aria-pressed', String(b.dataset.level === l)));
@@ -532,7 +588,8 @@ function setLevel(l){
   buildTools();
   st.sel = null;
   setTool('select');
-  updateLow();
+  if (st.editing) st.area = l === 'arredi' ? 'arreda' : 'progetta';
+  aggiorna(); updateLow();
 }
 const ICONS = {
   select:'<svg class="i" viewBox="0 0 24 24"><path d="M5 3l14 8-6.2 2L16.5 20l-3 1.4-3.6-6.8L5 19z" fill="currentColor" stroke="none"/></svg>',
@@ -552,19 +609,10 @@ const ICONS = {
   furn:'<svg class="i" viewBox="0 0 24 24"><path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3"/><path d="M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v4H3z"/><path d="M6 17v2M18 17v2"/></svg>',
   label:'<svg class="i" viewBox="0 0 24 24"><path d="M4 18l4.5-11L13 18M5.7 14h5.6M16 9.5h4M18 9.5V18"/></svg>',
   sys:'<svg class="i" viewBox="0 0 24 24"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></svg>',
-  run:'<svg class="i" viewBox="0 0 24 24"><path d="M4 18h7V7h9"/><circle cx="4" cy="18" r="1.8" fill="currentColor"/><circle cx="20" cy="7" r="1.8" fill="currentColor"/></svg>',
-  wallLow:'<svg class="i" viewBox="0 0 24 24"><path d="M3 19h18"/><rect x="5" y="14" width="5" height="5" fill="currentColor" stroke="none"/><rect x="14" y="14" width="5" height="5" fill="currentColor" stroke="none"/><path d="M12 5v6M9.5 8.5L12 11l2.5-2.5"/></svg>',
-  wallHigh:'<svg class="i" viewBox="0 0 24 24"><path d="M3 21h18"/><rect x="5" y="6" width="5" height="15" fill="currentColor" stroke="none"/><rect x="14" y="6" width="5" height="15" fill="currentColor" stroke="none"/></svg>',
-  eye:'<svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
-  eyeOff:'<svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" opacity=".5"/><circle cx="12" cy="12" r="3" opacity=".5"/><path d="M4 4l16 16"/></svg>',
-  snap:'<svg class="i" viewBox="0 0 24 24"><path d="M6 4v8a6 6 0 0 0 12 0V4"/><path d="M6 4h3.5v8a2.5 2.5 0 0 0 5 0V4H18"/><path d="M6 8h3.5M14.5 8H18"/></svg>',
-  pareti:'<svg class="i" viewBox="0 0 24 24"><path d="M3 4h18v16H3z"/><path d="M3 11h9v9M12 4v3"/></svg>',
-  pavimenti:'<svg class="i" viewBox="0 0 24 24"><path d="M3 9l9-5 9 5-9 5z"/><path d="M7.5 6.5l9 5M16.5 6.5l-9 5" opacity=".55"/><path d="M3 13.5l9 5 9-5"/></svg>',
-  arredi:'<svg class="i" viewBox="0 0 24 24"><path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3"/><path d="M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v4H3z"/><path d="M6 17v2M18 17v2"/></svg>',
-  impianti:'<svg class="i" viewBox="0 0 24 24"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></svg>'
+  run:'<svg class="i" viewBox="0 0 24 24"><path d="M4 18h7V7h9"/><circle cx="4" cy="18" r="1.8" fill="currentColor"/><circle cx="20" cy="7" r="1.8" fill="currentColor"/></svg>'
 };
-const TOOLN = { select:'Seleziona', wallE:'Muro esterno', wallI:'Muro interno', door:'Porta', win:'Finestra', pf:'Porta-finestra', open:'Varco',
-  column:'Colonna', floor:'Pavimento', rail:'Parapetto', glazed:'Vetrata', fence:'Ringhiera', cut:'Dividi', furn:'Aggiungi', label:'Nome stanza', groups:'Gruppi', sys:'Punti', run:'Tracciati' };
+const TOOLN = { select:'Scegli e sposta', wallE:'Muro esterno', wallI:'Muro interno', door:'Porta', win:'Finestra', pf:'Porta-finestra', open:'Varco',
+  column:'Colonna', floor:'Pavimento', rail:'Parapetto', glazed:'Vetrata', fence:'Ringhiera', cut:'Dividi', furn:'Aggiungi', label:'Nome stanza', groups:'Pareti insieme', sys:'Punti', run:'Tracciati' };
 function toolBtn(t, name){
   const b = el('button','tl'); b.type = 'button'; b.dataset.tool = t;
   b.setAttribute('aria-pressed', String(t === st.tool)); b.title = name;
@@ -572,42 +620,36 @@ function toolBtn(t, name){
   b.addEventListener('click', () => setTool(t));
   return b;
 }
-/* Barra degli strumenti: in alto gli strumenti del livello, divisi in gruppi con un titolo; in fondo, staccati,
-   gli interruttori di vista (aggancio, muri alti o bassi, arredi visibili), che non sono strumenti.
-   Sul telefono la barra è una riga che scorre: con l'ordine CSS gli interruttori vanno subito dopo Seleziona. */
+/* Gli strumenti del livello stanno nel pannello, divisi in gruppi con un titolo; gli aiuti (aggancio, muri alti o bassi,
+   arredi visibili) non sono strumenti e stanno sulla vista, in basso. */
 function buildTools(){
-  const d = $('dock'); d.textContent = '';
-  const tools = el('div','dtools'), view = el('div','dview');
+  const d = $('dock'), view = $('dview'); d.textContent = ''; view.textContent = '';
   LEVELS[st.level].tools.forEach(t => {
-    if (t[0] === '#') tools.appendChild(el('p','dgl', t.slice(1)));
-    else { const b = toolBtn(t, TOOLN[t]); if (t === 'select' || t === 'groups') b.classList.add('first'); tools.appendChild(b); }
+    if (t[0] === '#') d.appendChild(el('p','sl', t.slice(1)));
+    else d.appendChild(toolBtn(t, TOOLN[t]));
   });
-  d.append(tools, view);
-  view.appendChild(el('p','dgl', 'Vista'));
-  const sb = el('button','tl tg snap'); sb.type = 'button'; sb.id = 'btnSnap'; sb.title = 'Aggancio automatico a muri, arredi e griglia (tieni premuto Alt per staccarlo)';
-  sb.innerHTML = ICONS.snap; sb.appendChild(el('span', null, 'Aggancio'));
-  sb.setAttribute('aria-pressed', String(opt.snap));
-  sb.addEventListener('click', () => setSnap(!opt.snap));
-  /* muri alti o bassi mentre modifichi */
-  const hb = el('button','tl tg'); hb.type = 'button'; hb.id = 'btnWallH';
-  const syncH = () => { hb.innerHTML = st.editLow ? ICONS.wallLow : ICONS.wallHigh; hb.appendChild(el('span', null, st.editLow ? 'Muri bassi' : 'Muri alti'));
-    hb.title = st.editLow ? 'Muri bassi: tocca per vederli alti' : 'Muri alti: tocca per abbassarli'; };
-  syncH();
-  hb.addEventListener('click', () => { setEditLow(!st.editLow); syncH(); flash(st.editLow ? 'Muri bassi: vedi meglio la pianta.' : 'Muri alti, come nella realtà.'); });
-  view.append(sb, hb);
-  if (st.level === 'pareti'){
-    /* gli arredi qui sono nascosti: si possono riaccendere */
-    const fb = el('button','tl tg'); fb.type = 'button'; fb.id = 'btnWallFurn';
-    const syncF = () => { fb.innerHTML = st.wallFurn ? ICONS.eye : ICONS.eyeOff; fb.appendChild(el('span', null, 'Arredi'));
-      fb.title = st.wallFurn ? 'Arredi visibili: tocca per nasconderli' : 'Arredi nascosti mentre modifichi i muri: tocca per vederli'; };
-    syncF();
-    fb.addEventListener('click', () => { st.wallFurn = !st.wallFurn; syncF(); updateLow(); });
-    view.appendChild(fb);
+  $('primpianti').hidden = st.level !== 'impianti';
+  $('prsub').textContent = LEVEL_TIPS[st.level];
+  if (st.level === 'arredi'){
+    const v = el('div','seg'); v.setAttribute('role', 'group'); v.setAttribute('aria-label', 'Da dove guardare la stanza'); view.appendChild(v);
+    [['In 3D', true, 'btnV3'], ['Dall’alto', false, 'btnVAlto']].forEach(([n, on, id]) => {
+      const b = el('button', null, n); b.type = 'button'; b.id = String(id); b.setAttribute('aria-pressed', String(st.vista3 === on));
+      b.addEventListener('click', () => scegliVista(!!on)); v.appendChild(b);
+    });
   }
-  d.dataset.cols = LEVELS[st.level].tools.length > 6 ? '2' : '1';
+  const seg = el('div','seg'); view.appendChild(seg);
+  const aiuto = (id, nome, titolo, acceso, fn) => {
+    const b = el('button', null, nome); b.type = 'button'; b.id = id; b.title = titolo;
+    b.setAttribute('aria-pressed', String(acceso)); b.addEventListener('click', () => { const on = fn(); if (on !== undefined) b.setAttribute('aria-pressed', String(on)); });
+    seg.appendChild(b);
+  };
+  aiuto('btnSnap', 'Aggancio', 'Aggancio automatico a muri, arredi e griglia (tieni premuto Alt per staccarlo)', opt.snap, () => { setSnap(!opt.snap); return opt.snap; });
+  aiuto('btnWallH', 'Muri alti', 'Muri alti come nella realtà, oppure bassi per vedere meglio la pianta', !st.editLow, () => { setEditLow(!st.editLow); return !st.editLow; });
+  if (st.level === 'pareti') aiuto('btnWallFurn', 'Arredi', 'Mostra gli arredi mentre modifichi i muri', st.wallFurn, () => { st.wallFurn = !st.wallFurn; updateLow(); return st.wallFurn; });
 }
+document.addEventListener('piantina:vista3', () => { const a = $('btnV3'), b = $('btnVAlto'); if (a && b){ a.setAttribute('aria-pressed', String(st.vista3)); b.setAttribute('aria-pressed', String(!st.vista3)); } });
 function setSnap(on){
-  opt.snap = on; $('optSnap').checked = on;
+  opt.snap = on;
   const b = $('btnSnap'); if (b) b.setAttribute('aria-pressed', String(on));
   flash(on ? 'Aggancio acceso: gli elementi si allineano a muri, arredi e griglia.' : 'Aggancio spento: movimenti liberi.');
 }
@@ -617,28 +659,40 @@ function buildDock(){
   st.level = LEVELS[l] ? l : 'arredi';
   const bar = $('levels');
   Object.keys(LEVELS).forEach((k, i) => {
+    if (k === 'arredi') return;                        /* gli arredi hanno la loro area */
     const b = el('button'); b.type = 'button'; b.dataset.level = k;
     b.title = LEVELS[k].n + ' (tasto ' + (i + 1) + ')';
     b.setAttribute('aria-pressed', String(k === st.level));
-    b.innerHTML = ICONS[k]; b.appendChild(el('span', null, LEVELS[k].n));
+    b.textContent = LEVELS[k].n;
     b.addEventListener('click', () => setLevel(k));
     bar.appendChild(b);
   });
   document.body.dataset.level = st.level;
   buildTools();
 }
-$('optSnap').addEventListener('change', e => setSnap(e.target.checked));
 $('optLink').addEventListener('change', e => { opt.link = e.target.checked; });
 
 /* ---------- interazione col puntatore ----------
    Col mouse: clic e trascina, anche in un colpo solo. Col dito lo stesso gesto serve anche a spostare la vista, quindi:
    un tocco sceglie, si trascina solo quello che è già scelto (o le sue maniglie), da ogni altro punto il dito sposta la vista. */
 const DISEGNA = ['wallE','wallI','rail','glazed','fence','run','floor'];
+/* il centro dell'elemento scelto; di una linea spezzata, il centro del tratto che parte da quella maniglia */
+function centro(it, h){
+  const l = getHandles(), i = l.indexOf(l.find(q => q.k === h.k)), b = it.type === 'rail' || it.type === 'run' ? [l[i], l[i ? i - 1 : 1] || l[i]] : l;
+  const xs = b.map(q => q.x), ys = b.map(q => q.y);
+  return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+}
 /* la maniglia dell'elemento scelto sotto il punto p */
 function manigliaIn(p, tol){
   /* toccando l'arredo scelto (o vicino, se è piccolo) lo si sposta: si ruota solo dal cerchio, che sta più in là */
   const it = selItem(), onSel = it && it.type === 'furn' && furnAt(p[0], p[1], tol).indexOf(st.sel.id) >= 0;
-  return getHandles().find(h => !(h.k === 'rot' && onSel) && Math.hypot(h.x - p[0], h.y - p[1]) <= tol * (h.k === 'rot' ? 1.1 : 1.3));
+  const vicina = getHandles().find(h => !(h.k === 'rot' && onSel) && Math.hypot(h.x - p[0], h.y - p[1]) <= tol * (h.k === 'rot' ? 1.1 : 1.3));
+  /* su un muro o una porta che sullo schermo sono corti le maniglie coprirebbero tutto: più vicino al centro che all'estremità si sposta */
+  if (vicina && vicina.k !== 'rot'){
+    const c = centro(it, vicina), piu = Math.hypot(vicina.x - c[0], vicina.y - c[1]);
+    if (Math.hypot(p[0] - c[0], p[1] - c[1]) < piu * .55) return undefined;
+  }
+  return vicina;
 }
 /* l'elemento scelto è sotto il punto p? */
 function sceltoIn(p, tol){
@@ -649,15 +703,74 @@ function sceltoIn(p, tol){
 }
 /* chiamata prima dei comandi della vista (main.js) */
 function ditoSposta(e){
+  if (st.editing && !pointers.size) st.colDito = e.pointerType !== 'mouse';
+  if (st.vista3 && st.editing){
+    /* in 3D chi trascina un mobile sposta il mobile, chi trascina il resto gira la vista */
+    if (!pointers.size){ preso3 = prendi3(e); controls.enableRotate = !preso3.mobile; controls.touches.ONE = THREE.TOUCH.ROTATE; }
+    return;
+  }
   if (e.pointerType !== 'touch') return;
   let vista = false;
   if (st.editing && !pointers.size && !DISEGNA.includes(st.tool)){
     touchPtr = true;
     const p = ground(e), tol = hitTol();
-    vista = !p || st.tool !== 'select' || !manigliaIn(p, tol) && !sceltoIn(p, tol);
+    vista = !p || st.tool === 'furn' && !suAnteprima(p, tol) || st.tool !== 'select' && st.tool !== 'furn' || st.tool === 'select' && !manigliaIn(p, tol) && !sceltoIn(p, tol);
   }
   controls.touches.ONE = vista ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;      /* in modifica la rotazione è spenta */
 }
+/* cosa si prende in 3D: l'anteprima, il cerchio per ruotare o un arredo. mobile: il trascinamento muove quello e non la vista */
+let preso3 = { mobile:false, q:null, h:null };
+function prendi3(e){
+  const mouse = e.pointerType === 'mouse', tol = hitTol(), p = suPiano(e, 0);
+  if (st.tool === 'furn') return { mobile:!mouse && !!p && suAnteprima(p, tol), q:null, h:null };
+  const q = sottoPuntatore(e, tol), scelto = !!q && !!st.sel && st.sel.id === q.id;
+  const h = !scelto && p && getHandles().find(k => Math.hypot(k.x - p[0], k.y - p[1]) <= tol * 1.1) || null;
+  return { mobile:!!h || !!q && (mouse || scelto), q, h };
+}
+function giu3(e, before){
+  const { mobile, q, h } = preso3;
+  /* un tocco sceglie (o toglie la scelta), un trascinamento da qui è la vista: la scelta resta */
+  if (!mobile){ st.drag = { kind:'tocco', q:q, cx:e.clientX, cy:e.clientY, moved:false }; return; }
+  if (!h) setSel({ type:'furn', id:q.id });
+  const orig = clone(selItem().obj), base = { before, cx:e.clientX, cy:e.clientY, armed:false, orig, g:NOG };
+  st.drag = h ? { ...base, kind:'handle', h, start:suPiano(e, 0) } : { ...base, kind:'move', quota:q.quota, start:suPiano(e, q.quota), F:obstacleFaces(), attached:[] };
+}
+
+/* ---------- il mobile del catalogo, prima di posarlo ----------
+   Col mouse l'anteprima segue il puntatore e un clic la posa. Col dito parte al centro della stanza: si trascina, o si tocca
+   dove la si vuole, e «Metti qui» la posa. */
+let girata = 0;
+/* un quadro o un pensile si indicano sul muro, all'altezza a cui stanno; il resto sul pavimento */
+const quotaPosa = t => { const z = FURN[t].z || 0; return z >= 1 ? z + FURN[t].h / 2 : 0; };
+const puntoPosa = e => st.vista3 ? suPiano(e, quotaPosa(st.furnType)) : ground(e);
+function anteprimaIn(p){
+  const d = FURN[st.furnType], o = { x:p[0], y:p[1], rot:girata, nuovo:true }, f = { id:'', type:st.furnType, x:p[0], y:p[1], rot:girata, w:d.w, d:d.d, h:d.h };
+  snapLines.length = 0; moveFurn(f, o, 0, 0, tolPx() * .8, obstacleFaces()); readout('');
+  mostraAnteprima(f); return f;
+}
+function suAnteprima(p, tol){
+  const f = st.anteprima; if (!f) return false;
+  const t = f.rot * Math.PI / 180, dx = p[0] - f.x, dy = p[1] - f.y;
+  return Math.abs(dx * Math.cos(t) + dy * Math.sin(t)) < f.w / S / 2 + tol && Math.abs(-dx * Math.sin(t) + dy * Math.cos(t)) < f.d / S / 2 + tol;
+}
+/** scelto un arredo nel catalogo: col dito l'anteprima compare subito */
+function scegliTipo(k){
+  st.furnType = k; girata = 0; mostraAnteprima(null); lega();
+  if (!touchPtr) return;
+  st.colDito = true;
+  const f = st.plan.floors.find(q => q.id === st.stanza), r = canvas.getBoundingClientRect();
+  if (f){ const xs = f.pts.map(p => p[0]), ys = f.pts.map(p => p[1]); anteprimaIn([(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]); return; }
+  const p = ground({ clientX:r.left + r.width / 2, clientY:r.top + (r.height - coperto()) / 2 }); if (p) anteprimaIn(p);
+}
+function posaAnteprima(){
+  const g = st.anteprima; if (!g) return;
+  const before = JSON.stringify(st.plan), f = { ...g, id:uid() };
+  st.plan.furniture.push(f); pushUndo(before); snapLines.length = 0; rebuild(); setTool('select'); setSel({ type:'furn', id:f.id }); controllaPosto();
+}
+function giraAnteprima(){ const f = st.anteprima; girata = (girata + 90) % 360; if (f){ f.rot = (f.rot + 90) % 360; lega(); mostraAnteprima(f); } }
+const annullaPosa = () => setTool('select');
+canvas.addEventListener('pointerleave', e => { if (st.anteprima && e.pointerType === 'mouse' && !st.drag){ snapLines.length = 0; mostraAnteprima(null); } });
+
 /* sceglie l'elemento sotto il punto p e si prepara a trascinarlo; se non c'è niente toglie la scelta */
 function afferra(p, tol, before, e){
   const allowed = LEVELS[st.level].types;
@@ -671,7 +784,7 @@ function afferra(p, tol, before, e){
     setSel(null);
     const other = hitTest(p[0], p[1], null);
     const lv = other && levelOf(other.type);
-    if (lv && lv !== st.level) flash('È ' + NAMES[other.type] + ': per modificarlo passa al livello ' + LEVELS[lv].n + ' (in alto).', 3200);
+    if (lv && lv !== st.level) flash('È ' + NAMES[other.type] + ': si modifica ' + (lv === 'arredi' ? 'in Arreda.' : st.area === 'progetta' ? 'scegliendo ' + LEVELS[lv].n + ' qui sopra.' : 'in Progetta › ' + LEVELS[lv].n + '.'), 3200);
     return;
   }
   setSel(hit);
@@ -697,6 +810,12 @@ function editorDown(e){
   if (wasTouch !== touchPtr) st.overlayDirty = true;
   const before = JSON.stringify(st.plan), tol = hitTol();
 
+  if (st.vista3 && st.tool === 'select'){ giu3(e, before); return; }
+  if (st.tool === 'furn'){
+    const q = puntoPosa(e); if (!q) return;
+    const g = st.anteprima; st.drag = st.colDito && g && suAnteprima(p, tol) ? { kind:'anteprima', start:q, orig:[g.x, g.y], cx:e.clientX, cy:e.clientY, armed:false } : { kind:'place', p:q, cx:e.clientX, cy:e.clientY, moved:false, before };
+    return;
+  }
   if (st.tool === 'select'){
     const h = manigliaIn(p, tol);
     if (h){
@@ -729,7 +848,13 @@ function editorDown(e){
 }
 
 function editorMove(e){
-  if (!st.editing || !st.drag) return;
+  if (!st.editing) return;
+  if (!st.drag && e.pointerType === 'mouse'){
+    if (st.tool === 'furn'){ freeMove = e.altKey; const q = puntoPosa(e); if (q) anteprimaIn(q); }
+    else if (LARGHE[st.tool]){ const q = ground(e), n = q && nuovaApertura(q, hitTol()), k = n && n.op ? n.w.id + JSON.stringify(n.op) : ''; if (k !== (st.nuova ? st.nuova.k : '')){ st.nuova = k ? { k, w:n.w, op:n.op } : null; st.overlayDirty = true; } }
+    else if (st.vista3 && st.tool === 'select') canvas.style.cursor = sottoPuntatore(e, hitTol()) ? 'grab' : 'default';
+  }
+  if (!st.drag) return;
   lastPtr = [e.clientX, e.clientY]; freeMove = e.altKey;
   if (st.drag.kind === 'place' || st.drag.kind === 'pick' || st.drag.kind === 'tocco'){ if (Math.hypot(e.clientX - st.drag.cx, e.clientY - st.drag.cy) > 8) st.drag.moved = true; return; }
   /* un piccolo tremolio del clic non sposta niente: serve un vero trascinamento */
@@ -740,6 +865,7 @@ function editorMove(e){
   const p = ground(e); if (!p) return;
   const tol = tolPx()*.8;
   snapLines.length = 0;
+  if (st.drag.kind === 'anteprima'){ const q = puntoPosa(e), d = st.drag; if (q) anteprimaIn([d.orig[0] + q[0] - d.start[0], d.orig[1] + q[1] - d.start[1]]); return; }
 
   if (st.drag.kind === 'draw'){
     const dr = st.draft, g = st.drag.g;
@@ -853,9 +979,12 @@ function editorUp(e, cancelled){
   if (!st.editing || !st.drag) return;
   if (cancelled){ cancelInteraction(true); return; }
   const d = st.drag; st.drag = null; snapLines.length = 0; readout('');
+  if (d.kind !== 'place' && d.kind !== 'anteprima') lega();
+  if (d.kind === 'anteprima'){ st.overlayDirty = true; return; }
   if (d.kind === 'move' && d.wasSel && !d.armed && st.stack){ pickInStack(1); return; }
   if (d.kind === 'tocco'){
     if (d.moved) return;
+    if (st.vista3){ setSel(d.q ? { type:'furn', id:d.q.id } : null); if (d.q) revealSel(); return; }
     afferra(d.p, hitTol(), null, e); st.drag = null; st.overlayDirty = true; refreshProps(); revealSel(); return;
   }
   if (d.kind === 'draw') return finishDraw(d);
@@ -884,7 +1013,7 @@ function revealSel(){
       return [r.left + (revV.x + 1) / 2 * r.width, r.top + (1 - revV.y) / 2 * r.height]; };
     const c = toScr(f.x, f.y), e = toScr(f.x + Math.max(f.w, f.d) / S / 2 + 6, f.y);
     const rad = Math.min(Math.abs(e[0] - c[0]), r.height / 5);
-    const lv = $('levels'), top = (lv && !lv.hidden ? lv.getBoundingClientRect().bottom : r.top) + 8, bot = sh.getBoundingClientRect().top - 8;
+    const top = r.top + 8, bot = r.bottom - coperto() - 8;
     if (bot - top < 80) return;
     const ty = clamp(c[1], Math.min(top + rad, (top + bot) / 2), Math.max(bot - rad, (top + bot) / 2));
     const tx = clamp(c[0], r.left + 8 + rad, r.right - 8 - rad);
@@ -941,7 +1070,7 @@ function finishDraw(d){
     /* resto nello strumento: si disegnano più muri di fila, partendo dalla fine del precedente */
     const w = { id:uid(), x1:Math.min(dr.x0,dr.x1), y1:Math.min(dr.y0,dr.y1), x2:Math.max(dr.x0,dr.x1), y2:Math.max(dr.y0,dr.y1), k:st.tool === 'wallE' ? 'e' : 'i', ops:[] };
     st.plan.walls.push(w); joinWalls([w.id]); st.plan = normalize(st.plan); pushUndo(before); rebuild();
-    flash('Muro di ' + fmtLen(len) + ' aggiunto. Trascina ancora per il prossimo, Esc o Seleziona per finire.', 3500);
+    flash('Muro di ' + fmtLen(len) + ' aggiunto. Trascina ancora per il prossimo, Esc o «Scegli e sposta» per finire.', 3500);
   } else {
     const r = { id:uid(), kind:st.tool === 'glazed' ? 'glazed' : st.tool === 'fence' ? 'fence' : 'rail', pts:[[dr.x0,dr.y0],[dr.x1,dr.y1]] };
     if (r.kind === 'glazed') r.pw = .5;
@@ -989,42 +1118,53 @@ function doPlace(d){
     st.plan.columns.push(c); pushUndo(before); rebuild(); setTool('select'); setSel({ type:'column', id:c.id }); return;
   }
   if (st.tool === 'furn'){
-    const dd = FURN[st.furnType];
-    const f = { id:uid(), type:st.furnType, x:p[0], y:p[1], rot:0, w:dd.w, d:dd.d, h:dd.h };
-    /* anche appena messo si appoggia al muro vicino, come quando lo trascini */
-    moveFurn(f, { x:p[0], y:p[1], rot:0 }, 0, 0, tol*.8, obstacleFaces());
-    snapLines.length = 0; readout('');
-    st.plan.furniture.push(f); pushUndo(before); rebuild(); setTool('select'); setSel({ type:'furn', id:f.id }); controllaPosto(); return;
+    anteprimaIn(p); if (!st.colDito) posaAnteprima();
+    return;
   }
   if (st.tool === 'label'){
     const l = { id:uid(), text:'Stanza', x:p[0], y:p[1], w:1.4, g:0 };
     st.plan.labels.push(l); pushUndo(before); rebuild(); setTool('select'); setSel({ type:'label', id:l.id }); return;
   }
   if (['door','win','pf','open'].indexOf(st.tool) < 0) return;
+  const n = nuovaApertura(p, tol); st.nuova = null;
+  if (!n){ flash('Clicca su un muro per inserirla.'); return; }
+  if (!n.op){ flash('In questo muro non c’è abbastanza spazio libero.'); return; }
+  n.w.ops.push(Object.assign({ id:uid() }, n.op));
+  pushUndo(before); rebuild(); setTool('select'); setSel({ type:'op', id:n.w.id, i:n.w.ops.length - 1 });
+}
+/* La porta o la finestra che si metterebbe toccando p: nel muro più vicino, nel posto libero più vicino. Si apre dalla parte
+   toccata e, se può, verso un muro e senza urtare niente. */
+const LARGHE = { door:20, win:28, pf:30, open:40 };
+function nuovaApertura(p, tol){
   let best = null, bd = Infinity;
   st.plan.walls.forEach(w => { const dd = segDist(p[0],p[1],w.x1,w.y1,w.x2,w.y2); if (dd <= wallT(w)/2 + tol*.8 && dd < bd){ bd = dd; best = w; } });
-  if (!best){ flash('Clicca su un muro per inserirla.'); return; }
-  const h = isH(best), a = h ? best.x1 : best.y1, b = h ? best.x2 : best.y2, c = h ? best.y1 : best.x1;
-  const def = { door:24, win:28, pf:30, open:40 }[st.tool], w = Math.min(def, b - a - 2);
-  if (w < 6){ flash('Il muro è troppo corto.'); return; }
-  let pos = h ? p[0] : p[1]; if (opt.snap) pos = Math.round(pos/GRID)*GRID;
-  pos = clamp(pos, a + w/2 + 1, b - w/2 - 1);
-  if (best.ops.some(o => Math.abs(o.p - pos) < (o.w + w)/2)){ flash('C’è già un’apertura in questo punto.'); return; }
-  const s = h ? (p[1] < c ? 1 : -1) : (p[0] > c ? 1 : -1);
-  best.ops.push({ id:uid(), p:pos, w:w, t:st.tool, s:s });
-  pushUndo(before); rebuild(); setSel({ type:'op', id:best.id, i:best.ops.length - 1 });
+  if (!best) return null;
+  const h = isH(best), a = h ? best.x1 : best.y1, b = h ? best.x2 : best.y2, c = h ? best.y1 : best.x1, w = Math.min(LARGHE[st.tool], b - a - 2);
+  let pos = h ? p[0] : p[1]; if (snapOn()) pos = Math.round(pos/GRID)*GRID;
+  const q = w < 6 ? null : postoApertura(best, null, w, clamp(pos, a + w/2 + 1, Math.max(a + w/2 + 1, b - w/2 - 1)));
+  if (q === null) return { w:best, op:null };
+  const op = /** @type {any} */ ({ p:q, w, t:st.tool, s:h ? (p[1] < c ? 1 : -1) : (p[0] > c ? 1 : -1) });
+  if (op.t === 'door'){
+    const g = opGaps(best, op), prove = [{ ...op }, { ...op, c:-1 }]; if (g.b - q < q - g.a) prove.reverse();      /* la cerniera dalla parte del muro più vicino */
+    return { w:best, op:prove.find(o => !urtiPorta(st.plan, best, o).length) || prove[0] };
+  }
+  return { w:best, op };
 }
 
 window.addEventListener('keydown', e => {
   if (e.key === 'Alt') freeMove = true;
-  if (!st.editing || typing(e.target)) return;
+  if (typing(e.target) || !st.plan || st.viewOnlyFile) return;
   const k = e.key, mod = e.ctrlKey || e.metaKey;
+  /* Annulla e Ripeti valgono ovunque, non solo mentre si modifica */
+  if (mod && !($('chiedi').hidden && $('dlg').hidden && $('foglio').hidden)) return;
   if (mod && k.toLowerCase() === 'z'){ e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
   if (mod && k.toLowerCase() === 'y'){ e.preventDefault(); redo(); return; }
+  if (!st.editing) return;
   if (mod && k.toLowerCase() === 'd'){ e.preventDefault(); duplicateSel(); return; }
   if (k === 'Delete' || k === 'Backspace'){ if (st.sel){ e.preventDefault(); deleteSel(); } return; }
   if (k === 'Escape'){ cancelInteraction(true); if (st.tool !== 'select') setTool('select'); else setSel(null); return; }
   if (!mod && !e.altKey && k >= '1' && k <= '4'){ setLevel(Object.keys(LEVELS)[+k - 1]); return; }
+  if (!mod && (k === 'r' || k === 'R') && st.anteprima){ giraAnteprima(); return; }
   if (!mod && (k === 'r' || k === 'R')){ const it = selItem(); if (it && it.type === 'furn'){ mutate(() => { it.obj.rot = (it.obj.rot + 90) % 360; }); controllaPosto(); } return; }
   if (k.indexOf('Arrow') === 0 && st.sel){
     e.preventDefault();
@@ -1042,19 +1182,19 @@ function setEditing(on){
   if (on && st.cmpId) setCompare(null);
   document.querySelectorAll('.edit-only').forEach((/** @type {HTMLElement} */ e) => { e.hidden = !on; });
   document.body.dataset.editing = on ? '1' : '0';
-  $('btnEdit').setAttribute('aria-pressed', String(on));
-  $('editLbl').textContent = on ? 'Fine' : 'Modifica';
+  $('vista').hidden = on;
+  st.extra = null; st.scheda = false;
+  st.area = !on ? 'casa' : st.level === 'arredi' ? 'arreda' : 'progetta';
   if (on){
     setMode('plan');                                   /* reinquadro anche se ero già in Pianta: ora ci sono barra e strumenti */
     controls.enableRotate = false;
     setLevel(st.level);
   } else {
-    controls.enableRotate = true;
+    controls.enableRotate = true; chiudiVista(); mostraAnteprima(null); lega(); ridaiStrati();
     st.sel = null; st.draft = null; st.drag = null; pointers.clear(); canvas.style.cursor = ''; snapLines.length = 0; readout('');
-    flushSave();                                       /* premendo Fine le modifiche sono già al sicuro */
+    flushSave();                                       /* uscendo le modifiche sono già al sicuro */
   }
-  updateLow(); st.overlayDirty = true; refreshProps(); histBtns();
+  updateLow(); st.overlayDirty = true; refreshProps(); aggiorna(); histBtns();
 }
-$('btnEdit').addEventListener('click', () => setEditing(!st.editing));
 
-export { GRID, LEVEL_TIPS, TIPS, buildDock, clearTxt, clearances, controllaPosto, deleteSel, duplicateSel, ditoSposta, editorDown, editorMove, editorUp, flash, fmtLen, furnHalf, getHandles, ground, histBtns, hitTestWall, misuraArredo, mutate, obstacleFaces, opt, pushUndo, revealSel, rightAngle, selItem, selectStacked, setEditing, setSel, setTool, snapLines, splitRail, tolPx, validateSel, wallGaps };
+export { GRID, annullaPosa, attorno, giraAnteprima, posaAnteprima, scegliTipo, cambiaTipo, giaMio, spazioAttorno, LEVEL_TIPS, TIPS, buildDock, clearTxt, clearances, controllaPosto, deleteSel, duplicateSel, ditoSposta, editorDown, editorMove, editorUp, flash, fmtLen, furnHalf, getHandles, ground, histBtns, hitTestWall, misuraArredo, mutate, nuovaApertura, obstacleFaces, opGaps, opt, pushUndo, revealSel, rightAngle, selItem, selectStacked, setEditing, setLevel, setSel, setTool, snapLines, splitRail, tolPx, validateSel, wallGaps };

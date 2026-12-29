@@ -6,6 +6,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { $, CX, CY, H, HEAD, S, X, Z, clamp, pointInPoly, polyArea, st } from './core.js';
+import { cssVar } from './dom.js';
 import { MAING, camera, hemi, renderer, resize, scene, stage, sun } from './scene.js';
 import { GLOSSY, glassMat } from './materials.js';
 import { FURN, GLOW } from './furniture.js';
@@ -130,40 +131,6 @@ function refreshEnv(force){
   if (old) old.dispose();
 }
 
-/* Il cielo di adesso come immagine equirettangolare ad alta dinamica (pixel in memoria), senza il disco del
-   sole (il sole è la luce direzionale): serve alla Foto realistica (foto.js), che vuole un ambiente vero e
-   non quello prefiltrato del PMREM, e ne legge i pixel per scegliere da dove arriva più luce. */
-function skyEquirect(w){
-  w = w || 512; const h = w / 2;
-  refreshEnv(true);
-  const cubeRT = new THREE.WebGLCubeRenderTarget(256, { type:THREE.HalfFloatType });
-  const u = envSky.material.uniforms, disc = u.showSunDisc ? u.showSunDisc.value : 1;
-  if (u.showSunDisc) u.showSunDisc.value = 0;
-  new THREE.CubeCamera(0.1, 200, cubeRT).update(renderer, envScene);
-  if (u.showSunDisc) u.showSunDisc.value = disc;
-  /* dalla cube map all'equirettangolare, con la stessa convenzione di three (equirectUv) */
-  const rt = new THREE.WebGLRenderTarget(w, h, { type:THREE.FloatType, depthBuffer:false });
-  const mat = new THREE.ShaderMaterial({
-    uniforms:{ cube:{ value:cubeRT.texture } },
-    vertexShader:'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-    fragmentShader:`uniform samplerCube cube; varying vec2 vUv;
-      void main(){ float phi = (vUv.x - .5) * 6.2831853, th = (vUv.y - .5) * 3.1415927;
-        vec3 d = vec3(cos(th) * cos(phi), sin(th), cos(th) * sin(phi));
-        gl_FragColor = vec4(textureCube(cube, d).rgb, 1.); }`,
-    depthTest:false, depthWrite:false
-  });
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat), qs = new THREE.Scene(); qs.add(quad);
-  const oldRT = renderer.getRenderTarget();
-  renderer.setRenderTarget(rt); renderer.render(qs, camera); renderer.setRenderTarget(oldRT);
-  const data = new Float32Array(w * h * 4);
-  renderer.readRenderTargetPixels(rt, 0, 0, w, h, data);
-  rt.dispose(); cubeRT.dispose(); mat.dispose(); quad.geometry.dispose();
-  const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.FloatType);
-  t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.LinearSRGBColorSpace;
-  t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
-  return t;
-}
-
 /* ------------------------- Luci di casa ------------------------- */
 const roomLights = new THREE.Group();
 scene.add(roomLights);
@@ -278,7 +245,7 @@ function roomWindows(f){
     [-1, 1].forEach(sg => {
       const nx = h ? 0 : sg, ny = h ? sg : 0;
       if (pointInPoly(cx + nx * 12, cy + ny * 12, f.pts) && !pointInPoly(cx - nx * 12, cy - ny * 12, f.pts))
-        out.push({ cx, cy, nx, ny, w:o.w * S, pf:o.t === 'pf' });
+        out.push({ cx, cy, nx, ny, w:o.w * S, pf:o.t === 'pf', chiuso:o.os ? (o.oa || 0) / 100 * (o.os === 'tap' ? .97 : .8) : 0 });
     });
   }));
   return out.sort((a, b) => b.w - a.w).slice(0, 2);
@@ -301,7 +268,7 @@ function puntaFinestre(f){
 function forzaFinestre(day){
   winLights.forEach(l => { const r = l.userData.r;
     l.userData.piena = r ? day * 90 * clamp(r.w / 1.2, .6, 1.8) * (r.pf ? 1.25 : 1) : 0;
-    l.userData.pienaB = r ? day * 1.5 * clamp(r.w / 1.2, .6, 1.5) : 0; });
+    l.userData.pienaB = r ? day * 1.5 * clamp(r.w / 1.2, .6, 1.5) * (1 - r.chiuso) : 0; });
 }
 function updateWinLights(day, dt){
   const q = QUALITY[amb.quality], on = st.mode === 'walk' && !st.editing && q.winShadow > 0 && day > 0.02;
@@ -518,10 +485,10 @@ function applyAmbLook(){
   skyU.rayleigh.value = 1.2 + low * 2.4;
   skyU.turbidity.value = 3.5 + low * 7;
   skyU.mieCoefficient.value = 0.004 + low * 0.006;
-  sky.visible = el > -10;
+  sky.visible = !st.vuoto && el > -10;
   nightMat.uniforms.uFade.value = 1 - smooth(-9, 1, el);
   /* di giorno la cupola delle stelle è trasparente: non la disegno (era uno shader su ogni pixel dello sfondo) */
-  nightDome.visible = nightMat.uniforms.uFade.value > 0.001;
+  nightDome.visible = !st.vuoto && nightMat.uniforms.uFade.value > 0.001;
   /* luce diffusa */
   C1.set('#dce8f6'); C2.set('#ffd0a8');
   hemi.color.copy(C1).lerp(C2, low * 0.6).lerp(new THREE.Color('#3a4f7a'), 1 - day);
@@ -536,6 +503,7 @@ function applyAmbLook(){
   /* nebbia del colore dell’orizzonte */
   C1.set('#c9d8e6'); C2.set('#e7b48c'); FOGC.copy(C1).lerp(C2, low * day).lerp(new THREE.Color('#0b111d'), 1 - day);
   scene.fog.color.copy(FOGC);
+  aggiornaFondo();
   /* luci di casa */
   const k = amb.lights === 'on' ? 1 : amb.lights === 'off' ? 0 : 1 - smooth(-3, 7, el);
   roomLights.children.forEach((/** @type {any} */ l) => { l.intensity = l.userData.base * k; });
@@ -552,6 +520,26 @@ function applyAmbLook(){
   return el;
 }
 
+/* Senza il quartiere intorno la casa sta su un fondo di colore pieno, quello dell'interfaccia: chiaro di giorno, scuro di notte.
+   Con la post-produzione anche il fondo passa dal tone mapping, che lo scurirebbe: gli do il colore che, dopo, diventa quello giusto. */
+const fondo = new THREE.Color(), fondoPost = new THREE.Color(), FONDO_NOTTE = new THREE.Color('#0f1512');
+function neutro(c){      /* NeutralToneMapping di three.js */
+  const S0 = .76, m = Math.min(...c), o = m < .08 ? m - 6.25 * m * m : .04, v = c.map(x => x - o), p = Math.max(...v);
+  if (p < S0) return v;
+  const d = 1 - S0, n = 1 - d * d / (p + d - S0), g = 1 - 1 / (.15 * (p - n) + 1);
+  return v.map(x => x * n / p * (1 - g) + n * g);
+}
+function aggiornaFondo(){
+  if (!st.vuoto){ scene.background = null; return; }
+  fondo.set(cssVar('--intonaco') || '#f0f2f0').lerp(FONDO_NOTTE, ambState.night);
+  scene.background = fondo; scene.fog.color.copy(fondo);
+  const vuole = fondo.toArray(); let c = vuole.slice();
+  for (let i = 0; i < 40; i++){ const h = neutro(c.map(x => x * expBase)); c = c.map((x, k) => Math.max(0, x + (vuole[k] - h[k]) * .8)); }
+  fondoPost.fromArray(c);
+}
+/* cambio di tema chiaro/scuro */
+function temaCambiato(){ lastLook = ''; st.redraw = Math.max(st.redraw, 10); }
+
 /* ------------------------- Un fotogramma ------------------------- */
 let wallsScale = 1, wasEditing = false, confronto = false;
 function ambFrame(dt){
@@ -563,7 +551,7 @@ function ambFrame(dt){
     amb.hour = hourFrom + (hourTarget - hourFrom) * k;
     listeners.forEach(f => f());
   }
-  const look = amb.hour.toFixed(3) + amb.season + amb.north + amb.lights + amb.quality;
+  const look = amb.hour.toFixed(3) + amb.season + amb.north + amb.lights + amb.quality + st.vuoto;
   if (look !== lastLook){ lastLook = look; applyAmbLook(); }      /* applyAmbLook aggiorna già i riflessi del cielo */
   aggiornaStanza(dt); updateWinLights(ambState.day, dt); nearShadowLights(dt); updateIndoor(dt); updateWalkShadows();
   nightMat.uniforms.uTime.value += dt;
@@ -587,8 +575,7 @@ function ambFrame(dt){
   ombreLampade();
 }
 /* In passeggiata, con il soffitto, la stanza si illumina e si riflette con la sua sonda (riflessi.js) e il pavimento
-   lucido fa da specchio. Vale solo mentre disegno: subito dopo torna l'ambiente del cielo, quello che usano le altre viste
-   e la Foto realistica. */
+   lucido fa da specchio. Vale solo mentre disegno: subito dopo torna l'ambiente del cielo, quello che usano le altre viste. */
 const SONDA = { soffusa:.1, cielo:.45 };      /* quanta luce diffusa finta resta in casa (del soffitto e del cielo): il resto lo dà la sonda */
 const chiaveLuce = () => [st.rev, st.matRev || 0, amb.hour.toFixed(2), amb.season, amb.north, amb.lights, amb.quality, st.showFurn, amb.context].join('|');
 /* Fermi in passeggiata, senza niente da ridisegnare: preparo un pezzo per volta i riflessi delle stanze vicine. Le luci delle
@@ -663,22 +650,12 @@ const livelloFluidita = () => fluidita.livello;
 
 function renderView(){
   const torna = preparaRiflessi();
-  if (composer && QUALITY[amb.quality].post && !st.editing){ aoPass.enabled = !st.fastMotion; composer.render(); }
+  if (composer && QUALITY[amb.quality].post && !st.editing){ aoPass.enabled = !st.fastMotion; if (st.vuoto) scene.background = fondoPost; composer.render(); if (st.vuoto) scene.background = fondo; }
   else renderer.render(scene, camera);
   if (torna) torna();
 }
 
 /* ------------------------- Pannello "Luce" ------------------------- */
-const apanel = $('apanel'), btnAmb = $('btnAmb');
-function toggleAmb(open){
-  apanel.hidden = !open; btnAmb.setAttribute('aria-expanded', String(open));
-  if (open){ const mp = $('menu'); if (mp && !mp.hidden) $('btnMenu').click(); }
-}
-btnAmb.addEventListener('click', e => { e.stopPropagation(); toggleAmb(apanel.hidden); });
-document.addEventListener('pointerdown', e => {
-  if (!apanel.hidden && !apanel.contains(e.target) && !btnAmb.contains(e.target)) toggleAmb(false);
-});
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !apanel.hidden) toggleAmb(false); });
 function bindSeg(id, attr, fn){
   $(id).querySelectorAll('button').forEach(b => b.addEventListener('click', () => fn(b.dataset[attr])));
 }
@@ -688,7 +665,6 @@ bindSeg('ambQ', 'q', setQuality);
 bindSeg('ambLights', 'lights', setLights);
 $('ambRange').addEventListener('input', e => { amb.preset = 'custom'; setHour(+e.target.value, false); });
 $('ambNorth').addEventListener('input', e => setNorth(+e.target.value));
-const TOD_ICON = { giorno:'#i-sun', tramonto:'#i-sunset', notte:'#i-moon' };
 function syncAmbUi(){
   const p = presetOf(hourT < 1 ? hourTarget : amb.hour);
   document.querySelectorAll('[data-tod]').forEach((/** @type {HTMLElement} */ b) => b.setAttribute('aria-pressed', String(b.dataset.tod === p)));
@@ -699,8 +675,6 @@ function syncAmbUi(){
   $('ambHour').textContent = fmtHour(amb.hour);
   $('ambNorth').value = amb.north; $('ambNorthV').textContent = (amb.north > 0 ? '+' : '') + amb.north + '°';
   $('ambSunset').textContent = 'Tramonto alle ' + fmtHour(sunsetHour(amb.season));
-  btnAmb.querySelector('use').setAttribute('href', TOD_ICON[p]);
-  btnAmb.querySelector('.vl').textContent = p === 'giorno' ? 'Giorno' : p === 'tramonto' ? 'Tramonto' : 'Notte';
 }
 onAmbChange(syncAmbUi);
 
@@ -709,4 +683,4 @@ function initAmbiente(){
   syncAmbUi();
 }
 
-export { SEASONS, amb, ambFrame, ambState, densita, initAmbiente, livelloFluidita, preparaIntanto, prewarm, renderView, rimbalzo, setHour, skyEquirect, sunAt, sunVec, sunsetHour, tempoFotogramma };
+export { SEASONS, amb, ambFrame, ambState, densita, initAmbiente, livelloFluidita, preparaIntanto, prewarm, renderView, rimbalzo, setHour, sunAt, sunVec, sunsetHour, temaCambiato, tempoFotogramma };

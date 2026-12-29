@@ -52,7 +52,7 @@ export async function apri(env, schermo, { qualita = 'bassa', errori } = {}){
     const m = r.request().url().match(/three@[^/]+\/(.*)$/), f = path.join(THREE_DIR, m[1]);
     if (fs.existsSync(f)) r.fulfill({ path:f, contentType:'text/javascript' }); else r.abort();
   });
-  /* il font vero (Figtree) da Google Fonts: con il font di riserva del sistema le misure dei testi cambiano
+  /* il font vero (Archivo) è nel progetto: con il font di riserva del sistema le misure dei testi cambiano
      da una macchina all'altra e il controllo dei testi tagliati non sarebbe affidabile */
   await ctx.addInitScript(q => { try { localStorage.setItem('piantina-ambiente', JSON.stringify({ quality:q, v:2 })); } catch(e){} }, qualita);
   ctx.setDefaultTimeout(90000);      /* vale anche per le schede aperte dopo: su una macchina lenta 30 secondi non bastano */

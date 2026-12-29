@@ -1,7 +1,9 @@
 import { $, st } from './core.js';
 import { annullaDomanda } from './dom.js';
-import { setEditing, setSel, setTool } from './editor.js';
-import { setCompare, toggleMenu, toggleVar } from './variants.js';
+import { setSel, setTool } from './editor.js';
+import { setCompare } from './variants.js';
+import { vaiArea } from './aree.js';
+import { apri } from './pannello.js';
 import { interrompi } from './velocita.js';
 import { setMode } from './views.js';
 
@@ -15,22 +17,16 @@ const LIVELLI = [
   [() => aperto('chiedi'), annullaDomanda],
   [() => st.velocita, () => interrompi()],
   [() => aperto('velor'), preme('velochiudi')],
-  [() => st.foto, preme('fotoExit')],
   [() => aperto('dlg'), preme('dlgclose')],
   [() => aperto('qty'), preme('qtyclose')],
-  [() => aperto('spesa'), preme('spesaclose')],
-  [() => aperto('home'), preme('hclose')],
-  [() => aperto('menu'), () => toggleMenu(false)],
-  [() => aperto('vpanel'), () => toggleVar(false)],
-  [() => aperto('sysmenu'), preme('btnSys')],
-  [() => aperto('apanel'), preme('btnAmb')],
-  [() => st.pano, preme('panoExit')],
+  [() => aperto('foglio'), preme('fogliochiudi')],
+  [() => !!st.extra, () => apri(null)],
   [() => !!st.cmpId, () => setCompare(null)],
   [() => st.editing && st.tool !== 'select', () => setTool('select')],
   [() => st.editing && !!st.sel, () => setSel(null)],
-  [() => st.editing, () => setEditing(false)],
+  [() => st.area === 'arreda' && !!st.stanza, preme('artutte')],
+  [() => st.area !== 'casa', () => vaiArea('casa')],
   [() => aperto('rcard'), preme('rcclose')],
-  [() => aperto('mpanel'), preme('mclose')],
   [() => st.mode === 'walk', () => setMode('orbit')]
 ];
 const inCima = () => LIVELLI.find(l => l[0]());

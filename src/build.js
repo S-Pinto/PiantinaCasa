@@ -1,14 +1,15 @@
 import * as THREE from 'three';
-import { H, HEAD, S, SILL, WELL, X, Z, clamp, pointInPoly, st } from './core.js';
+import { H, S, WELL, X, Z, clamp, pointInPoly, sopraAp, sottoAp, st } from './core.js';
 import { CMPG, MAING, labelsG, staticG } from './scene.js';
 import { TEXDEF, toTex } from './textures.js';
-import { FLOORS, doorColorMat, doorMat, finishMat, finishMatD, flatMat, floorMatFor, frameMatFor, glassMat, mat, parSide, parTop, stairMat, tileOf, wallMatsFor, wallTop } from './materials.js';
+import { FLOORS, finishMat, finishMatD, flatMat, floorMatFor, glassMat, infissoMat, mat, parSide, parTop, stairMat, tileOf, wallMatsFor, wallTop } from './materials.js';
 import { FURN, furnOptions, separateFaces } from './furniture.js';
 import { isH, variantPlan, wallRenderEnds, wallT } from './model.js';
-import { railThick } from './stanze.js';
+import { nomeScritta, railThick } from './stanze.js';
 import { syncVariants } from './variants.js';
 import { mergeDeep, mergeStatic } from './prestazioni.js';
 import { rebuildSys } from './impianti.js';
+import { costruisciPorta, svuotaPorte } from './porte.js';
 import { raggioArredo } from './cammino.js';
 
 /* ------------------------- Utilità di costruzione ------------------------- */
@@ -143,43 +144,21 @@ function buildWall(w, eps){
   const dentro = (lo,hi) => [Math.max(ends[0], lo - .25), Math.min(ends[1], hi + .25)];
   const lintel = (lo,hi,h0,h1) => { const [p,q] = dentro(lo,hi); part(p,q,h0,h1,t,wm,'nocol',NESSUNA); };
 
-  /* telaio con n ante: un montante fra un’anta e l’altra */
-  const frame = (lo,hi,h0,h1,n,frameMat) => {
-    /* montanti 2 mm dentro la faccia dei traversi: alla pari, negli angoli in alto e in basso si contendevano gli stessi pixel */
-    const ft = 3, fm = 2.9, fw = 1.6;
-    part(lo,lo+fw,h0,h1,fm,frameMat,false);
-    part(hi-fw,hi,h0,h1,fm,frameMat,false);
-    part(lo,hi,h1-0.05,h1,ft,frameMat,false);
-    if (h0 > 0) part(lo,hi,h0,h0+0.05,ft,frameMat,false);
-    for (let k=1; k<n; k++){ const q = lo + k*(hi-lo)/n; part(q-fw/2,q+fw/2,h0,h1,fm,frameMat,false); }
-    if (horiz) box(lo+fw,hi-fw,c-0.35,c+0.35,h0,h1,glassMat,wallsG,false,false);
-    else box(c-0.35,c+0.35,lo+fw,hi-fw,h0,h1,glassMat,wallsG,false,false);
-  };
-  const leaf = o => {
-    const lw = (o.hi - o.lo) * S - 0.03;
-    const grp = new THREE.Group();
-    let geo, off;
-    if (horiz){ geo = new THREE.BoxGeometry(lw, 2.05, 0.04); off = [lw/2, 1.025, 0]; grp.position.set(X(o.lo), 0, Z(c)); }
-    else      { geo = new THREE.BoxGeometry(0.04, 2.05, lw); off = [0, 1.025, lw/2]; grp.position.set(X(c), 0, Z(o.lo)); }
-    const m = new THREE.Mesh(geo, o.col ? doorColorMat(o.col) : doorMat);
-    m.position.set(off[0], off[1], off[2]); m.castShadow = true; m.receiveShadow = true;
-    grp.add(m); grp.rotation.y = 1.25 * (o.s || 1);
-    wallsG.add(grp);
-  };
-
-  /* tratto pieno fra due aperture (o le estremità): la testa verso un'apertura si vede solo dove c'è il vano */
-  const vano = o => o.t === 'win' ? [SILL, HEAD] : [0, HEAD];
+  /* tratto pieno fra due aperture (o le estremità): la testa verso un'apertura si vede solo dove c'è il vano, e non
+     nelle porte: lì la copre lo stipite, e vista di taglio lo bucava con una riga chiara che lampeggiava */
+  const vano = o => [sottoAp(o), sopraAp(o)];
   const pieno = (lo,hi,prima,dopo) => {
     solidPiece(lo, hi, 0, H, { a:!prima && (lo > ends[0] || libera[0]), b:!dopo && (hi < ends[1] || libera[1]) });
-    if (hi - lo > 0.01) [prima, dopo].forEach((o, i) => { if (o) part(lo, hi, ...vano(o), t, wm, 'nocol', { a:!i, b:!!i, sole:true }); });
+    if (hi - lo > 0.01) [prima, dopo].forEach((o, i) => { if (o && o.t !== 'door') part(lo, hi, ...vano(o), t, wm, 'nocol', { a:!i, b:!!i, sole:true }); });
   };
   let cur = ends[0], prima = null;
-  iv.forEach(o => {
+  iv.forEach((o, i) => {
+    const su = sopraAp(o), giu = sottoAp(o), sp = [(o.lo - (i ? iv[i - 1].hi : a)) * S, ((i < iv.length - 1 ? iv[i + 1].lo : b) - o.hi) * S];
     pieno(cur, o.lo, prima, o);
     cur = o.hi; prima = o;
-    if (o.t === 'win'){ const [p,q] = dentro(o.lo, o.hi); solidPiece(p, q, 0, SILL, NESSUNA); lintel(o.lo, o.hi, HEAD, H); frame(o.lo, o.hi, SILL, HEAD, paneCount(o), frameMatFor(o.fc)); }
-    else if (o.t === 'pf'){ lintel(o.lo, o.hi, HEAD, H); frame(o.lo, o.hi, 0, HEAD, paneCount(o), frameMatFor(o.fc)); }
-    else if (o.t === 'door'){ lintel(o.lo, o.hi, HEAD, H); leaf(o); }
+    if (o.t === 'win'){ const [p,q] = dentro(o.lo, o.hi); solidPiece(p, q, 0, giu, NESSUNA); lintel(o.lo, o.hi, su, H); costruisciPorta(o, horiz, c, t + eps, wallsG, paneCount(o), sp); }
+    else if (o.t === 'pf'){ lintel(o.lo, o.hi, su, H); costruisciPorta(o, horiz, c, t + eps, wallsG, paneCount(o), sp); }
+    else if (o.t === 'door'){ lintel(o.lo, o.hi, su, H); costruisciPorta(o, horiz, c, t + eps, wallsG, 1, sp); }
     else if (o.t === 'lift'){
       /* porta dell'ascensore: due ante d'acciaio scorrevoli, chiuse, con cornice e pulsantiera */
       const lh = 2.1, fw = 1.6;
@@ -191,7 +170,7 @@ function buildWall(w, eps){
       const m = (o.lo + o.hi) / 2; part(m - 0.12, m + 0.12, 0.02, lh, 2.6, liftFrame, false);
       const bx = o.hi + 2.2; if (bx + 1.5 < b) part(bx, bx + 1.5, 1.0, 1.3, t + 0.8, liftFrame, false);
     }
-    else { lintel(o.lo, o.hi, HEAD, H); }
+    else { lintel(o.lo, o.hi, su, H); }
   });
   pieno(cur, ends[1], prima, null);
 }
@@ -290,7 +269,7 @@ function buildRail(r){
       buildFence(r, a, b, horiz);
     } else if (r.kind === 'glazed'){
       const sill = 0.9, pitchPx = clamp(r.pw || 1.6, .2, 4) / S;      /* r.pw = larghezza di ogni vetro in metri */
-      const [lo, hi] = railSpan(r, i, horiz), frameMat = frameMatFor(r.fc);
+      const [lo, hi] = railSpan(r, i, horiz), frameMat = infissoMat(r), fuv = r.fn ? 1 : 0;
       const c = horiz ? a[1] : a[0];
       const put = (p,q,h0,h1,th,m,cast,recv,uv) => horiz
         ? box(p,q,c-th/2,c+th/2,h0,h1,m,wallsG,cast,recv,uv) : box(c-th/2,c+th/2,p,q,h0,h1,m,wallsG,cast,recv,uv);
@@ -299,17 +278,17 @@ function buildRail(r){
       const u = glazedUpperSpan(r, i, horiz), ul = u.lo, uh = u.hi;
       /* il vetro si ferma 2 mm prima del montante d'angolo: faccia contro faccia sfarfallava */
       put(ul + (u.cLo !== null ? .05 : 0), uh - (u.cHi !== null ? .05 : 0), sill, H, 0.7, glassMat, false, false);
-      put(ul,uh,sill,sill+0.05,3,frameMat,false,true);
-      put(ul,uh,H-0.06,H,3,frameMat,false,true);
+      put(ul,uh,sill,sill+0.05,3,frameMat,false,true,fuv);
+      put(ul,uh,H-0.06,H,3,frameMat,false,true,fuv);
       /* montante d’angolo: lo mette solo il tratto orizzontale, centrato sul punto d’incontro */
-      if (horiz) [u.cLo, u.cHi].forEach(q => { if (q !== null) put(q-GLAZE_POST/2,q+GLAZE_POST/2,sill,H,GLAZE_POST,frameMat,false,true); });
+      if (horiz) [u.cLo, u.cHi].forEach(q => { if (q !== null) put(q-GLAZE_POST/2,q+GLAZE_POST/2,sill,H,GLAZE_POST,frameMat,false,true,fuv); });
       const n = Math.max(1, Math.round((uh-ul)/pitchPx));
       for (let k=0; k<=n; k++){
         if ((k === 0 && u.cLo !== null) || (k === n && u.cHi !== null)) continue;
         const q = ul + k*(uh-ul)/n;
         /* i montanti si tagliano solo verso il montante d'angolo; agli altri estremi sporgono come prima
            (tagliati a filo, la loro testa coincideva con quella del vetro e sfarfallava) */
-        put(u.cLo !== null ? Math.max(ul, q-0.8) : q-0.8, u.cHi !== null ? Math.min(uh, q+0.8) : q+0.8, sill, H, 2.9, frameMat, false, true);      /* 2 mm dentro i traversi, come in frame() */
+        put(u.cLo !== null ? Math.max(ul, q-0.8) : q-0.8, u.cHi !== null ? Math.min(uh, q+0.8) : q+0.8, sill, H, 2.9, frameMat, false, true, fuv);      /* 2 mm dentro i traversi, come in frame() */
       }
     } else {
       const [lo, hi] = railSpan(r, i, horiz);
@@ -372,11 +351,12 @@ function labelTexture(text, color){
   if (labelTexCache[key]) return labelTexCache[key];
   const cv = document.createElement('canvas'); cv.width = 768; cv.height = 192;
   const cx = cv.getContext('2d');
-  let size = 84; cx.font = '700 ' + size + 'px Figtree, system-ui, sans-serif';
-  while (cx.measureText(text).width > 730 && size > 20){ size -= 4; cx.font = '700 ' + size + 'px Figtree, system-ui, sans-serif'; }
+  let size = 84; cx.font = '700 ' + size + 'px Archivo, system-ui, sans-serif';
+  while (cx.measureText(text).width > 730 && size > 20){ size -= 4; cx.font = '700 ' + size + 'px Archivo, system-ui, sans-serif'; }
   cx.textAlign = 'center'; cx.textBaseline = 'middle';
-  if (!/^rgba\(244/.test(color)){      /* alone chiaro: il nome si legge anche sul parquet scuro */
-    cx.lineJoin = 'round'; cx.lineWidth = size * 0.16; cx.strokeStyle = 'rgba(255,255,255,.75)'; cx.strokeText(text, cv.width/2, cv.height/2 + 4);
+  if (!/^rgba\(244/.test(color)){      /* cartellino bianco come quelli in 3D: il nome si legge anche sul parquet scuro */
+    const w = Math.min(764, cx.measureText(text).width + size * .7), h = size * 1.5;
+    cx.fillStyle = 'rgba(255,255,255,.9)'; cx.beginPath(); cx.roundRect((cv.width - w) / 2, (cv.height - h) / 2, w, h, size * .18); cx.fill();
   }
   cx.fillStyle = color; cx.fillText(text, cv.width/2, cv.height/2 + 4);
   const tx = new THREE.CanvasTexture(cv);
@@ -388,7 +368,7 @@ function buildLabel(l){
   if (!l.text) return;
   const color = l.g ? 'rgba(244,246,248,.9)' : 'rgba(36,46,58,.92)';
   const wm = labelWpx(l) * S;
-  const m = new THREE.MeshBasicMaterial({ map:labelTexture(l.text, color), transparent:true, depthWrite:false });
+  const m = new THREE.MeshBasicMaterial({ map:labelTexture(l.g ? l.text : nomeScritta(l), color), transparent:true, depthWrite:false });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wm, wm*0.25), m);
   mesh.rotation.set(-Math.PI/2, 0, 0);
   mesh.position.set(X(l.x), l.g ? 0.0 : 0.085, Z(l.y));
@@ -421,12 +401,14 @@ function hoodOver(f){
 }
 function buildFurn(f, noCollide){
   const d = FURN[f.type]; if (!d) return;
-  const g = new THREE.Group();
-  d.draw(g, f.w, f.d, f.h, f.col || d.c, f.col2 || d.c2, Object.assign(furnOptions(f), d.hob ? { cappa:hoodOver(f) } : {}));
-  separateFaces(g);
-  g.position.set(X(f.x), floorElev(f.x, f.y) + (d.z || 0), Z(f.y));
-  g.rotation.y = -f.rot * Math.PI / 180;
-  furnG.add(g);
+  if (!st.nascosti || !st.nascosti.has(f.id)){
+    const g = new THREE.Group();
+    d.draw(g, f.w, f.d, f.h, f.col || d.c, f.col2 || d.c2, Object.assign(furnOptions(f), d.hob ? { cappa:hoodOver(f) } : {}));
+    separateFaces(g);
+    g.position.set(X(f.x), floorElev(f.x, f.y) + (d.z || 0), Z(f.y));
+    g.rotation.y = -f.rot * Math.PI / 180;
+    furnG.add(g);
+  }
   if (!noCollide && f.h >= 0.1 && !(d.z && d.z >= 0.9)){
     const th = f.rot * Math.PI / 180, c = Math.abs(Math.cos(th)), s = Math.abs(Math.sin(th));
     const hx = (f.w * c + f.d * s) / 2 / S, hy = (f.w * s + f.d * c) / 2 / S;
@@ -435,7 +417,7 @@ function buildFurn(f, noCollide){
 }
 
 function rebuild(){
-  clearGroup(floorsG); clearGroup(wallsG); clearGroup(labelsG, true); clearGroup(furnG);
+  svuotaPorte(); clearGroup(floorsG); clearGroup(wallsG); clearGroup(labelsG, true); clearGroup(furnG);
   colliders.length = 0; staticColliders.forEach(c => colliders.push(c));
   st.plan.floors.forEach(buildFloor);
   buildWalls();
@@ -449,10 +431,12 @@ function rebuild(){
   syncVariants();
 }
 /* Mentre trascini un arredo ricostruisco solo gli arredi (i muri fusi e i pavimenti restano come sono).
-   Gli ostacoli per la passeggiata si aggiornano col rebuild completo, al rilascio. */
-function rebuildFurn(){
+   Gli ostacoli per la passeggiata si aggiornano col rebuild completo, al rilascio.
+   fermi: nessuno sta trascinando, quindi li fondo come fa rebuild (meno chiamate di disegno). */
+function rebuildFurn(fermi){
   clearGroup(furnG);
   st.plan.furniture.forEach(f => buildFurn(f, true));
+  if (fermi) mergeDeep(MAING.u);
   st.shadowDirty = true;
 }
 /* Costruisce la seconda versione nei gruppi del confronto, riusando le stesse funzioni */
@@ -495,8 +479,9 @@ function holedPlane(poly, y, m){
   const mesh = new THREE.Mesh(g, m); mesh.position.y = y; mesh.receiveShadow = true;
   return mesh;
 }
-const plate = holedSlab(rectPoly(X(-130), X(830), Z(20), Z(450)), -0.4, -0.02, mat('#d7dee4')); staticG.add(plate);
-const road  = box(-130,830,378,450,-0.05,-0.01,mat('#a9b3bc'),staticG,false,true);
+/* senza il quartiere intorno: un piano che non si vede e raccoglie solo l'ombra della casa */
+const suolo = new THREE.Mesh(new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity:.16, depthWrite:false }));
+suolo.position.y = -.4; suolo.receiveShadow = true; staticG.add(suolo);
 /* Scala condominiale: dal pianerottolo (al livello del pavimento di casa) scende nel pozzo accanto
    all’ascensore, gira con i gradini a ventaglio, corre lungo il muro ovest e rigira sotto il pianerottolo */
 function stairStep(pts, y0, y1){
@@ -556,7 +541,7 @@ const wellMat = mat('#e6e2da'), railMat = mat('#4a5058', { roughness:.45, metaln
   rail(W.x1 + 1, W.x1 + 2.2, W.y0, yS);
   collide(W.x0, W.x1 + 2.2, W.y0, yS, staticColliders);
 })();
-plate.userData.keep = road.userData.keep = true;     /* si accendono e spengono col contesto */
+suolo.userData.keep = true;     /* si accendono e spengono col contesto */
 mergeStatic(staticG);
 
-export { buildCmp, clearGroup, colliders, floorElev, holedPlane, holedSlab, labelTexture, labelWpx, plate, rebuild, rebuildFurn, road };
+export { paneCount, buildCmp, clearGroup, colliders, floorElev, holedPlane, holedSlab, labelTexture, labelWpx, rebuild, rebuildFurn, suolo };

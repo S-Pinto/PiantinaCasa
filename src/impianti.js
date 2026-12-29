@@ -8,8 +8,8 @@ import { isH, uid, wallT } from './model.js';
 import { clearGroup, floorElev, rebuild } from './build.js';
 import { GRID, deleteSel, duplicateSel, flash, ground, mutate, opt, pushUndo, selItem, setSel, tolPx } from './editor.js';
 import { ACC, ORG, ovBox } from './overlay.js';
-import { narrowUI, propsEl, refreshProps, setSheetCollapsed } from './props.js';
-import { toggleMenu, toggleVar } from './variants.js';
+import { propsEl, refreshProps, setSheetCollapsed } from './props.js';
+import { narrowUI } from './pannello.js';
 
 /* Impianti: elettrico, idraulico e domotica. Punti (st.plan.sys) e tracciati (st.plan.runs), livelli accendibili,
    aggancio ai muri, catalogo nell’editor, anteprima e scheda veloce al passaggio del mouse, elenco quantità. */
@@ -28,7 +28,7 @@ function glyphTex(text, col){
   g.beginPath(); g.arc(64, 64, 55, 0, Math.PI*2); g.fillStyle = col; g.fill();
   g.lineWidth = 9; g.strokeStyle = '#ffffff'; g.stroke();
   g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = '700 ' + (text.length >= 3 ? 37 : text.length === 2 ? 50 : 64) + 'px Figtree, system-ui, sans-serif';
+  g.font = '700 ' + (text.length >= 3 ? 37 : text.length === 2 ? 50 : 64) + 'px Archivo, system-ui, sans-serif';
   g.fillText(text, 64, 68);
   const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace;
   return glyphCache[k] = t;
@@ -170,7 +170,6 @@ try { const ls = JSON.parse(localStorage.getItem(LAYER_KEY) || 'null'); if (ls) 
 function setLayer(k, on){
   layerOn[k] = !!on; sysL[k].visible = !!on;
   const cb = $('ly-' + k); if (cb) cb.checked = !!on;
-  $('btnSys').classList.toggle('on', Object.keys(layerOn).some(x => layerOn[x]));
   try { localStorage.setItem(LAYER_KEY, JSON.stringify(layerOn)); } catch(e){}
   if (!on && st.sel && (st.sel.type === 'sys' || st.sel.type === 'run')){
     const it = selItem();
@@ -185,13 +184,7 @@ function initImpianti(){
     $('ly-' + k).addEventListener('change', e => setLayer(k, e.target.checked));
   });
 }
-const sysMenu = $('sysmenu'), btnSys = $('btnSys');
-function toggleSysMenu(open){ sysMenu.hidden = !open; btnSys.setAttribute('aria-expanded', String(open)); if (open){ toggleMenu(false); toggleVar(false); } }
-btnSys.addEventListener('click', () => toggleSysMenu(sysMenu.hidden));
-document.addEventListener('pointerdown', e => {
-  if (!sysMenu.hidden && !sysMenu.contains(e.target) && !btnSys.contains(e.target)) toggleSysMenu(false);
-});
-window.addEventListener('keydown', e => { if (e.key === 'Escape'){ if (!sysMenu.hidden) toggleSysMenu(false); if (!$('qty').hidden) $('qty').hidden = true; } });
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('qty').hidden) $('qty').hidden = true; });
 
 /* ---------- elenco quantità ---------- */
 function roomName(px, py){
@@ -244,10 +237,10 @@ function openQty(){
     });
     body.appendChild(t);
   });
-  if (!any) body.appendChild(note('Non ci sono ancora impianti. Premi Modifica, poi Impianti per mettere prese, attacchi e sensori, o Tracciati per disegnare cavi e tubi.'));
+  if (!any) body.appendChild(note('Non ci sono ancora impianti. In Progetta, scegli Impianti e poi Punti per mettere prese, attacchi e sensori, o Tracciati per disegnare cavi e tubi.'));
   else body.appendChild(note('Le lunghezze sono misurate in pianta: per salite, discese e sfridi conviene aggiungere un 10–15%.'));
   $('qtycopy').disabled = $('qtycsv').disabled = !any;
-  $('qty').hidden = false; toggleSysMenu(false); toggleMenu(false);
+  $('qty').hidden = false;
 }
 function qtyText(){
   const q = sysQty(), out = [];
@@ -327,7 +320,7 @@ function buildSysCatalog(){
       propsEl.appendChild(a);
     }
   });
-  propsEl.appendChild(note('Tocca la pianta per mettere l’elemento scelto: puoi metterne quanti vuoi. Poi scegli Seleziona per spostarli, cambiare altezza o scrivere il circuito.'));
+  propsEl.appendChild(note('Tocca la pianta per mettere l’elemento scelto: puoi metterne quanti vuoi. Poi premi «Scegli e sposta» per spostarli, cambiare altezza o scrivere il circuito.'));
 }
 function buildRunCatalog(){
   propsEl.appendChild(section('Tipo di linea'));
@@ -420,4 +413,4 @@ function rebuildSys(){
   st.plan.runs.forEach(buildRun);
 }
 
-export { buildRunCatalog, buildSysCatalog, fmtM, hoverSys, initImpianti, layerOn, placeSys, rebuildSys, runKind, runLen, setCatLayer, setLayer, sysHit, sysOverlay, sysProps, sysType, toggleSysMenu, updSysSprites, wallSnap };
+export { buildRunCatalog, buildSysCatalog, fmtM, hoverSys, initImpianti, layerOn, placeSys, rebuildSys, runKind, runLen, setCatLayer, setLayer, sysHit, sysOverlay, sysProps, sysType, updSysSprites, wallSnap };

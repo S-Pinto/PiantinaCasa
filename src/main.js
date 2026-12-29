@@ -4,8 +4,8 @@ import { CMPG, MAING, camera, canvas, cmpVertical, editG, renderer, resize, scen
 import { normalize } from './model.js';
 import { rebuild, rebuildFurn } from './build.js';
 import { controls, initTheme, preset, setMode } from './views.js';
-import { walk, walkPointerDown, walkPointerMove, walkPointerUp } from './walk.js';
-import { buildDock, ditoSposta, editorDown, editorMove, editorUp, histBtns } from './editor.js';
+import { vel, walk, walkPointerDown, walkPointerMove, walkPointerUp } from './walk.js';
+import { buildDock, ditoSposta, editorDown, editorMove, editorUp } from './editor.js';
 import { drawOverlay } from './overlay.js';
 import { initArtifact, initFileUi, initStorage } from './storage.js';
 import { amb, ambFrame, densita, initAmbiente, preparaIntanto, prewarm, renderView, tempoFotogramma } from './ambiente.js';
@@ -16,10 +16,18 @@ import { measFrame } from './misure.js';
 import { namesFrame } from './nomi.js';
 import { sunFrame } from './sole.js';
 import { casaFrame } from './casa.js';
-import { initPano } from './panorama.js';
 import { hoverSys, initImpianti, updSysSprites } from './impianti.js';
 import { initPwa } from './pwa.js';
-import { fotoFrame, initFoto } from './foto.js';
+import { aggiorna, tastiStoria } from './pannello.js';
+import { initAree } from './aree.js';
+import { arredaFrame } from './arreda.js';
+import { muriDavanti } from './vista3.js';
+import { porteFrame } from './porte.js';
+import { quoteFrame } from './quote.js';
+import { miniFrame } from './miniature.js';
+import { spesaFrame } from './spesa.js';
+import './immagine.js';
+import './foglio.js';
 import { indietroFrame, initIndietro } from './indietro.js';
 import { initStile, stileFrame } from './stile.js';
 import { velocitaFrame } from './velocita.js';
@@ -64,18 +72,16 @@ canvas.addEventListener('pointercancel', e => { if (!st.plan) return; walkPointe
 
 /* ------------------------- Ciclo di render ------------------------- */
 
-const vtoolsEl = $('vtools');
 const timer = new THREE.Timer();
 timer.connect(document);      /* niente salto di tempo quando la scheda torna visibile */
-/* Il quartiere serve a capire luce e vista: in passeggiata, nel panorama e in Prospettiva (si può spegnere dal menu).
+/* Il quartiere serve a capire luce e vista: in passeggiata e, se lo si accende da Mostra, in 3D.
    In Pianta e in Modifica coprirebbe solo la lettura della casa, e pesa tre quarti dei triangoli. */
-const conQuartiere = () => st.mode === 'walk' || st.pano || st.mode === 'orbit' && !st.editing && st.quartiere;
+const conQuartiere = () => st.mode === 'walk' || st.mode === 'orbit' && !st.editing && st.quartiere;
 function ease(t){ return t<.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2,3)/2; }
 function frame(time){
   timer.update(time);
   const passato = timer.getDelta(), dt = Math.min(passato, .05);
   if (st.velocita) velocitaFrame(passato * 1000);
-  if (st.foto){ fotoFrame(); requestAnimationFrame(frame); return; }      /* Foto realistica: disegna lei */
   if (st.tween){
     st.tween.t += dt / st.tween.dur;
     const k = ease(Math.min(1, st.tween.t));
@@ -85,7 +91,9 @@ function frame(time){
     if (st.tween.t >= 1) st.tween = null;
   }
   if (st.mode === 'walk') walk(Math.min(passato, .12)); else controls.update();
-  if (st.needRebuild){ if (st.needRebuild === 'furn') rebuildFurn(); else rebuild(); st.needRebuild = false; }
+  if (st.needRebuild){ if (st.needRebuild === 'furn' || st.needRebuild === 'arredi') rebuildFurn(st.needRebuild === 'arredi' && !st.drag); else rebuild(); st.needRebuild = false; }
+  porteFrame(dt, vel);
+  muriDavanti();
   if (st.overlayDirty){ drawOverlay(); st.overlayDirty = false; }
   updSysSprites();
   if (st.editing){
@@ -103,9 +111,11 @@ function frame(time){
   namesFrame();
   sunFrame();
   casaFrame();
+  arredaFrame();
+  quoteFrame();
+  spesaFrame();
   stileFrame();
   indietroFrame();
-  vtoolsEl.hidden = st.editing;
   /* Piano vicino della camera: da lontano (prospettiva, pianta) lo allontano insieme alla camera.
      La precisione della profondità dipende da lui: con 20 cm fisso, a 60 m di distanza due facce a 1 mm
      non si distinguevano più e sul telefono mobili e muri «farfallavano». In passeggiata resta vicino. */
@@ -129,17 +139,20 @@ function frame(time){
     /* fermi: un ultimo fotogramma a risoluzione piena */
     if (st.cmpId) renderSplit(); else renderView();
   } else if (time - mossoT > 350) preparaIntanto();
+  if (time - mossoT > 200) miniFrame();
   requestAnimationFrame(frame);
 }
 let mossoT = 0, lastMoveT = 0, occlusione = creaOcclusione(), lastQ = '';
 const camKey = new Float64Array(32);
+/* guardando dall'alto i conti dell'orbita ballano sull'ultima cifra: senza una tolleranza la vista non risultava mai ferma e le
+   miniature non arrivavano */
 function cameraMoved(){
   camera.updateMatrixWorld();
   const a = camera.matrixWorld.elements, b = camera.projectionMatrix.elements;
   let ch = false;
   for (let i = 0; i < 16; i++){
-    if (camKey[i] !== a[i]){ camKey[i] = a[i]; ch = true; }
-    if (camKey[16 + i] !== b[i]){ camKey[16 + i] = b[i]; ch = true; }
+    if (Math.abs(camKey[i] - a[i]) > 1e-9){ camKey[i] = a[i]; ch = true; }
+    if (Math.abs(camKey[16 + i] - b[i]) > 1e-9){ camKey[16 + i] = b[i]; ch = true; }
   }
   if (amb.quality !== lastQ){ lastQ = amb.quality; occlusione = creaOcclusione(); }
   return ch;
@@ -189,10 +202,8 @@ function start(){
   const p0 = preset('orbit');
   camera.position.copy(p0.pos); controls.target.copy(p0.tgt);
   st.tween = null; controls.update();
-  histBtns();
+  tastiStoria();
   initAmbiente();
-  initPano();
-  initFoto();
   initStile();
   initRoof();
   /* tutto quello che il primo fotogramma costruirebbe (luci di casa, quartiere, tetto) lo preparo subito,
@@ -201,13 +212,15 @@ function start(){
   prewarm().then(() => frame());
   initStorage();
   initIndietro();
+  initAree();
+  aggiorna();
   initArtifact();
   initPwa();
 }
 async function boot(){
   /* attendo il font per le etichette (con tempo massimo) mentre carico la piantina */
   const font = (document.fonts && document.fonts.load)
-    ? Promise.race([ document.fonts.load('700 84px Figtree'), new Promise(r => setTimeout(r, 1500)) ]).catch(() => {})
+    ? Promise.race([ document.fonts.load('600 84px Archivo'), new Promise(r => setTimeout(r, 1500)) ]).catch(() => {})
     : Promise.resolve();
   const ok = await loadPlan();
   await font;

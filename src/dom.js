@@ -6,11 +6,12 @@ function el(tag, cls, txt){ const e = document.createElement(tag); if (cls) e.cl
 function note(t){ return el('p','note',t); }
 function section(t){ return el('p','sl',t); }
 function fld(label, node){ const d = el('label','fld'); d.append(el('span', null, label), node); return d; }
-function numIn(val, step, min, fn){
+/* leggi: come si interpreta quello che c'è scritto; dai: il valore da passare a fn (per i campi in centimetri) */
+function numIn(val, step, min, fn, leggi = numero, dai = v => v){
   const i = document.createElement('input'), cifre = step >= 1 ? 0 : 2;
   const scrivi = v => { i.value = v.toFixed(cifre).replace('.', ','); };
   numerico(i); scrivi(+val);
-  const dato = () => { const v = numero(i.value); if (isFinite(v)) fn(Math.max(+min, v)); else scrivi(+val); };
+  const dato = () => { const v = leggi(i.value); if (isFinite(v)) fn(dai(Math.max(+min, v))); else scrivi(+val); };
   i.addEventListener('change', dato);
   /* frecce su e giù, come nei campi numerici del browser */
   i.addEventListener('keydown', e => {
@@ -24,7 +25,8 @@ function numIn(val, step, min, fn){
    «0,83» poteva diventare 83), e toccandoli il valore è già selezionato, così scrivendo si sostituisce. */
 function numerico(i){
   i.type = 'text'; i.inputMode = 'decimal'; i.autocomplete = 'off'; i.maxLength = 12; i.classList.add('num');
-  i.addEventListener('focus', () => setTimeout(() => { if (document.activeElement === i) i.select(); }, 0));
+  /* subito, così chi scrive in fretta non accoda le cifre al valore di prima; e ancora dopo il tocco, che sposta il cursore */
+  i.addEventListener('focus', () => { const v = i.value; i.select(); setTimeout(() => { if (document.activeElement === i && i.value === v) i.select(); }, 0); });
   i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); });
 }
 function numero(t){
@@ -32,6 +34,8 @@ function numero(t){
   if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.');      /* 1.299,90 */
   return /^-?(\d+\.?\d*|\.\d+)$/.test(v) ? parseFloat(v) : NaN;
 }
+/** un prezzo: qui il punto seguito da tre cifre separa le migliaia («1.200» è milleduecento) */
+function prezzo(t){ const v = String(t).trim(); return numero(/^\d{1,3}(\.\d{3})+(\s*€)?$/.test(v) ? v.replace(/\./g, '') : v); }
 function selIn(options, val, fn){
   const s = document.createElement('select');
   options.forEach(o => { const op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; if (o[0] === val) op.selected = true; s.appendChild(op); });
@@ -78,4 +82,4 @@ function chiedi(titolo, testo, ok, pericolo){
 window.addEventListener('keydown', e => { if (rispondi && e.key === 'Escape'){ e.stopImmediatePropagation(); rispondi(false); } }, true);
 const annullaDomanda = () => { if (rispondi) rispondi(false); };
 
-export { annullaDomanda, avviso, btn, chiedi, cssVar, el, fld, note, numIn, numerico, numero, section, selIn, txtIn, typing };
+export { annullaDomanda, avviso, btn, chiedi, cssVar, el, fld, note, numIn, numerico, numero, prezzo, section, selIn, txtIn, typing };

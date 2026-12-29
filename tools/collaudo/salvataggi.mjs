@@ -35,7 +35,7 @@ function githubFinto(testo){
   return g;
 }
 const x = (p, id) => p.evaluate(id => { const f = window.__piantina.plan.furniture.find(f => f.id === id); return f ? f.x : null; }, id);
-const modifica = p => p.evaluate(() => { if (!window.__piantina.editing) document.getElementById('btnEdit').click(); });
+const modifica = p => p.evaluate(() => { if (!window.__piantina.editing) document.querySelector('[data-area=arreda]').click(); });
 const sposta = (p, id, n = 1) => p.evaluate(([id, n]) => { window.__piantina.sel = { type:'furn', id };
   for (let i = 0; i < n; i++) window.dispatchEvent(new KeyboardEvent('keydown', { key:'ArrowRight', shiftKey:true })); }, [id, n]);
 const premi = (p, s) => p.evaluate(s => document.querySelector(s).click(), s);
@@ -43,7 +43,7 @@ const testo = (p, s) => p.evaluate(s => { const e = document.querySelector(s); r
 const compare = (p, s, che) => finche(async () => che.test(await testo(p, s)), 15000);
 /* «Sincronizza ora», come farebbe una persona: se l'app risponde che sta già controllando, ripreme dopo un momento */
 const sincOra = p => finche(async () => {
-  await p.evaluate(() => { document.getElementById('hint').textContent = ''; document.getElementById('menu').hidden = false; document.getElementById('syncNow').click(); });
+  await p.evaluate(() => { document.getElementById('hint').textContent = ''; if (document.getElementById('menu').hidden) document.getElementById('btnMenu').click(); document.getElementById('syncNow').click(); });
   await attendi(100); return !/già controllando/.test(await p.evaluate(() => document.getElementById('hint').textContent));
 });
 

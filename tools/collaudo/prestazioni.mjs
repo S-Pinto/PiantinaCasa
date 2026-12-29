@@ -71,7 +71,7 @@ export async function controlloPrestazioni(env, soglie){
         await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); (await import('./src/ambiente.js')).renderView(); });
       const giro = async () => {
         for (const sel of ['plan', 'walk', 'orbit']){ await clic(page, `[data-mode=${sel}]`); await ferma(page, 300); await disegna(); }
-        await clic(page, '#btnEdit'); await ferma(page, 400); await disegna(); await clic(page, '#btnEdit'); await ferma(page, 400);
+        await clic(page, '[data-area=arreda]'); await ferma(page, 400); await disegna(); await clic(page, '[data-area=progetta]'); await ferma(page, 400); await disegna(); await clic(page, '[data-area=casa]'); await ferma(page, 400);
         await clic(page, '#btnMis'); await page.waitForTimeout(300); await clic(page, '#btnMis');
         await page.evaluate(() => import('./src/core.js').then(m => { m.st.needRebuild = true; }));
         await ferma(page, 600); await disegna();

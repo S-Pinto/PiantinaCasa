@@ -14,8 +14,29 @@ export interface Apertura {
   t: 'door' | 'win' | 'pf' | 'open' | 'lift';
   /** verso di apertura */
   s: 1 | -1;
+  /** cerniera (o rientro della scorrevole) alla fine dell'apertura invece che all'inizio */
+  c?: -1;
+  /** come si apre, se non a battente. Porte: scorrevole nel muro, scorrevole esterna su binario, a due ante, a libro;
+      finestre: scorrevole, a vasistas, fissa */
+  m?: 'scorr' | 'bin' | 'due' | 'lib' | 'vas' | 'fis';
+  /** bordo di sopra (e, per le finestre, di sotto) da terra in metri, se diverso da 2,10 e 0,90 */
+  h?: number; z?: number;
+  /* Da qui in giù cambia da una versione di arredo all'altra (STILE in model.js). */
+  /** modello. Porte: a pannelli, con vetro, vetro a riquadri, a doghe; finestre: vetro a riquadri, un traverso */
+  st?: 'pan' | 'vet' | 'ing' | 'dog' | 'tra';
+  /** essenza del legno (LEGNI), al posto del colore */
+  fn?: string;
+  /** colore del telaio di una porta, se diverso dall'anta */
+  tc?: string;
+  /** maniglia: finitura e forma */
+  mc?: 'nera' | 'ottone' | 'bianca'; mf?: 'pomo' | 'lunga';
+  /** vetro: trasparente, satinato, fumé */
+  v?: 'tra' | 'sat' | 'fum';
+  /** oscuranti: tapparella o persiane, colore, quanto sono chiusi (0-100) */
+  os?: 'tap' | 'per'; oc?: string; oa?: number;
   /** numero di ante o vetri */
   n?: number;
+  /** colore dell'anta o dell'infisso; fc è quello vecchio degli infissi, uguale in tutte le versioni */
   col?: string; fc?: string;
 }
 
@@ -36,7 +57,7 @@ export interface Pavimento { id: string; name: string; m: string; col?: string; 
 export interface Parapetto {
   id: string; kind: 'rail' | 'glazed' | 'fence'; pts: [number, number][];
   h?: number; base?: number; pw?: number;
-  col?: string; tx?: string; bcol?: string; fc?: string; sa?: Lato; sb?: Lato;
+  col?: string; tx?: string; bcol?: string; fc?: string; fn?: string; sa?: Lato; sb?: Lato;
 }
 
 export interface Etichetta { id: string; text: string; x: number; y: number; w: number; g: 0 | 1 }
@@ -64,7 +85,10 @@ export interface Tracciato { id: string; k: string; h: number; circ?: string; pt
 export interface GruppoPareti { id: string; name: string; m: [string, 'a' | 'b'][] }
 
 /** finiture di una versione, per id dell'elemento */
-export type Finiture = Partial<Record<'walls' | 'floors' | 'columns' | 'rails', Record<string, Record<string, any>>>>;
+export type Finiture = Partial<Record<'walls' | 'floors' | 'columns' | 'rails', Record<string, Record<string, any>>>> & {
+  /** stile di porte e finestre, per «id del muro/id dell'apertura» */
+  ops?: Record<string, Partial<Apertura>>;
+};
 
 /** versione di arredo: quella attiva tiene arredi e finiture nella piantina stessa */
 export interface Versione { id: string; name: string; furniture?: Arredo[]; fin?: Finiture }

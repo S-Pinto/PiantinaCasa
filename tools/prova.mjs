@@ -1,7 +1,8 @@
 // Prova automatica della piantina (uso: npm install && npx playwright install chromium && npm run prova).
 // Apre il sito costruito (dist/, prima serve npm run build) in un browser senza finestra, su computer e su telefono,
 // cioè proprio quello che va su GitHub Pages, e prova le cose principali:
-// le tre viste, la pagina Casa, la scheda di una stanza, la mappa del sole, le misure, la modifica con il catalogo, la lista della spesa,
+// le tre viste, le quattro aree (Casa con la scheda di una stanza, Arreda con il catalogo, Spesa con un prezzo, Progetta), la mappa del sole,
+// le misure, il modellino, l'immagine da salvare,
 // e infine scarica il file HTML tutto-in-uno e controlla che si apra. Se qualcosa dà errore esce con codice 1.
 // Le foto di ogni passo finiscono in prova-risultati/.
 import http from 'node:http';
@@ -66,41 +67,40 @@ async function walkthrough(label, opts){
   await step('1-prospettiva', async () => {});
   await step('2-pianta', async () => { await click(page, '[data-mode=plan]'); await settle(page); });
   await step('3-passeggiata', async () => { await click(page, '[data-mode=walk]'); await settle(page); });
-  await step('4-casa', async () => { await click(page, '[data-mode=orbit]'); await settle(page, 500); await click(page, '#btnHome'); await page.waitForTimeout(800);
-    const n = await page.locator('#hrooms .hroom').count(); if (n < 5) throw new Error('nella pagina Casa ci sono solo ' + n + ' stanze'); });
-  await step('5-scheda-stanza', async () => { await click(page, '#hrooms .hroom'); await settle(page);
-    if (await page.locator('#rcard').isHidden()) throw new Error('la scheda della stanza non si apre'); await click(page, '#rcclose'); });
-  await step('6-mappa-sole', async () => { await click(page, '#btnAmb'); await page.waitForTimeout(300); await click(page, '#sunbtn');
-    await page.waitForFunction(() => document.querySelectorAll('#sunres li').length > 3, null, { timeout:60000 }); await click(page, '#sunbtn'); await click(page, '#btnAmb'); });
-  await step('7-misure', async () => { await click(page, '#btnMis'); await page.waitForTimeout(800);
-    if (!(await page.locator('#mlist li').count())) throw new Error('le misure non elencano le stanze'); await click(page, '#btnMis'); });
-  await step('8-modifica', async () => { await click(page, '#btnEdit'); await settle(page);
-    await page.evaluate(() => [...document.querySelectorAll('#dock button')].find(b => /Aggiungi/.test(b.textContent)).click()); await page.waitForTimeout(800);
-    if ((await page.locator('#props button').count()) < 20) throw new Error('il catalogo degli arredi è vuoto'); await click(page, '#btnEdit'); });
-  await step('9-lista-spesa', async () => { await click(page, '#btnVar'); await page.waitForTimeout(300);
-    await page.evaluate(() => [...document.querySelectorAll('#vpanel button')].find(b => b.textContent === 'Lista della spesa').click()); await page.waitForTimeout(500);
-    if (!(await page.locator('#spesabody table').count())) throw new Error('la lista della spesa è vuota'); await click(page, '#spesaclose'); });
-  await step('10-plastico', async () => { await click(page, '#btnAmb'); await page.waitForTimeout(300); await click(page, '#ambStile [data-stile=plastico]');
-    await click(page, '#btnAmb'); await settle(page); });
-  await click(page, '#btnAmb').then(() => page.waitForTimeout(300)).then(() => click(page, '#ambStile [data-stile=realistico]')).then(() => click(page, '#btnAmb')).catch(() => {});
-  if (label === 'computer') await step('11-foto-realistica', async () => {
-    /* finestra piccola: il path tracing senza scheda video costa minuti, e per sapere se la foto è giusta bastano meno punti */
-    await page.setViewportSize({ width:640, height:400 }); await settle(page);
-    await click(page, '#btnFoto');
-    /* senza scheda video ogni passata è lenta: basta che la prima arrivi */
-    await page.waitForFunction(() => /\d+ \/ \d+|pronta|non disponibile/.test(document.getElementById('fotoStato').textContent), null, { timeout:240000 });
-    const s = await page.evaluate(() => document.getElementById('fotoStato').textContent);
-    if (/non disponibile/.test(s)) throw new Error('la foto realistica non parte');
+  await step('4-stanze', async () => { await click(page, '[data-mode=orbit]'); await settle(page, 800);
+    const n = await page.locator('#stlista .riga').count(); if (n < 5) throw new Error('in Casa ci sono solo ' + n + ' stanze'); });
+  await step('5-scheda-stanza', async () => { await click(page, '#stlista .riga'); await settle(page);
+    if (await page.locator('#rcard').isHidden()) throw new Error('la scheda della stanza non si apre'); });
+  await step('6-arreda', async () => { await click(page, '#rcarreda'); await settle(page);
+    if (!(await page.locator('#arlista .riga').count())) throw new Error('in Arreda non ci sono gli arredi della stanza');
+    await click(page, '#aradd'); await page.waitForTimeout(1500);
+    if ((await page.locator('#props button').count()) < 20) throw new Error('il catalogo degli arredi è vuoto');
+    /* le miniature sono immagini vere, non riquadri vuoti */
+    await page.waitForFunction(() => [...document.querySelectorAll('#props img')].filter((/** @type {any} */ i) => i.naturalWidth > 0).length > 2, null, { timeout:60000 }); });
+  await step('7-spesa', async () => { await click(page, '[data-area=spesa]'); await settle(page, 800);
+    const campi = page.locator('#spesabody input'); if ((await campi.count()) < 5) throw new Error('la spesa non elenca gli arredi');
+    /* un prezzo scritto nella riga entra nel totale, e Annulla lo toglie */
+    await campi.first().fill('123'); await campi.first().blur(); await page.waitForTimeout(400);
+    if (!/123/.test(await page.locator('#spesat').textContent())) throw new Error('il prezzo non entra nel totale');
+    await click(page, '#undo'); await page.waitForTimeout(400);
+    if (/123/.test(await page.locator('#spesat').textContent())) throw new Error('Annulla non toglie il prezzo'); });
+  await step('8-progetta', async () => { await click(page, '[data-area=progetta]'); await settle(page);
+    if ((await page.locator('#dock button').count()) < 6) throw new Error('mancano gli strumenti dei muri'); });
+  await step('9-mappa-sole', async () => { await click(page, '[data-area=casa]'); await settle(page, 800); await click(page, '#btnAmb'); await page.waitForTimeout(300); await click(page, '#sunbtn');
+    await page.waitForFunction(() => document.querySelectorAll('#sunres li').length > 3, null, { timeout:60000 }); await click(page, '#sunbtn'); });
+  await step('10-misure', async () => { await click(page, '#btnMis'); await page.waitForTimeout(800);
+    if (!(await page.locator('#mlist li').count())) throw new Error('le misure non elencano le stanze'); });
+  await step('11-mostra', async () => { await click(page, '#btnMostra'); await page.waitForTimeout(300); await click(page, '#optPlastico'); await click(page, '#optCtx'); await settle(page);
+    await shot('11-modellino'); await click(page, '#optPlastico'); await click(page, '#optCtx'); });
+  await step('12-immagine', async () => {
     /* il PNG salvato deve contenere l'immagine: una volta usciva tutto trasparente */
-    await page.waitForFunction(() => !(/** @type {any} */ (document.getElementById('fotoSave')).disabled), null, { timeout:240000 });
-    const [png] = await Promise.all([page.waitForEvent('download', { timeout:240000 }), click(page, '#fotoSave')]);
-    const pieni = await page.evaluate(async b64 => {
+    const [png] = await Promise.all([page.waitForEvent('download', { timeout:90000 }), click(page, '#btnImmagine')]);
+    const colori = await page.evaluate(async b64 => {
       const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode();
       const c = document.createElement('canvas'); c.width = 60; c.height = 40; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 60, 40);
-      const d = g.getImageData(0, 0, 60, 40).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] + d[i + 1] + d[i + 2] > 30) n++; return n / 2400;
+      const d = g.getImageData(0, 0, 60, 40).data, visti = new Set(); for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) visti.add([d[i] >> 4, d[i + 1] >> 4, d[i + 2] >> 4].join()); return visti.size;
     }, fs.readFileSync(await png.path()).toString('base64'));
-    if (pieni < .5) throw new Error('la foto salvata è vuota');
-    await click(page, '#fotoExit'); await settle(page); });
+    if (colori < 20) throw new Error('l’immagine salvata è vuota (' + colori + ' colori)'); });
   await ctx.close();
 }
 

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { S, X, Z } from './core.js';
 import { pbr } from './pbr.js';
-import { TEXDEF, baseTex, cherryBase, gresBase, liftBase, makeHerringbone, makeMosaicParquet, makeTerracotta, normalFromCanvas, toTex } from './textures.js';
+import { TEXDEF, baseTex, cherryBase, gresBase, liftBase, makeHerringbone, makeMosaicParquet, makeTerracotta, makeVena, normalFromCanvas, toTex } from './textures.js';
 
 /* ------------------------- Materiali ------------------------- */
 const mat = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color:c, roughness:.9, metalness:0 }, o||{}));
@@ -21,6 +21,17 @@ glassMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace
 const doorMat = mat('#b99d7b', {roughness:.7});
 const doorCols = {};
 const doorColorMat = c => doorCols[c] || (doorCols[c] = mat(c, { roughness:.6 }));
+/* essenze per porte e infissi: la stessa venatura, tinta in modo diverso (le UV sono in metri, vedi maglia() in porte.js) */
+const LEGNI = { rovere:{ n:'Rovere', c:'#cfa56f' }, frassino:{ n:'Frassino', c:'#e6d6b8' }, ciliegio:{ n:'Ciliegio', c:'#a65c37' }, noce:{ n:'Noce', c:'#7d5234' }, wenge:{ n:'Wengé', c:'#4b3830' } };
+const legnoCache = {}; let vena = null;
+function legnoMat(k){
+  if (!vena) vena = tiled(toTex(makeVena()), .8, 1.6);
+  const m = legnoCache[k] || (legnoCache[k] = mat(LEGNI[k].c, { map:vena, roughness:.55 })); m.userData.legno = true; return m;
+}
+/* anta e telaio di una porta, telaio di una finestra o di una vetrata: prima l'essenza, poi il colore */
+const antaMat = o => o.fn ? legnoMat(o.fn) : o.col ? doorColorMat(o.col) : doorMat;
+const telaioMat = o => o.tc ? doorColorMat(o.tc) : antaMat(o);
+const infissoMat = o => o.fn ? legnoMat(o.fn) : frameMatFor(o.col || o.fc);
 const stairMat = mat('#c6c9cd');
 
 function tiled(base, tw, th, ox, oy){
@@ -90,4 +101,4 @@ function wallMatsFor(col, tx){
   return (wmCache[key] = [side, side, wallTop, side, side, side]);
 }
 
-export { FLOORS, GLOSSY, doorColorMat, doorMat, finishMat, finishMatD, flatMat, floorMatFor, frameMatFor, glassMat, mat, parSide, parTop, stairMat, tileOf, wallMatsFor, wallTop };
+export { FLOORS, GLOSSY, LEGNI, antaMat, doorColorMat, finishMat, finishMatD, flatMat, floorMatFor, frameMatFor, glassMat, infissoMat, legnoMat, mat, parSide, parTop, stairMat, telaioMat, tileOf, wallMatsFor, wallTop };

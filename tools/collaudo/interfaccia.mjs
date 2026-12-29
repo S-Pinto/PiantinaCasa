@@ -1,6 +1,6 @@
 // Interfaccia: testi troncati, pulsanti coperti o fuori dallo schermo, scritte e pulsanti troppo piccoli.
 // Apre la piantina su più schermi (computer, portatile piccolo, telefoni) e in ogni stato dell'interfaccia
-// (viste, menu, pagina Casa, scheda stanza, luce, misure, versioni, impianti, modifica, catalogo, panorama)
+// (le viste, le quattro aree, luce, misure, mostra, versioni, confronto, impostazioni, catalogo, schede)
 // controlla ogni elemento visibile. Le foto segnano in rosso i problemi e in arancione gli avvisi.
 import path from 'node:path';
 import { OUT, SCHERMI, apri, pronta, clic, ferma, esito } from './comune.mjs';
@@ -112,37 +112,65 @@ function disegnaRiquadri(lista){
 }
 
 /* ---------------- gli stati dell'interfaccia da visitare ---------------- */
-const apriVt = async page => page.evaluate(() => { const b = document.getElementById('btnVt'); if (b && b.offsetParent && b.getAttribute('aria-expanded') !== 'true') b.click(); });
-const chiudiTutto = async page => { await page.keyboard.press('Escape'); await page.evaluate(() => {
-  for (const [p, b] of [['menu', 'btnMenu'], ['vpanel', 'btnVar'], ['apanel', 'btnAmb'], ['sysmenu', 'btnSys']]){
-    const e = document.getElementById(p); if (e && !e.hidden) document.getElementById(b)?.click(); }
-  for (const id of ['hclose', 'rcclose', 'mclose', 'qtyclose', 'dlgclose', 'panoExit']){ const e = document.getElementById(id); if (e && e.offsetParent) e.click(); }
-}); await page.waitForTimeout(300); };
+const area = (p, a) => clic(p, `[data-area=${a}]`);
+/* di nuovo in Casa, vista 3D, senza niente di aperto */
+const daCapo = async page => {
+  await page.evaluate(() => { for (const id of ['dlgclose', 'qtyclose', 'fogliochiudi']){ const e = document.getElementById(id); if (e && e.offsetParent) e.click(); }
+    import('./src/pannello.js').then(m => m.apri(null)); });
+  await page.waitForTimeout(150);
+  await page.evaluate(() => { const st = window.__piantina;
+    const x = document.getElementById('cmpx'); if (st.cmpId) x.click();
+    if (st.area !== 'casa') /** @type {HTMLElement} */ (document.querySelector('[data-area=casa]')).click();
+    if (st.mode !== 'orbit') /** @type {HTMLElement} */ (document.querySelector('[data-mode=orbit]')).click();
+    if (st.cardOpen) document.getElementById('rcclose').click();
+    import('./src/pannello.js').then(m => m.narrowUI() && m.altezza('basso')); });
+  await page.waitForTimeout(150);
+};
+/* sul telefono il foglio parte basso o a metà: qui guardo anche come viene tutto aperto */
+const pieno = async p => { await p.evaluate(() => import('./src/pannello.js').then(m => m.narrowUI() && m.altezza('pieno'))); await p.waitForTimeout(400); };
+const scheda = async p => { await clic(p, '#stlista .riga'); await ferma(p, 600); };
+const strato = async (p, nome) => { await area(p, 'progetta'); await ferma(p, 400);
+  await p.evaluate(n => [...document.querySelectorAll('#levels button')].find(b => b.textContent.includes(n)).click(), nome); await p.waitForTimeout(300); };
 
 const STATI = [
   ['avvio', async () => {}],
+  ['stanze', pieno],
   ['pianta', async p => { await clic(p, '[data-mode=plan]'); await ferma(p, 600); }],
   ['passeggiata', async p => { await clic(p, '[data-mode=walk]'); await ferma(p, 600); }],
-  ['menu', async p => { await clic(p, '[data-mode=orbit]'); await ferma(p, 400); await clic(p, '#btnMenu'); await p.waitForTimeout(300); }],
-  ['casa', async p => { await clic(p, '#btnHome'); await p.waitForTimeout(600); }],
-  ['scheda-stanza', async p => { await clic(p, '#btnHome'); await p.waitForTimeout(500); await clic(p, '#hrooms .hroom'); await ferma(p, 600); }],
-  ['luce', async p => { await apriVt(p); await clic(p, '#btnAmb'); await p.waitForTimeout(300); }],
-  ['mappa-sole', async p => { await apriVt(p); await clic(p, '#btnAmb'); await p.waitForTimeout(200); await clic(p, '#sunbtn');
+  ['scheda-stanza', scheda],
+  ['scheda-stanza-aperta', async p => { await scheda(p); await pieno(p); await p.evaluate(() => { document.getElementById('rcmore').open = true; }); await p.waitForTimeout(200); }],
+  ['luce', async p => { await clic(p, '#btnAmb'); await p.waitForTimeout(300); await pieno(p); }],
+  ['mappa-sole', async p => { await clic(p, '#btnAmb'); await p.waitForTimeout(200); await clic(p, '#sunbtn');
     await p.waitForFunction(() => document.querySelectorAll('#sunres li').length > 3, null, { timeout:60000 }); }],
-  ['misure', async p => { await apriVt(p); await clic(p, '#btnMis'); await p.waitForTimeout(600); }],
-  ['misure-stanza', async p => { await apriVt(p); await clic(p, '#btnMis'); await p.waitForTimeout(500);
+  ['misure', async p => { await clic(p, '#btnMis'); await p.waitForTimeout(600); }],
+  ['misure-stanza', async p => { await clic(p, '#btnMis'); await p.waitForTimeout(500);
     await p.evaluate(() => document.querySelector('#mlist li, #mlist button')?.click()); await ferma(p, 600); }],
+  ['mostra', async p => { await clic(p, '#btnMostra'); await p.waitForTimeout(300); }],
   ['versioni', async p => { await clic(p, '#btnVar'); await p.waitForTimeout(400); }],
-  ['impianti', async p => { await clic(p, '#btnSys'); await p.waitForTimeout(400); }],
-  ['quantita', async p => { await clic(p, '#btnSys'); await p.waitForTimeout(300); await clic(p, '#btnQty'); await p.waitForTimeout(500); }],
-  ['modifica', async p => { await clic(p, '#btnEdit'); await ferma(p, 600); }],
-  ['catalogo', async p => { await clic(p, '#btnEdit'); await ferma(p, 400);
-    await p.evaluate(() => [...document.querySelectorAll('#dock button')].find(b => /Aggiungi/.test(b.textContent))?.click()); await p.waitForTimeout(600); }],
-  ['scheda-arredo', async p => { await clic(p, '#btnEdit'); await ferma(p, 400);
+  ['confronto', async p => { await clic(p, '#btnVar'); await p.waitForTimeout(300);
+    await p.evaluate(() => [...document.querySelectorAll('#vcorpo button')].find(b => /Confronta/.test(b.textContent)).click()); await ferma(p, 600); }],
+  ['confronto-stanza', async p => { await scheda(p); await clic(p, '#rccmp'); await ferma(p, 600); }],
+  ['scheda-stanza-arredo', async p => { await scheda(p); await clic(p, '#rcfurn .riga'); await pieno(p); }],
+  ['foglio-negozio', async p => { await scheda(p); await clic(p, '#rcard [data-foglio-stanza]'); await p.waitForTimeout(300); }],
+  ['impostazioni', async p => { await clic(p, '#btnMenu'); await p.waitForTimeout(300); await p.evaluate(() => { document.getElementById('avanzate').open = true; }); }],
+  ['arreda', async p => { await area(p, 'arreda'); await ferma(p, 600); }],
+  ['arreda-stanza', async p => { await scheda(p); await clic(p, '#rcarreda'); await ferma(p, 600); }],
+  ['catalogo', async p => { await area(p, 'arreda'); await ferma(p, 400); await clic(p, '#aradd'); await p.waitForTimeout(600); }],
+  ['scheda-arredo', async p => { await area(p, 'arreda'); await ferma(p, 400);
     await p.evaluate(async () => { const m = await import('./src/core.js'); const f = m.st.plan.furniture.find(x => x.type === 'divano') || m.st.plan.furniture[0];
       const ed = await import('./src/editor.js'); ed.setSel({ type:'furn', id:f.id }); });
     await p.waitForTimeout(600); }],
-  ['panorama', async p => { await apriVt(p); await clic(p, '#btnPano'); await ferma(p, 1500); }]
+  ['arreda-3d-scelto', async p => { await scheda(p); await clic(p, '#rcarreda'); await ferma(p, 600);
+    await p.evaluate(async () => { const { st } = await import('./src/core.js'), { furnIn } = await import('./src/casa.js'), ed = await import('./src/editor.js'); ed.setSel({ type:'furn', id:furnIn(st.plan.floors.find(q => q.id === st.stanza))[0].id }); });
+    await p.waitForTimeout(600); }],
+  ['anteprima', async p => { await scheda(p); await clic(p, '#rcarreda'); await ferma(p, 600); await clic(p, '#aradd'); await p.waitForTimeout(400);
+    await p.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('#props .cat:not([hidden])')).click(); }); await p.waitForTimeout(600); }],
+  ['spesa', async p => { await area(p, 'spesa'); await p.waitForTimeout(500); }],
+  ['spesa-dettagli', async p => { await area(p, 'spesa'); await p.waitForTimeout(300); await clic(p, '#spesabody .riga'); await p.waitForTimeout(400); }],
+  ['progetta-pareti', async p => { await strato(p, 'Pareti'); }],
+  ['progetta-pavimenti', async p => { await strato(p, 'Pavimenti'); }],
+  ['progetta-impianti', async p => { await strato(p, 'Impianti'); }],
+  ['quantita', async p => { await strato(p, 'Impianti'); await clic(p, '#btnQty'); await p.waitForTimeout(500); }]
 ];
 
 export async function controlloInterfaccia(env, soglie, solo){
@@ -173,8 +201,7 @@ export async function controlloInterfaccia(env, soglie, solo){
             visti.set(k, { ...x, schermo:nomeSchermo, stati:[stato] });
           }
         } catch(e){ r.avvisi.push(`${nomeSchermo} › ${stato}: non riesco ad aprire questo stato (${e.message.split('\n')[0]})`); }
-        await chiudiTutto(page);
-        await page.evaluate(() => import('./src/core.js').then(m => { if (m.st.editing) document.getElementById('btnEdit').click(); }));
+        await daCapo(page);
       }
     } catch(e){ r.problemi.push(nomeSchermo + ': controllo interrotto: ' + e.message.split('\n')[0]); }
     errori.forEach(e => r.problemi.push(nomeSchermo + ': ' + e));

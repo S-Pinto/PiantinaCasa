@@ -2,8 +2,8 @@
 
    - File del sito (pagina, stile, moduli, data/plan.json, icone): prima la rete, così ogni
      modifica pubblicata arriva subito; se la rete manca o tarda, la copia salvata.
-   - three.js da jsDelivr e il font da Google Fonts: hanno la versione nell’indirizzo e non
-     cambiano, quindi prima la copia salvata e la rete solo la prima volta.
+   - three.js da jsDelivr: ha la versione nell’indirizzo e non
+     cambia, quindi prima la copia salvata e la rete solo la prima volta.
    - La pagina, una volta avviata, manda l’elenco di tutto quello che ha caricato (moduli,
      aggiunte di three.js, font) e lo salvo: alla visita successiva funziona tutto offline. */
 
@@ -11,7 +11,7 @@ const CACHE = 'piantina-v1';
 const SHELL = ['./', 'index.html', 'css/style.css', 'data/plan.json', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png', 'icons/maskable-512.png',
   'icons/apple-touch-icon.png', 'src/main.js'];
-const CDN = ['https://cdn.jsdelivr.net/', 'https://fonts.googleapis.com/', 'https://fonts.gstatic.com/'];
+const CDN = ['https://cdn.jsdelivr.net/'];
 const NET_WAIT = 4000;      /* ms: oltre, rispondo con la copia salvata e aggiorno in background */
 
 self.addEventListener('install', e => {

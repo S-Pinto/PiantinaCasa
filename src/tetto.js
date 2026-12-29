@@ -72,11 +72,10 @@ function buildRoof(){
 function setRoof(on){
   roofOn = on;
   try { localStorage.setItem(ROOF_KEY, on ? '1' : '0'); } catch(_){}
-  ['btnRoof', 'panoRoof'].forEach(id => { const b = $(id); if (b) b.setAttribute('aria-pressed', String(on)); });
+  $('optRoof').checked = on; st.redraw = Math.max(st.redraw, 10);
 }
 function initRoof(){
-  $('btnRoof').addEventListener('click', () => setRoof(!roofOn));
-  $('panoRoof').addEventListener('click', () => setRoof(!roofOn));
+  $('optRoof').addEventListener('change', e => setRoof(e.target.checked));
   setRoof(roofOn);
 }
 function roofFrame(){
