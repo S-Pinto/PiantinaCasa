@@ -119,3 +119,24 @@ describe('porte: cerniera, tipo e modello', () => {
   });
   test('un tipo di porta di un’app più nuova non viene riscritto', () => { expect(sconosciuto(con({ m:'bin' }))).toBe(''); expect(sconosciuto(con({ m:'girevole' }))).toContain('girevole'); });
 });
+
+describe('aspetto di porte e finestre', () => {
+  const w = conPorte, id = w.ops[0].id, ap = p => muro(p).ops.find(o => o.id === id);
+  test('ogni versione ha il suo, e cambiare versione non lo perde', () => {
+    const p = copia(base), qui = p.active; Object.assign(ap(p), { fn:'rovere', os:'tap', oa:40, mc:'nera' });
+    let q = normalize(p); cambia(q, altra); expect(ap(q).fn).toBeUndefined(); expect(ap(q).os).toBeUndefined();
+    ap(q).fn = 'noce'; q = normalize(copia(q)); cambia(q, qui); q = normalize(copia(q));
+    expect(ap(q)).toMatchObject({ fn:'rovere', os:'tap', oa:40, mc:'nera' }); cambia(q, altra); expect(ap(q).fn).toBe('noce'); expect(sconosciuto(q)).toBe('');
+  });
+  test('legno da una parte e maniglia dall’altra: restano tutti e due; tolto vuol dire tolto', () => {
+    dueModi(p => { ap(p).fn = 'rovere'; }, p => { ap(p).mc = 'nera'; }, u => { expect(ap(u).fn).toBe('rovere'); expect(ap(u).mc).toBe('nera'); });
+    const b = copia(base); ap(b).fn = 'rovere'; const B = normalize(b), a = copia(B); delete ap(a).fn;
+    expect(ap(mergePlans(B, normalize(a), B)).fn).toBeUndefined(); expect(ap(mergePlans(B, B, normalize(a))).fn).toBeUndefined();
+  });
+  test('altezze comuni a tutte le versioni e dentro i limiti; stili nuovi riconosciuti', () => {
+    const p = copia(base); Object.assign(ap(p), { t:'win', h:9, z:2.8 }); const q = normalize(p); expect(ap(q).h).toBe(2.85); expect(ap(q).z).toBeCloseTo(2.55);
+    cambia(q, altra); expect(ap(q).h).toBe(2.85);
+    const r = copia(base); ap(r).fn = 'plutonio'; expect(sconosciuto(r)).toContain('plutonio');
+    const s = copia(base); s.variants.find(v => v.fin).fin.ops = { 'a/b':{ blu:1 } }; expect(sconosciuto(s)).toContain('fin.ops');
+  });
+});

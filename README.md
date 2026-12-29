@@ -125,7 +125,7 @@ tsconfig.json       controllo dei tipi
 | `arreda.js` | arredi della stanza scelta |
 | `vista3.js` | Arreda in 3D: vista della stanza, muri davanti bassi, cosa c’è sotto il puntatore |
 | `agganci.js` | i posti che un mobile offre a un altro (geometria pura, `test/agganci.test.js`) |
-| `porte.js` | porte e porte-finestre: telaio, ante e maniglie, che si aprono e si chiudono |
+| `porte.js` | porte, finestre e porte-finestre: telaio, ante, maniglie, vetri, tapparelle e persiane; come si aprono e la figura della scheda |
 | `quote.js` | contorno, distanze e anteprima del mobile su cui si lavora |
 | `elenchi.js` | le righe degli elenchi di arredi: nome, misure, prezzo, pezzi uguali raggruppati |
 | `miniature.js` | miniature 3D degli arredi |

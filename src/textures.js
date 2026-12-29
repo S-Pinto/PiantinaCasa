@@ -306,6 +306,17 @@ function makeMosaicParquet(){
   }
   return cv;
 }
+/* venatura di legno in verticale, chiara: il colore dell'essenza lo dà il materiale (LEGNI in materials.js). Si ripete senza giunte */
+function makeVena(){
+  const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const g = cv.getContext('2d'), r = rng(977), P = Math.PI * 2; g.fillStyle = '#f4f1ec'; g.fillRect(0, 0, N, N);
+  for (let i = 0; i < 230; i++){
+    const x = r() * N, a = 2 + r() * 7, f = 1 + Math.floor(r() * 2), s = r() * P, l = .5 + r() * 2;
+    g.strokeStyle = `rgba(70,44,24,${(.03 + r() * .08).toFixed(3)})`; g.lineWidth = l;
+    [-N, 0, N].forEach(d => { g.beginPath(); for (let y = -8; y <= N + 8; y += 8){ const q = x + d + Math.sin(y / N * P * f + s) * a; if (y < 0) g.moveTo(q, y); else g.lineTo(q, y); } g.stroke(); });
+  }
+  return cv;
+}
 const TEXDEF = {
   stucco:  { name:'Stucco',               tile:1.0, rough:.95, mk:makeStucco },
   listelli:{ name:'Listelli di legno',    tile:0.8, rough:.6,  mk:makeSlats },
@@ -319,4 +330,4 @@ const texCv = {}, texBaseCache = {};
 function texCanvas(k){ return texCv[k] || (texCv[k] = TEXDEF[k].mk()); }
 function baseTex(k){ return texBaseCache[k] || (texBaseCache[k] = toTex(texCanvas(k))); }
 
-export { TEXDEF, baseTex, cherryBase, gresBase, liftBase, makeHerringbone, makeMosaicParquet, makeTerracotta, normalFromCanvas, texCanvas, toTex };
+export { TEXDEF, baseTex, cherryBase, gresBase, liftBase, makeHerringbone, makeMosaicParquet, makeTerracotta, makeVena, normalFromCanvas, texCanvas, toTex };

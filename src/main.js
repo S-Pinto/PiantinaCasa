@@ -144,13 +144,15 @@ function frame(time){
 }
 let mossoT = 0, lastMoveT = 0, occlusione = creaOcclusione(), lastQ = '';
 const camKey = new Float64Array(32);
+/* guardando dall'alto i conti dell'orbita ballano sull'ultima cifra: senza una tolleranza la vista non risultava mai ferma e le
+   miniature non arrivavano */
 function cameraMoved(){
   camera.updateMatrixWorld();
   const a = camera.matrixWorld.elements, b = camera.projectionMatrix.elements;
   let ch = false;
   for (let i = 0; i < 16; i++){
-    if (camKey[i] !== a[i]){ camKey[i] = a[i]; ch = true; }
-    if (camKey[16 + i] !== b[i]){ camKey[16 + i] = b[i]; ch = true; }
+    if (Math.abs(camKey[i] - a[i]) > 1e-9){ camKey[i] = a[i]; ch = true; }
+    if (Math.abs(camKey[16 + i] - b[i]) > 1e-9){ camKey[16 + i] = b[i]; ch = true; }
   }
   if (amb.quality !== lastQ){ lastQ = amb.quality; occlusione = creaOcclusione(); }
   return ch;

@@ -12,6 +12,8 @@ const H = 3.0, SILL = 0.9, HEAD = 2.1;
 const WELL = { x0:301, x1:340, y0:42, y1:132 };      /* altezza dei soffitti dalla planimetria catastale: 3,00 m */
 const X = px => (px - CX) * S;
 const Z = py => (py - CY) * S;
+/* altezza da terra del bordo di sopra e di sotto di un'apertura, in metri: quelle di sempre se non sono state cambiate */
+const sopraAp = o => o.h || HEAD, sottoAp = o => o.t === 'win' ? o.z || SILL : 0;
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 /** Elemento della pagina per id (any: ogni pannello usa le proprietà del suo tipo, input, canvas, dialog…)
     @type {(id: string) => any} */
@@ -75,4 +77,4 @@ const st = {
   scheda: false          // in modifica: c'è una scheda da mostrare (elemento scelto o catalogo)
 };
 
-export { $, CX, CY, H, HEAD, S, SILL, WELL, X, Z, byId, clamp, clone, isRectPts, pointInPoly, polyArea, segDist, st };
+export { $, CX, CY, H, HEAD, S, SILL, WELL, X, Z, byId, clamp, clone, isRectPts, pointInPoly, polyArea, segDist, sopraAp, sottoAp, st };

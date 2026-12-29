@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { H, HEAD, S, SILL, WELL, X, Z, clamp, pointInPoly, st } from './core.js';
+import { H, S, WELL, X, Z, clamp, pointInPoly, sopraAp, sottoAp, st } from './core.js';
 import { CMPG, MAING, labelsG, staticG } from './scene.js';
 import { TEXDEF, toTex } from './textures.js';
-import { FLOORS, finishMat, finishMatD, flatMat, floorMatFor, frameMatFor, glassMat, mat, parSide, parTop, stairMat, tileOf, wallMatsFor, wallTop } from './materials.js';
+import { FLOORS, finishMat, finishMatD, flatMat, floorMatFor, glassMat, infissoMat, mat, parSide, parTop, stairMat, tileOf, wallMatsFor, wallTop } from './materials.js';
 import { FURN, furnOptions, separateFaces } from './furniture.js';
 import { isH, variantPlan, wallRenderEnds, wallT } from './model.js';
 import { nomeScritta, railThick } from './stanze.js';
@@ -144,32 +144,21 @@ function buildWall(w, eps){
   const dentro = (lo,hi) => [Math.max(ends[0], lo - .25), Math.min(ends[1], hi + .25)];
   const lintel = (lo,hi,h0,h1) => { const [p,q] = dentro(lo,hi); part(p,q,h0,h1,t,wm,'nocol',NESSUNA); };
 
-  /* telaio con n ante: un montante fra un’anta e l’altra. Con n = 0 solo il giro: ante e vetri li mette porte.js */
-  const frame = (lo,hi,h0,h1,n,frameMat) => {
-    /* montanti 2 mm dentro la faccia dei traversi: alla pari, negli angoli in alto e in basso si contendevano gli stessi pixel */
-    const ft = 3, fm = 2.9, fw = 1.6;
-    part(lo,lo+fw,h0,h1,fm,frameMat,false);
-    part(hi-fw,hi,h0,h1,fm,frameMat,false);
-    part(lo,hi,h1-0.05,h1,ft,frameMat,false);
-    if (h0 > 0) part(lo,hi,h0,h0+0.05,ft,frameMat,false);
-    for (let k=1; k<n; k++){ const q = lo + k*(hi-lo)/n; part(q-fw/2,q+fw/2,h0,h1,fm,frameMat,false); }
-    if (!n) return;
-    if (horiz) box(lo+fw,hi-fw,c-0.35,c+0.35,h0,h1,glassMat,wallsG,false,false);
-    else box(c-0.35,c+0.35,lo+fw,hi-fw,h0,h1,glassMat,wallsG,false,false);
-  };
-  /* tratto pieno fra due aperture (o le estremità): la testa verso un'apertura si vede solo dove c'è il vano */
-  const vano = o => o.t === 'win' ? [SILL, HEAD] : [0, HEAD];
+  /* tratto pieno fra due aperture (o le estremità): la testa verso un'apertura si vede solo dove c'è il vano, e non
+     nelle porte: lì la copre lo stipite, e vista di taglio lo bucava con una riga chiara che lampeggiava */
+  const vano = o => [sottoAp(o), sopraAp(o)];
   const pieno = (lo,hi,prima,dopo) => {
     solidPiece(lo, hi, 0, H, { a:!prima && (lo > ends[0] || libera[0]), b:!dopo && (hi < ends[1] || libera[1]) });
-    if (hi - lo > 0.01) [prima, dopo].forEach((o, i) => { if (o) part(lo, hi, ...vano(o), t, wm, 'nocol', { a:!i, b:!!i, sole:true }); });
+    if (hi - lo > 0.01) [prima, dopo].forEach((o, i) => { if (o && o.t !== 'door') part(lo, hi, ...vano(o), t, wm, 'nocol', { a:!i, b:!!i, sole:true }); });
   };
   let cur = ends[0], prima = null;
-  iv.forEach(o => {
+  iv.forEach((o, i) => {
+    const su = sopraAp(o), giu = sottoAp(o), sp = [(o.lo - (i ? iv[i - 1].hi : a)) * S, ((i < iv.length - 1 ? iv[i + 1].lo : b) - o.hi) * S];
     pieno(cur, o.lo, prima, o);
     cur = o.hi; prima = o;
-    if (o.t === 'win'){ const [p,q] = dentro(o.lo, o.hi); solidPiece(p, q, 0, SILL, NESSUNA); lintel(o.lo, o.hi, HEAD, H); frame(o.lo, o.hi, SILL, HEAD, paneCount(o), frameMatFor(o.fc)); }
-    else if (o.t === 'pf'){ lintel(o.lo, o.hi, HEAD, H); frame(o.lo, o.hi, 0, HEAD, 0, frameMatFor(o.fc)); costruisciPorta(o, horiz, c, t + eps, wallsG, paneCount(o)); }
-    else if (o.t === 'door'){ lintel(o.lo, o.hi, HEAD, H); costruisciPorta(o, horiz, c, t + eps, wallsG, 1); }
+    if (o.t === 'win'){ const [p,q] = dentro(o.lo, o.hi); solidPiece(p, q, 0, giu, NESSUNA); lintel(o.lo, o.hi, su, H); costruisciPorta(o, horiz, c, t + eps, wallsG, paneCount(o), sp); }
+    else if (o.t === 'pf'){ lintel(o.lo, o.hi, su, H); costruisciPorta(o, horiz, c, t + eps, wallsG, paneCount(o), sp); }
+    else if (o.t === 'door'){ lintel(o.lo, o.hi, su, H); costruisciPorta(o, horiz, c, t + eps, wallsG, 1, sp); }
     else if (o.t === 'lift'){
       /* porta dell'ascensore: due ante d'acciaio scorrevoli, chiuse, con cornice e pulsantiera */
       const lh = 2.1, fw = 1.6;
@@ -181,7 +170,7 @@ function buildWall(w, eps){
       const m = (o.lo + o.hi) / 2; part(m - 0.12, m + 0.12, 0.02, lh, 2.6, liftFrame, false);
       const bx = o.hi + 2.2; if (bx + 1.5 < b) part(bx, bx + 1.5, 1.0, 1.3, t + 0.8, liftFrame, false);
     }
-    else { lintel(o.lo, o.hi, HEAD, H); }
+    else { lintel(o.lo, o.hi, su, H); }
   });
   pieno(cur, ends[1], prima, null);
 }
@@ -280,7 +269,7 @@ function buildRail(r){
       buildFence(r, a, b, horiz);
     } else if (r.kind === 'glazed'){
       const sill = 0.9, pitchPx = clamp(r.pw || 1.6, .2, 4) / S;      /* r.pw = larghezza di ogni vetro in metri */
-      const [lo, hi] = railSpan(r, i, horiz), frameMat = frameMatFor(r.fc);
+      const [lo, hi] = railSpan(r, i, horiz), frameMat = infissoMat(r), fuv = r.fn ? 1 : 0;
       const c = horiz ? a[1] : a[0];
       const put = (p,q,h0,h1,th,m,cast,recv,uv) => horiz
         ? box(p,q,c-th/2,c+th/2,h0,h1,m,wallsG,cast,recv,uv) : box(c-th/2,c+th/2,p,q,h0,h1,m,wallsG,cast,recv,uv);
@@ -289,17 +278,17 @@ function buildRail(r){
       const u = glazedUpperSpan(r, i, horiz), ul = u.lo, uh = u.hi;
       /* il vetro si ferma 2 mm prima del montante d'angolo: faccia contro faccia sfarfallava */
       put(ul + (u.cLo !== null ? .05 : 0), uh - (u.cHi !== null ? .05 : 0), sill, H, 0.7, glassMat, false, false);
-      put(ul,uh,sill,sill+0.05,3,frameMat,false,true);
-      put(ul,uh,H-0.06,H,3,frameMat,false,true);
+      put(ul,uh,sill,sill+0.05,3,frameMat,false,true,fuv);
+      put(ul,uh,H-0.06,H,3,frameMat,false,true,fuv);
       /* montante d’angolo: lo mette solo il tratto orizzontale, centrato sul punto d’incontro */
-      if (horiz) [u.cLo, u.cHi].forEach(q => { if (q !== null) put(q-GLAZE_POST/2,q+GLAZE_POST/2,sill,H,GLAZE_POST,frameMat,false,true); });
+      if (horiz) [u.cLo, u.cHi].forEach(q => { if (q !== null) put(q-GLAZE_POST/2,q+GLAZE_POST/2,sill,H,GLAZE_POST,frameMat,false,true,fuv); });
       const n = Math.max(1, Math.round((uh-ul)/pitchPx));
       for (let k=0; k<=n; k++){
         if ((k === 0 && u.cLo !== null) || (k === n && u.cHi !== null)) continue;
         const q = ul + k*(uh-ul)/n;
         /* i montanti si tagliano solo verso il montante d'angolo; agli altri estremi sporgono come prima
            (tagliati a filo, la loro testa coincideva con quella del vetro e sfarfallava) */
-        put(u.cLo !== null ? Math.max(ul, q-0.8) : q-0.8, u.cHi !== null ? Math.min(uh, q+0.8) : q+0.8, sill, H, 2.9, frameMat, false, true);      /* 2 mm dentro i traversi, come in frame() */
+        put(u.cLo !== null ? Math.max(ul, q-0.8) : q-0.8, u.cHi !== null ? Math.min(uh, q+0.8) : q+0.8, sill, H, 2.9, frameMat, false, true, fuv);      /* 2 mm dentro i traversi, come in frame() */
       }
     } else {
       const [lo, hi] = railSpan(r, i, horiz);
@@ -555,4 +544,4 @@ const wellMat = mat('#e6e2da'), railMat = mat('#4a5058', { roughness:.45, metaln
 suolo.userData.keep = true;     /* si accendono e spengono col contesto */
 mergeStatic(staticG);
 
-export { buildCmp, clearGroup, colliders, floorElev, holedPlane, holedSlab, labelTexture, labelWpx, rebuild, rebuildFurn, suolo };
+export { paneCount, buildCmp, clearGroup, colliders, floorElev, holedPlane, holedSlab, labelTexture, labelWpx, rebuild, rebuildFurn, suolo };

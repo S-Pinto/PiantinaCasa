@@ -43,7 +43,7 @@ let dito = null, tocco = null;
 function walkPointerDown(e){
   if (dragging && e.pointerId !== dito) return;
   dragging = true; dito = e.pointerId; lx = e.clientX; ly = e.clientY; if (e.pointerType === 'mouse') canvas.focus();      /* col dito il fuoco disegnava una cornice blu intorno alla scena */
-  tocco = e.pointerType === 'mouse' ? null : { x:lx, y:ly, t:performance.now() };
+  tocco = e.pointerType === 'mouse' ? null : { x:lx, y:ly, t:e.timeStamp };
   try { canvas.setPointerCapture(e.pointerId); } catch(_){}
   if (e.pointerType === 'mouse' && !document.pointerLockElement && canvas.requestPointerLock){
     try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch(_){}
@@ -58,7 +58,7 @@ function walkPointerMove(e){
 function walkPointerUp(e){
   if (e && e.pointerId !== dito) return;
   dragging = false; dito = null;
-  if (tocco && e && e.type === 'pointerup' && st.mode === 'walk' && performance.now() - tocco.t < 350) vaiDove(e.clientX, e.clientY);
+  if (tocco && e && e.type === 'pointerup' && st.mode === 'walk' && e.timeStamp - tocco.t < 350) vaiDove(e.clientX, e.clientY);
   tocco = null;
 }
 

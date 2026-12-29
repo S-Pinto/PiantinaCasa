@@ -1,22 +1,22 @@
-import { $, S, clamp, st } from './core.js';
+import { $, S, clamp, pointInPoly, sopraAp, sottoAp, st } from './core.js';
 import { btn, el, fld, note, numIn, numerico, numero, prezzo, section, selIn, txtIn } from './dom.js';
 import { PALETTE, nomeColore } from './colori.js';
 import { fotoUrl } from './pbr.js';
 import { TEXDEF, cherryBase, gresBase, makeHerringbone, makeMosaicParquet, makeTerracotta, texCanvas } from './textures.js';
-import { FLOORS } from './materials.js';
+import { FLOORS, LEGNI, legnoMat } from './materials.js';
 import { CATS, FURN, furnOptions } from './furniture.js';
-import { activeVar, isH } from './model.js';
-import { labelWpx } from './build.js';
+import { STILI, activeVar, isH } from './model.js';
+import { labelWpx, paneCount } from './build.js';
 import { dirPianta, setHint } from './views.js';
 import { dilloScontri, limitiMuro, postoApertura, scontri, CORTO, spazzata, trattoDi, urtiPorta } from './spazio.js';
-import { eAperta, giraPorta } from './porte.js';
+import { eAperta, giraPorta, provino, versoDentro } from './porte.js';
 import { annullaPosa, cambiaTipo, giraAnteprima, posaAnteprima, scegliTipo, clearTxt, controllaPosto, deleteSel, flash, misuraArredo, duplicateSel, fmtLen, mutate, opGaps, rightAngle, selItem, selectStacked, setSel, setTool, spazioAttorno, splitRail, wallGaps } from './editor.js';
 import { RUNK, SYS } from './catalogo-impianti.js';
 import { buildRunCatalog, buildSysCatalog, runKind, setCatLayer, sysProps, sysType } from './impianti.js';
 import { buildGroupPanel, wallGroupLinks } from './gruppi.js';
 import { spesaSum } from './spesa.js';
 import { eur } from './elenchi.js';
-import { miniTipo } from './miniature.js';
+import { figuraGrande, miniTipo } from './miniature.js';
 import { aggiorna, altezza, narrowUI } from './pannello.js';
 
 /* ---------- scheda delle proprietà ---------- */
@@ -37,7 +37,8 @@ function thumb(id){
   const cv = document.createElement('canvas'); cv.width = cv.height = 72;
   const g = cv.getContext('2d');
   let src = null, flat = null;
-  if (id.indexOf('t:') === 0) src = texCanvas(id.slice(2));
+  if (id.indexOf('l:') === 0){ const k = id.slice(2); src = legnoMat(k).map.image; flat = LEGNI[k].c; }
+  else if (id.indexOf('t:') === 0) src = texCanvas(id.slice(2));
   else if (id === 'f:parquet') src = cherryBase.image;
   else if (id === 'f:gres') src = gresBase.image;
   else if (id === 'f:pietra') src = texCanvas('pietra');
@@ -48,19 +49,55 @@ function thumb(id){
   else if (id === 'f:cemento') flat = '#c3c6ca';
   else if (id === 'f:balcone') flat = '#b7a595';
   else if (id === 'f:ascensore') flat = '#3a424b';
-  if (src){ const q = Math.min(src.width, src.height); g.drawImage(src, 0, 0, q, q, 0, 0, 72, 72); }
+  if (src){ const q = Math.min(src.width, src.height); g.drawImage(src, 0, 0, q, q, 0, 0, 72, 72); if (flat){ g.globalCompositeOperation = 'multiply'; g.fillStyle = flat; g.fillRect(0, 0, 72, 72); } }
   else { g.fillStyle = flat || '#cccccc'; g.fillRect(0, 0, 72, 72); }
   return (thumbCache[id] = cv.toDataURL('image/png'));
 }
-/* Colore degli infissi (telai di finestre, porte-finestre e vetrate), con la scorciatoia per darlo a tutti */
-function setAllFrames(c){
-  st.plan.walls.forEach(w => (w.ops || []).forEach(o => { if (o.t === 'win' || o.t === 'pf') o.fc = c; }));
-  st.plan.rails.forEach(r => { if (r.kind === 'glazed') r.fc = c; });
+/* ---------- aspetto di porte, finestre e vetrate ---------- */
+const selConNome = (nome, voci, val, fn) => { const s = selIn(voci, val, fn); s.setAttribute('aria-label', nome); return s; };
+/* legno o colore: scegliere l'uno toglie l'altro */
+function finitura(add, titolo, o, colore){
+  add(section(titolo));
+  add(tileRow(Object.keys(LEGNI).map(k => ({ id:k, label:LEGNI[k].n, thumb:'l:' + k })), o.fn, v => mutate(() => { o.fn = v; }), false));
+  add(colorRow(o.fn ? '#legno' : colore, v => mutate(() => { delete o.fn; delete o.fc; if (o.pts) o.fc = v || undefined; else o.col = v || undefined; }), true));
 }
-function frameColorUi(obj){
-  propsEl.appendChild(section('Colore degli infissi'));
-  propsEl.appendChild(colorRow(obj.fc, v => mutate(() => { obj.fc = v || undefined; }), true));
-  propsEl.appendChild(btn('Usa questo colore per tutti gli infissi', () => mutate(() => setAllFrames(obj.fc))));
+const MANIGLIE = [['', 'Acciaio'], ['nera', 'Nera'], ['ottone', 'Ottone'], ['bianca', 'Bianca']], VETRI = { tra:'Trasparente', sat:'Satinato', fum:'Fumé' };
+const vetri = solito => [['', VETRI[solito]], ...Object.keys(VETRI).filter(k => k !== solito).map(k => [k, VETRI[k]])];
+function aspetto(w, o, add){
+  const porta = o.t === 'door', set = k => v => mutate(() => { if (v) o[k] = v; else delete o[k]; }), campo = (nome, voci, k) => add(fld(nome, selIn(voci, o[k] || '', set(k))));
+  add(section('Aspetto'));
+  if (porta) campo('Modello', [['', 'Liscia'], ['pan', 'A pannelli'], ['dog', 'A doghe'], ['vet', 'Con vetro'], ['ing', 'Vetro a riquadri']], 'st');
+  else campo('Divisioni', [['', 'Vetro intero'], ['ing', 'A riquadri'], ['tra', 'Un traverso']], 'st');
+  if (!porta || o.st === 'vet' || o.st === 'ing') campo('Vetro', vetri(porta ? 'sat' : 'tra'), 'v');
+  if (o.m !== 'fis') campo('Maniglia', MANIGLIE, 'mc');
+  if (porta && !['scorr', 'bin', 'lib'].includes(o.m)) campo('Forma della maniglia', [['', 'A leva'], ['pomo', 'Pomello'], ['lunga', 'Maniglione']], 'mf');
+  finitura(add, porta ? 'Legno o colore' : 'Legno o colore dell’infisso', o, o.col || (porta ? null : o.fc));
+  if (porta){ add(section('Telaio (se diverso dalla porta)')); add(colorRow(o.tc, set('tc'), true)); }
+  else {
+    add(section('Tapparelle o persiane'));
+    add(scelta([['', 'Nessuna'], ['tap', 'Tapparella'], ['per', 'Persiane']], o.os || '', v => mutate(() => { if (!v){ delete o.os; delete o.oa; delete o.oc; } else { o.os = v; o.oa = v === 'tap' ? 40 : undefined; } })));
+    if (o.os){
+      add(scelta(o.os === 'tap' ? [[0, 'Su'], [40, 'A metà'], [80, 'Quasi giù'], [100, 'Giù']] : [[0, 'Aperte'], [50, 'Di traverso'], [100, 'Chiuse']], o.oa || 0, v => mutate(() => { o.oa = v || undefined; })));
+      add(colorRow(o.oc, set('oc'), true));
+    }
+  }
+  add(btn(porta ? 'Usa questo aspetto per tutte le porte interne' : 'Usa questo aspetto per tutti gli infissi', () => perTutte(w, o)));
+  if (st.plan.variants.length > 1) add(note('L’aspetto vale per la versione «' + activeVar(st.plan).name + '»: nelle altre resta com’è.'));
+}
+/* che cosa c'è dalle due parti di un'apertura */
+const accanto = (w, o) => [-1, 1].map(q => { const h = isH(w), x = h ? o.p : w.x1 + q * 9, y = h ? w.y1 + q * 9 : o.p, f = st.plan.floors.find(f => pointInPoly(x, y, f.pts)); return f ? f.name : ''; });
+/* dà l'aspetto di o alle altre: le porte interne (non quella d'ingresso), o tutti gli infissi, vetrate comprese. Misure e modo di aprirsi restano */
+function perTutte(w, o){
+  const porta = o.t === 'door'; let n = 0;
+  mutate(() => {
+    st.plan.walls.forEach(v => v.ops.forEach(q => {
+      if (q === o || (porta ? q.t !== 'door' || accanto(v, q).some(s => !s || /scale|ascensore/i.test(s)) : q.t !== 'win' && q.t !== 'pf')) return;
+      const dentro = !porta && versoDentro(isH(v), isH(v) ? v.y1 : v.x1, q.p) === null;      /* fra due stanze niente tapparelle */
+      ['col', ...(porta ? [] : ['fc']), ...STILI].forEach(k => { if (dentro && ['os', 'oc', 'oa'].includes(k)) return; if (o[k] === undefined) delete q[k]; else q[k] = o[k]; }); n++;
+    }));
+    if (!porta) st.plan.rails.forEach(r => { if (r.kind === 'glazed'){ r.fc = o.col || o.fc; r.fn = o.fn; n++; } });
+  });
+  flash(n ? (porta ? (n === 1 ? 'Cambiata un’altra porta' : 'Cambiate altre ' + n + ' porte') + ', non quella d’ingresso.' : 'Cambiati altri ' + n + ' infissi.') + ' Se non ti piace, tocca Annulla.' : 'Non ce ne sono altre.', 4000);
 }
 function colorRow(cur, onPick, allowNone){
   const row = el('div','sws'), lc = cur ? cur.toLowerCase() : null;
@@ -249,13 +286,18 @@ function refreshProps(){
     acts.append(btn('Duplica', duplicateSel), btn('Elimina', deleteSel, 'danger'));
   } else if (it.type === 'op'){
     const w = it.wall, o = it.op;
-    title.textContent = { door:'Porta', win:'Finestra', pf:'Porta-finestra', open:'Varco' }[o.t];
-    add(fld('Tipo', selIn([['door','Porta'],['win','Finestra'],['pf','Porta-finestra'],['open','Varco'],['lift','Porta ascensore']], o.t, v => mutate(() => { o.t = v; }))));
+    title.textContent = { door:'Porta', win:'Finestra', pf:'Porta-finestra', open:'Varco', lift:'Porta ascensore' }[o.t];
+    const vera = o.t === 'door' || o.t === 'win' || o.t === 'pf';
+    if (vera) add(figuraGrande('ap|' + w.k + JSON.stringify(Object.assign({}, o, { id:0, p:0, s:0 })), () => provino(w, o, paneCount(o))));
+    add(fld('Tipo', selIn([['door','Porta'],['win','Finestra'],['pf','Porta-finestra'],['open','Varco'],['lift','Porta ascensore']], o.t, v => mutate(() => { o.t = v; ['m', 'col', 'z', ...STILI].forEach(k => { delete o[k]; }); }))));
     if (o.t === 'door') comeSiApre(w, o, add);
     misureApertura(w, o, add);
     if (o.t === 'win' || o.t === 'pf'){
       const n = Math.round(o.n || 2), wm = o.w * S;
-      add(section('Ante (finestre nello stesso vano)'));
+      add(section('Come si apre'));
+      add(selConNome('Come si apre', o.t === 'win' ? [['', 'A battente'], ['vas', 'A vasistas, dall’alto'], ['scorr', 'Scorrevole'], ['fis', 'Fissa, non si apre']] : [['', 'A battente'], ['scorr', 'Scorrevole'], ['fis', 'Fissa, non si apre']],
+        o.m === 'fis' || o.m === 'vas' && o.t === 'win' ? o.m : o.t === 'pf' && o.n > 2 || o.m === 'scorr' ? 'scorr' : '', v => mutate(() => { o.m = v || undefined; if (!v && o.t === 'pf' && o.n > 2) o.n = 2; })));
+      add(section('Ante'));
       const ni = numIn(n, 1, 1, v => mutate(() => { o.n = clamp(Math.round(v), 1, 24); })); ni.value = String(n); ni.inputMode = 'numeric';
       add(fld('Numero di ante', ni));
       const seg = el('div','segs');
@@ -267,16 +309,9 @@ function refreshProps(){
       });
       add(seg);
       add(note('Ogni anta è larga ' + fmtLen(o.w / n) + '.'));
-      frameColorUi(o);
     }
-    if (o.t === 'door'){
-      add(section('Modello'));
-      add(scelta([['', 'Liscia'], ['pan', 'A pannelli'], ['vet', 'Con vetro']], o.st || '', v => mutate(() => { o.st = v || undefined; })));
-      add(section('Colore della porta'));
-      add(colorRow(o.col, v => mutate(() => { o.col = v || undefined; }), true));
-    }
-    if (o.t === 'pf'){ add(section('Come si apre')); add(scelta([['', 'A battente'], ['scorr', 'Scorrevole']], o.n > 2 || o.m === 'scorr' ? 'scorr' : '', v => mutate(() => { o.m = v || undefined; if (!v && o.n > 2) o.n = 2; }))); }
-    if (o.t === 'door' || o.t === 'pf'){
+    if (vera) aspetto(w, o, add);
+    if (vera && o.m !== 'fis'){
       const b = btn(eAperta(w, o) ? 'Chiudi' : 'Apri', () => { giraPorta(w, o); b.textContent = eAperta(w, o) ? 'Chiudi' : 'Apri'; }); acts.append(b);
     }
     if (o.t === 'door') acts.append(btn('Cambia verso', () => mutate(() => { const l = versi(o), i = l.findIndex(q => q.s === o.s && q.c === (o.c || 1)), q = l[(i + 1) % l.length]; o.s = q.s; o.c = q.c === -1 ? -1 : undefined; })));
@@ -314,7 +349,7 @@ function refreshProps(){
       });
       add(seg);
       add(note('Circa ' + Math.max(1, Math.round(len * S / pw)) + ' finestre su ' + fmtLen(len) + '. Colore e texture qui sotto riguardano il muretto sotto la vetrata; il lato interno della veranda è quello verso sud o est.'));
-      frameColorUi(r);
+      finitura(add, 'Legno o colore dell’infisso', r, r.fc);
     }
     if (r.kind === 'fence'){
       add(section('Colore della ringhiera'));
@@ -421,6 +456,11 @@ function misureApertura(w, o, add){
   add(section('Misure (cm)'));
   add(dims([['Larghezza', o.w * S, 5, largo], [freccia(h ? 2 : 3) + ' spazio', Math.max(0, o.p - o.w/2 - g.a) * S, 1, v => vai(g.a + v / S + o.w/2)], [freccia(h ? 0 : 1) + ' spazio', Math.max(0, g.b - o.p - o.w/2) * S, 1, v => vai(g.b - v / S - o.w/2)]]));
   if (o.t === 'door') add(scelta([60, 70, 80, 90, 120].map(v => [v, String(v)]), Math.round(o.w * S * 100), v => largo(v / 100)));
+  if (o.t !== 'lift'){
+    const giu = sottoAp(o), su = sopraAp(o), alte = [['Altezza', su - giu, 40, v => mutate(() => { o.h = clamp(giu + v, o.t === 'win' ? giu + .3 : 1.6, 2.85); })]];
+    if (o.t === 'win') alte.push(['Da terra', giu, 10, v => mutate(() => { const z = clamp(v, .1, 2.4), l = Math.min(su - giu, 2.85 - z); o.h = z + l; o.z = z; })]);
+    add(dims(alte));
+  }
 }
 /* Opzioni del modello (tipo di lavello, piano cottura, sanitari a terra o sospesi…): una tendina per ciascuna */
 function furnOptFields(f, d, add){

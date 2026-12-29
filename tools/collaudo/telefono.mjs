@@ -5,6 +5,9 @@ import { OUT, SCHERMI, apri, esito, ferma, pronta } from './comune.mjs';
 
 const attendi = ms => new Promise(r => setTimeout(r, ms));
 const premi = (p, s) => p.evaluate(s => document.querySelector(s).click(), s);
+/* aspetta che la vista sia ferma da qualche fotogramma: contare i fotogrammi, e non i millisecondi, vale anche su una macchina lenta */
+const vistaFerma = p => p.evaluate(async () => { const { camera } = await import('./src/scene.js'); let prima = '', pari = 0;
+  for (let i = 0; i < 400 && pari < 10; i++){ await new Promise(r => requestAnimationFrame(r)); const q = camera.position.toArray().map(v => v.toFixed(3)).join(); pari = q === prima && !window.__piantina.tween ? pari + 1 : 0; prima = q; } });
 const mobili = p => p.evaluate(() => JSON.stringify(window.__piantina.plan.furniture.map(f => [f.id, f.x, f.y, f.rot])));
 /* dove si vede sullo schermo un punto della pianta */
 const schermo = (p, id) => p.evaluate(async id => {
@@ -99,13 +102,14 @@ async function porteVere({ ctx, page, ok }){
   ok(await aperta(), 'le porte non partono aperte');
   await premi(page, '#btnMostra'); await premi(page, '#optPorte'); await attendi(900); ok(!await aperta(), '«Porte chiuse» non le chiude'); await premi(page, '#moschiudi');
   /* un tocco sull'anta chiusa la apre e non apre la scheda di una stanza */
+  await vistaFerma(page);
   await vedi(async p => { const [{ X, Z }, { camera, canvas }, { controls }] = await Promise.all([import('./src/core.js'), import('./src/scene.js'), import('./src/views.js')]), w = window.__piantina.plan.walls.find(w => w.id === p.id), o = w.ops[p.i];
     window.__piantina.tween = null; controls.target.set(X(o.p), 1.2, Z(w.y1)); camera.position.set(X(o.p), 3.6, Z(w.y1) + 2.2); controls.update(); }, p); await attendi(500);
-  await vedi(() => { window.__piantina.redraw = 5; }); await attendi(300);
-  const q = await vedi(async p => { const [{ X, Z }, { camera, canvas }, T] = await Promise.all([import('./src/core.js'), import('./src/scene.js'), import('three')]), w = window.__piantina.plan.walls.find(w => w.id === p.id), o = w.ops[p.i];
+  await vedi(() => { window.__piantina.redraw = 5; }); await vistaFerma(page);
+  const punto = () => vedi(async p => { const [{ X, Z }, { camera, canvas }, T] = await Promise.all([import('./src/core.js'), import('./src/scene.js'), import('three')]), w = window.__piantina.plan.walls.find(w => w.id === p.id), o = w.ops[p.i];
     camera.updateMatrixWorld(); const v = new T.Vector3(X(o.p), 1.2, Z(w.y1)).project(camera), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, p);
-  await d.tocca(q);
-  await page.waitForFunction(async p => { const w = window.__piantina.plan.walls.find(w => w.id === p.id); return (await import('./src/porte.js')).eAperta(w, w.ops[p.i]); }, p, { timeout:8000 }).catch(() => {});
+  /* su una macchina lenta un tocco può durare più di 0,6 s, e allora non è più un tocco: riprovo */
+  for (let i = 0; i < 4 && !await aperta(); i++){ await d.tocca(await punto()); await page.waitForFunction(async p => { const w = window.__piantina.plan.walls.find(w => w.id === p.id); return (await import('./src/porte.js')).eAperta(w, w.ops[p.i]); }, p, { timeout:5000 }).catch(() => {}); }
   ok(await aperta(), 'toccando una porta chiusa non si apre'); ok(!await vedi(() => window.__piantina.cardOpen), 'toccando una porta si apre la scheda della stanza');
   await vedi(async () => (await import('./src/porte.js')).tutteChiuse(true));
   /* camminando incontro a una porta chiusa si apre, e alle spalle si richiude */
@@ -127,6 +131,24 @@ async function porteVere({ ctx, page, ok }){
   /* un mobile davanti all'anta: la scheda lo dice */
   await vedi(async p => { const s = window.__piantina, w = s.plan.walls.find(w => w.id === p.id), o = w.ops[p.i], f = s.plan.furniture.find(f => f.type === 'cassettiera'); (await import('./src/editor.js')).mutate(() => { f.x = o.p; f.y = w.y1 - (o.s || 1) * 14; f.rot = 0; }); }, p); await attendi(400);
   ok(/urta/.test(await page.locator('#props .attento').first().textContent().catch(() => '')) && await page.locator('.versi [data-urta]').count() > 0, 'la scheda non dice che la porta urta un mobile');
+}
+
+/* Aspetto di porte e finestre: la figura, il legno, le tapparelle, «usa per tutti», e un aspetto diverso per ogni versione */
+async function aspetti({ page, ok }){
+  const vedi = (f, a) => page.evaluate(f, a), op = q => vedi(q => window.__piantina.plan.walls.find(w => w.id === q.id).ops[q.i], q);
+  await premi(page, '[data-area=progetta]'); await ferma(page, 600);
+  const trova = t => vedi(t => { for (const w of window.__piantina.plan.walls){ const i = w.ops.findIndex(o => o.t === t); if (i >= 0) return { id:w.id, i }; } }, t);
+  const scegli = async q => { await vedi(async q => { (await import('./src/editor.js')).setSel({ type:'op', id:q.id, i:q.i }); (await import('./src/pannello.js')).altezza('pieno'); }, q); await attendi(500); };
+  const f = await trova('win'); await scegli(f);
+  const figura = () => page.locator('#props .provino').getAttribute('src'); await page.waitForFunction(() => { const i = document.querySelector('#props .provino'); return i && i.getAttribute('src'); }, null, { timeout:15000 }).catch(() => ok(false, 'nella scheda manca la figura della finestra'));
+  const prima = await figura(); await page.locator('#props .tx', { hasText:'Rovere' }).click(); ok((await op(f)).fn === 'rovere', 'il legno non viene preso');
+  await page.waitForFunction(p => { const i = document.querySelector('#props .provino'); return i && i.getAttribute('src') && i.getAttribute('src') !== p; }, prima, { timeout:15000 }).catch(() => ok(false, 'la figura non segue le scelte'));
+  await page.getByRole('button', { name:'Tapparella', exact:true }).click(); await page.getByRole('button', { name:'Giù', exact:true }).click(); const o = await op(f); ok(o.os === 'tap' && o.oa === 100, 'la tapparella non si abbassa');
+  await page.getByRole('button', { name:/per tutti gli infissi/ }).click(); await attendi(400);
+  ok(await vedi(() => window.__piantina.plan.walls.every(w => w.ops.every(o => o.t !== 'win' || o.fn === 'rovere')) && window.__piantina.plan.rails.every(r => r.kind !== 'glazed' || r.fn === 'rovere')), '«usa per tutti gli infissi» ne salta qualcuno');
+  ok(await vedi(() => window.__piantina.plan.walls.every(w => w.ops.every(o => o.t !== 'door' || !o.fn))), '«usa per tutti gli infissi» cambia anche le porte');
+  await page.getByRole('button', { name:'Apri', exact:true }).click(); ok(await vedi(async q => { const w = window.__piantina.plan.walls.find(w => w.id === q.id); return (await import('./src/porte.js')).eAperta(w, w.ops[q.i]); }, f), 'la finestra non si apre');
+  const d = await trova('door'); await scegli(d); await page.locator('#props select').filter({ hasText:'A doghe' }).selectOption('ing'); ok((await op(d)).st === 'ing', 'il modello della porta non cambia');
 }
 
 export async function controlloTelefono(env, soglie, solo){
@@ -183,12 +205,12 @@ export async function controlloTelefono(env, soglie, solo){
     /* scrivere più dati di fila, annullare da ogni area, un tocco solo sul foglio */
     prova('muri col dito', async ({ ctx, page, ok }) => {
       const d = await dita(ctx, page); await premi(page, '[data-area=progetta]'); await ferma(page, 900);
-      await page.waitForFunction(() => !window.__piantina.tween); await attendi(300);      /* su una macchina lenta la vista ci mette di più ad arrivare */
+      await vistaFerma(page);
       /* un muro interno corto: preso un po' di lato dal centro si sposta, non si accorcia */
       /* scegliendolo il foglio si abbassa e la pianta si sposta: prima aspetto che stia ferma, poi guardo dov'è */
       const muro = await page.evaluate(async () => { const p = window.__piantina.plan, w = p.walls.filter(w => w.k === 'i' && !w.ops.length).map(w => [Math.hypot(w.x2 - w.x1, w.y2 - w.y1), w]).filter(q => q[0] > 25).sort((a, b) => a[0] - b[0])[0][1];
         (await import('./src/editor.js')).setSel({ type:'wall', id:w.id }); return w.id; });
-      await attendi(900); await page.waitForFunction(() => !window.__piantina.tween); await attendi(400);
+      await attendi(900); await vistaFerma(page);
       const m = await page.evaluate(async id => { const { X, Z } = await import('./src/core.js'), { camera, canvas } = await import('./src/scene.js'), T = await import('three');
         const w = window.__piantina.plan.walls.find(w => w.id === id), r = canvas.getBoundingClientRect(), k = .62;
         const v = new T.Vector3(X(w.x1 + (w.x2 - w.x1) * k), 0, Z(w.y1 + (w.y2 - w.y1) * k)).project(camera);
@@ -255,6 +277,7 @@ export async function controlloTelefono(env, soglie, solo){
     }, { ...SCHERMI.telefono, viewport:{ width:160, height:280 }, deviceScaleFactor:1 }, 'alta')
   ]);
   /* da sola: misura il tempo, e con le altre pagine aperte su una macchina lenta ogni fotogramma durava secondi */
+  await prova('aspetto di porte e finestre', aspetti);      /* dopo le altre: una pagina in più insieme le rallentava tutte */
   await prova('prova velocità', async ({ page, ok }) => {
     const ora = () => page.evaluate(() => import('./src/ambiente.js').then(m => [m.amb.hour, window.__piantina.mode].join(' '))), prima = await ora();
     await premi(page, '#btnVelo');

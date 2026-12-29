@@ -1,4 +1,4 @@
-import { H, HEAD, S, SILL, pointInPoly, polyArea, st } from './core.js';
+import { H, S, pointInPoly, polyArea, sopraAp, sottoAp, st } from './core.js';
 import { isH, wallT } from './model.js';
 
 /* Le stanze come forma: i muri di ogni lato, dove si interrompono, superficie netta, perimetro, metri quadri da pitturare,
@@ -108,7 +108,7 @@ function roomWalls(f, segs){
   /* superficie delle pareti in muratura da pitturare, tolte porte e finestre */
   let paint = 0;
   walls.forEach(w => { if (w.muro < .05) return; paint += w.muro * H;
-    w.ops.forEach(o => { paint -= o.w * (o.t === 'win' ? HEAD - SILL : HEAD); }); });
+    w.ops.forEach(o => { paint -= o.w * (sopraAp(o.op) - sottoAp(o.op)); }); });
   return { V, walls, area, per, paint };
 }
 

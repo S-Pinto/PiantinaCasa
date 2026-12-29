@@ -245,7 +245,7 @@ function roomWindows(f){
     [-1, 1].forEach(sg => {
       const nx = h ? 0 : sg, ny = h ? sg : 0;
       if (pointInPoly(cx + nx * 12, cy + ny * 12, f.pts) && !pointInPoly(cx - nx * 12, cy - ny * 12, f.pts))
-        out.push({ cx, cy, nx, ny, w:o.w * S, pf:o.t === 'pf' });
+        out.push({ cx, cy, nx, ny, w:o.w * S, pf:o.t === 'pf', chiuso:o.os ? (o.oa || 0) / 100 * (o.os === 'tap' ? .97 : .8) : 0 });
     });
   }));
   return out.sort((a, b) => b.w - a.w).slice(0, 2);
@@ -268,7 +268,7 @@ function puntaFinestre(f){
 function forzaFinestre(day){
   winLights.forEach(l => { const r = l.userData.r;
     l.userData.piena = r ? day * 90 * clamp(r.w / 1.2, .6, 1.8) * (r.pf ? 1.25 : 1) : 0;
-    l.userData.pienaB = r ? day * 1.5 * clamp(r.w / 1.2, .6, 1.5) : 0; });
+    l.userData.pienaB = r ? day * 1.5 * clamp(r.w / 1.2, .6, 1.5) * (1 - r.chiuso) : 0; });
 }
 function updateWinLights(day, dt){
   const q = QUALITY[amb.quality], on = st.mode === 'walk' && !st.editing && q.winShadow > 0 && day > 0.02;

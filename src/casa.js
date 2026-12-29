@@ -258,10 +258,10 @@ cardEl.addEventListener('touchend', e => {
 /* un tocco breve su una stanza (non in modifica, né con le misure) apre la scheda */
 const cardRay = new THREE.Raycaster(), cardNdc = new THREE.Vector2(), cardPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.06), cardHit = new THREE.Vector3();
 let cardDown = null;
-canvas.addEventListener('pointerdown', e => { cardDown = e.isPrimary && e.button === 0 ? [e.clientX, e.clientY, performance.now()] : null; });
+canvas.addEventListener('pointerdown', e => { cardDown = e.isPrimary && e.button === 0 ? [e.clientX, e.clientY, e.timeStamp] : null; });
 canvas.addEventListener('pointerup', e => {
   if (!cardDown || !st.plan || st.editing || st.measOn || st.mode === 'walk' || st.cmpId) return;
-  if (Math.hypot(e.clientX - cardDown[0], e.clientY - cardDown[1]) > 6 || performance.now() - cardDown[2] > 600) return;
+  if (Math.hypot(e.clientX - cardDown[0], e.clientY - cardDown[1]) > 6 || e.timeStamp - cardDown[2] > 600) return;
   const r = canvas.getBoundingClientRect();
   cardNdc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   cardRay.setFromCamera(cardNdc, camera);
