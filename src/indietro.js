@@ -1,6 +1,7 @@
 import { $, st } from './core.js';
 import { annullaDomanda } from './dom.js';
 import { setSel, setTool } from './editor.js';
+import { indietroPareti } from './gruppi.js';
 import { setCompare } from './variants.js';
 import { vaiArea } from './aree.js';
 import { apri } from './pannello.js';
@@ -22,6 +23,7 @@ const LIVELLI = [
   [() => aperto('foglio'), preme('fogliochiudi')],
   [() => !!st.extra, () => apri(null)],
   [() => !!st.cmpId, () => setCompare(null)],
+  [() => st.editing && st.tool === 'groups', indietroPareti],
   [() => st.editing && st.tool !== 'select', () => setTool('select')],
   [() => st.editing && !!st.sel, () => setSel(null)],
   [() => st.area === 'arreda' && !!st.stanza, preme('artutte')],

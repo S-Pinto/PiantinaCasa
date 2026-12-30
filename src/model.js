@@ -239,7 +239,7 @@ function normalize(p){
     out.runs.push({ id:r.id || uid(), k:r.k, h:clamp(num(r.h) ? r.h : RUNK[r.k].h, 0, 4), circ:note(r.circ), pts:r.pts.map(q => [q[0],q[1]]) });
   });
   /* gruppi di pareti (lati di muri) da cambiare insieme: comuni a tutte le versioni */
-  const wids = new Set(out.walls.map(w => w.id));
+  const wids = new Set([...out.walls, ...out.rails].map(w => w.id));
   (Array.isArray(p.groups) ? p.groups : []).forEach(g => {
     if (!g || !Array.isArray(g.m)) return;
     const m = g.m.filter(x => Array.isArray(x) && wids.has(x[0]) && (x[1] === 'a' || x[1] === 'b')).map(x => [x[0], x[1]]);

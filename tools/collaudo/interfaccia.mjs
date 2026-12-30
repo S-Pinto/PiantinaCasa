@@ -170,6 +170,9 @@ const STATI = [
   ['spesa', async p => { await area(p, 'spesa'); await p.waitForTimeout(500); }],
   ['spesa-dettagli', async p => { await area(p, 'spesa'); await p.waitForTimeout(300); await clic(p, '#spesabody .riga'); await p.waitForTimeout(400); }],
   ['progetta-pareti', async p => { await strato(p, 'Pareti'); }],
+  ['colora-pareti', async p => { await strato(p, 'Pareti'); await p.evaluate(() => { window.__piantina.stanza = null; /** @type {HTMLElement} */ (document.querySelector('[data-tool=groups]')).click(); }); await ferma(p, 400); }],
+  ['pareti-stanza', async p => { await p.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#props .gchips .chip')).click()); await ferma(p, 800); }],
+  ['pareti-membri', async p => { await p.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#pmembri')).click()); await ferma(p, 800); }],
   ['progetta-pavimenti', async p => { await strato(p, 'Pavimenti'); }],
   ['progetta-impianti', async p => { await strato(p, 'Impianti'); }],
   ['quantita', async p => { await strato(p, 'Impianti'); await clic(p, '#btnQty'); await p.waitForTimeout(500); }]

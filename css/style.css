@@ -180,6 +180,11 @@ button.riga:hover b{ color:var(--persiana); }
 :is(.chip,.fcats button)[aria-pressed="true"]{ background:var(--tinta); border-color:var(--tinta); color:var(--carta); }
 .chip small,.fcats small{ margin-left:6px; font-size:12px; opacity:.7; }
 .gchips{ display:flex; flex-wrap:wrap; gap:8px; }
+.gchips.fila{ flex-wrap:nowrap; overflow-x:auto; margin:0 -20px 10px; padding:2px 20px; scrollbar-width:none; } .gchips.fila > *{ flex:none; }
+.pareti .chip{ display:inline-flex; align-items:center; } .pareti i{ width:18px; height:18px; margin-right:7px; border-radius:3px; border:1px solid color-mix(in srgb,currentColor 35%,transparent); background-size:cover; }
+.riga2{ display:flex; flex-wrap:wrap; gap:0 20px; margin-bottom:8px; } .riga2 .linkbtn{ color:var(--persiana); }
+.note + .gchips{ margin-top:10px; }
+.conta{ margin:10px 0; font-weight:600; }
 .gacts{ margin-top:12px; }
 .tratti{ margin-top:10px; } .gacts + .fld,.tratti + .fld{ margin-top:16px; }
 #vcorpo .fld{ grid-template-columns:auto 1fr; }

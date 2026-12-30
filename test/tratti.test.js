@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test, expect } from 'vitest';
 import { contenuto, normalize, sconosciuto, planToJson, wallJoin, wallRenderEnds } from '../src/model.js';
-import { chiudiScalini, dividi, fila, isola, riunisci, tratti, trattiMuro } from '../src/tratti.js';
+import { chiudiScalini, dividi, fila, isola, pareti, riunisci, tratti, trattiMuro } from '../src/tratti.js';
 
 const casa = () => normalize(JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '..', 'data', 'plan.json'), 'utf8')));
 /* un muro verticale dal corridoio (sopra) al balcone (sotto), con il muro della facciata che ci arriva da sinistra */
@@ -54,5 +54,15 @@ describe('tratti di un muro', () => {
   test('nella casa vera: il muro fra corridoio e balcone', () => {
     const p = casa(), l = tratti(p, muro(p, 'i7pbn'));
     expect(l.map(t => t.a.name)).toEqual(['Disimpegno', 'Balcone']); expect(l[0].hi).toBe(252.5);
+  });
+});
+
+describe('pareti da colorare', () => {
+  test('ci sono anche parapetti e vetrate di un tratto solo, e un gruppo che li contiene li tiene', () => {
+    const p = normalize({ walls:[{ id:'m', x1:0, y1:0, x2:0, y2:100, k:'e' }], floors:[], groups:[{ id:'stanza:c', name:'Cucina', m:[['m', 'b'], ['v', 'b'], ['via', 'a']] }],
+      rails:[{ id:'v', kind:'glazed', pts:[[100, 0], [0, 0]] }, { id:'r', kind:'fence', pts:[[0, 100], [100, 100]] }, { id:'z', kind:'rail', pts:[[0, 0], [9, 0], [9, 9]] }] });
+    expect(pareti(p).map(w => w.id)).toEqual(['m', 'v']);
+    expect(pareti(p)[1]).toMatchObject({ x1:0, x2:100, y1:0, y2:0 });
+    expect(p.groups[0].m).toEqual([['m', 'b'], ['v', 'b']]);
   });
 });

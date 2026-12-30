@@ -115,7 +115,7 @@ function preset(m){
 function applyLook(){ camera.rotation.set(st.pitch, st.yaw, 0, 'YXZ'); }
 function setHint(){
   let t = hints[st.mode === 'plan' && planTall() ? 'planTall' : st.mode];
-  if (st.editing) t = st.tool !== 'select' ? TIPS[st.tool] : (st.sel || st.level !== 'arredi' || narrowUI() || levelSeen[st.level] ? '' : LEVEL_TIPS[st.level]);
+  if (st.editing) t = st.tool !== 'select' ? (st.tool === 'groups' && (levelSeen.groups || !st.wset || !(st.wset.nome || st.wset.gid) || st.wset.membri) ? '' : TIPS[st.tool]) : (st.sel || st.level !== 'arredi' || narrowUI() || levelSeen[st.level] ? '' : LEVEL_TIPS[st.level]);
   if (st.cmpId) t = '';
   delete hintEl.dataset.avviso; hintEl.textContent = t || ''; hintEl.hidden = !t;
   /* i suggerimenti di navigazione servono solo all’inizio: spariscono dopo qualche secondo o al primo gesto */
@@ -124,6 +124,7 @@ function setHint(){
      quello di uno strumento resta finché lo usi */
   if (t && st.editing && st.tool === 'select'){ const lv = st.level;
     hintTimer = setTimeout(() => { levelSeen[lv] = true; if (st.editing && st.tool === 'select') hintEl.hidden = true; }, 6000); }
+  if (t && st.editing && st.tool === 'groups') hintTimer = setTimeout(() => { levelSeen.groups = true; if (st.tool === 'groups') hintEl.hidden = true; }, 6000);
   if (t && !st.editing){
     if (hintSeen[st.mode]) hintEl.hidden = true;
     else hintTimer = setTimeout(() => { hintSeen[st.mode] = true; if (!st.editing) hintEl.hidden = true; }, st.mode === 'walk' ? 12000 : 8000);
@@ -184,7 +185,7 @@ try { st.editLow = localStorage.getItem(EDIT_LOW_KEY) !== 'alti'; } catch(_){ st
 function updateLow(){
   /* con la scheda di una stanza aperta i muri scendono a metà: si vede dentro, ma restano colori e porte */
   /* arredando in 3D i muri di una stanza restano alti: si abbassano solo quelli davanti (vista3.js); con tutta la casa, tutti */
-  if (st.vista3 && st.editing) st.lowTarget = st.editLow && !st.stanza ? .17 : 1;
+  if (st.vista3 && st.editing) st.lowTarget = !st.editLow || st.stanza || st.wset && st.wset.ext ? 1 : st.wset ? .42 : .17;
   else st.lowTarget = ($('optLow').checked || (st.editing && st.editLow)) ? 0.07 : ((st.roomFocus || st.cmpStanza) && !st.editing && st.mode !== 'walk') ? 0.42 : 1;
   const hideFurn = st.editing && st.level === 'pareti' && !st.wallFurn;
   /* in Arreda gli arredi si vedono sempre, anche se in Mostra sono spenti */
