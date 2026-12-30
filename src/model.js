@@ -103,7 +103,7 @@ const CAMPI = {
   walls:['id','x1','y1','x2','y2','k','col','tx','sa','sb','ops'], ops:['id','p','w','t','s','n','col','fc','c','m','h','z','st','fn','tc','mc','mf','v','os','oc','oa'],
   columns:['id','x0','x1','y0','y1','col','tx'], floors:['id','name','m','col','pts'],
   rails:['id','kind','h','col','tx','base','bcol','pw','fc','fn','sa','sb','pts'], labels:['id','text','x','y','w','g'],
-  furniture:['id','type','x','y','rot','w','d','h','col','col2','o','pr','shop','url','own'],
+  furniture:['id','type','x','y','rot','w','d','h','col','col2','col3','o','pr','shop','url','own'],
   sys:['id','t','x','y','z','rot','circ'], runs:['id','k','h','circ','pts'], groups:['id','name','m'], variants:['id','name','furniture','fin']
 };
 /* modo di aprirsi e modello di una porta; senza, è a battente e liscia */
@@ -273,7 +273,7 @@ function normFurn(list){
     const d = FURN[f.type];
     out.push({ id:f.id || uid(), type:f.type, x:f.x, y:f.y, rot:num(f.rot) ? ((f.rot % 360) + 360) % 360 : 0,
       w:clamp(num(f.w) ? f.w : d.w, .1, 8), d:clamp(num(f.d) ? f.d : d.d, .1, 8), h:clamp(num(f.h) ? f.h : d.h, .01, 4), col:okCol(f.col),
-      col2:d.c2 ? okCol(f.col2) : undefined, o:normFurnOpts(d, f.o),
+      col2:d.c2 ? okCol(f.col2) : undefined, col3:d.fin && d.fin.lav ? okCol(f.col3) : undefined, o:normFurnOpts(d, f.o),
       /* acquisto (lista della spesa): prezzo in euro, negozio, link al prodotto, già presente */
       pr:num(f.pr) && f.pr > 0 ? Math.round(Math.min(f.pr, 1e6) * 100) / 100 : undefined,
       shop:(typeof f.shop === 'string' && f.shop.trim()) ? f.shop.trim().slice(0, 40) : undefined,
@@ -427,7 +427,7 @@ const INSIEME = {
   furniture:[['x','y','rot']], sys:[['x','y','rot']],
   'fin.walls':[['col','tx']], 'fin.columns':[['col','tx']], 'fin.rails':[['col','tx']], 'fin.floors':[['m','col']]
 };
-const ARREDO_NUOVO = [['x','y','rot'], ['type','w','d','h','o','col','col2']];      /* cambiato il tipo: le misure sono le sue */
+const ARREDO_NUOVO = [['x','y','rot'], ['type','w','d','h','o','col','col2','col3']];      /* cambiato il tipo: le misure sono le sue */
 /** unisce i campi di un elemento che c'è da tutte e due le parti
     @param {any} b com'era (può mancare) @param {any} m il mio @param {any} u l'altro */
 function mergeCampi(b, m, u, tipo){

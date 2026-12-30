@@ -16,7 +16,7 @@ const daComprare = list => list.reduce((a, f) => a + (!f.own && f.pr > 0 ? f.pr 
 /** arredi uguali (stesso modello, misure, colori e dati di acquisto) su una riga sola */
 function gruppi(list){
   const m = new Map();
-  list.forEach(f => { const k = JSON.stringify([f.type, f.w, f.d, f.h, f.col, f.col2, f.o, f.pr, f.shop, f.url, f.own]); if (m.has(k)) m.get(k).push(f); else m.set(k, [f]); });
+  list.forEach(f => { const k = JSON.stringify([f.type, f.w, f.d, f.h, f.col, f.col2, f.col3, f.o, f.pr, f.shop, f.url, f.own]); if (m.has(k)) m.get(k).push(f); else m.set(k, [f]); });
   return [...m.values()].sort((a, b) => (a[0].own ? 1 : 0) - (b[0].own ? 1 : 0) || daComprare(b) - daComprare(a) || nomeArredo(a[0]).localeCompare(nomeArredo(b[0]), 'it'));
 }
 /** una riga che si preme: { mini, nome, sotto, valore, nota, freccia, fn } */

@@ -3,6 +3,7 @@ import { $, CX, CY, S, byId, clamp, clone, isRectPts, pointInPoly, polyArea, seg
 import { el, typing } from './dom.js';
 import { camera, canvas } from './scene.js';
 import { FURN } from './furniture.js';
+import { copiaFinitura } from './cucina.js';
 import { continua, isH, normalize, snapWallEnds, uid, wallJoin, wallT } from './model.js';
 import { labelWpx, rebuild } from './build.js';
 import { controls, hintEl, setEditLow, setHint, setMode, updateLow } from './views.js';
@@ -68,7 +69,7 @@ const TIPS = {
 /* arredi che si appoggiano al muro con lo schienale (si girano da soli quando li avvicini a un muro) */
 const WALLBACK = new Set(['divano','mobiletv','libreria','vetrina','cucina','pensile','frigo','lavatrice','letto2','letto1','comodino','armadio','cassettiera','scrivania','lavabo','wc','bidet','vasca',
   'tvparete','colonnaforno','mobilealto','cassettone','scaffale','lavabososp','specchio','postazionepc','listelli','mensoleled','gradinigatto','tende',
-  'quadri','armadiospecchi','paretetv','mobileled','pensilevetro','barbecue','scaffalescala','ledparete',
+  'quadri','armadiospecchi','paretetv','mobileled','pensilevetro','pensilegiorno','barbecue','scaffalescala','ledparete',
   'divanoang','panca','madia','scarpiera','consolle','tvpiedistallo','asciugatrice','colonnabucato','lavastoviglie','frigoamericano','robot','aspirapolvere',
   'cantinetta','split','unitaesterna','termoarredo','radiatoreart','applique','mobilebagno','divanoesterno','docciaesterna','lavatoio','specchioterra','orologio','lettiera']);
 
@@ -418,7 +419,9 @@ function cambiaTipo(f, tipo){
   const n = FURN[tipo]; if (!n || tipo === f.type) return;
   mutate(() => {
     if (WALLBACK.has(f.type) && WALLBACK.has(tipo)){ const t = f.rot * Math.PI / 180, q = (n.d - f.d) / S / 2; f.x -= Math.sin(t) * q; f.y += Math.cos(t) * q; }
-    Object.assign(f, { type:tipo, w:n.w, d:n.d, h:n.h, col:undefined, col2:undefined, o:undefined });
+    const prima = Object.assign({}, f), d = FURN[f.type];
+    Object.assign(f, { type:tipo, w:n.w, d:n.d, h:n.h, col:undefined, col2:undefined, col3:undefined, o:undefined });
+    Object.keys(d.fin || {}).forEach(p => copiaFinitura(prima, d, f, n, p));      /* un altro mobile di cucina tiene materiali e colori */
   });
   controllaPosto();
 }
