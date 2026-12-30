@@ -7,7 +7,7 @@ Piantina 3D dell’appartamento di Via Verona: vista in prospettiva, pianta dall
 - **Casa**: si guarda. Vista in 3D, pianta o passeggiata; l'elenco delle stanze, e per ognuna una scheda con gli arredi di ogni versione. Accanto alla vista: **Luce** (ora, stagione, mappa del sole), **Misure**, **Mostra** (nomi, arredi, pareti basse, tetto, quartiere, modellino bianco, impianti, immagine da salvare).
 - **Arreda**: si scelgono e si spostano i mobili, stanza per stanza, con il catalogo a miniature 3D. Scelta una stanza si lavora **in 3D** (o **Dall’alto**): i muri verso chi guarda si abbassano, il mobile nuovo si vede prima di posarlo e si aggancia a quello con cui sta (comodino e letto, sedia e tavolo, tavolino e divano, TV in asse con il divano, lampadario sul tavolo). **Aggancio** o il tasto Alt lo staccano. La scheda di un arredo dice se ci sta (muri, pilastri, porte da aprire, altri mobili) e quanto spazio resta attorno. **Foglio per il negozio** fa una pagina da stampare con la stanza quotata e le misure degli arredi.
 - **Spesa**: gli arredi da comprare, con il prezzo da scrivere nella riga e il totale di ogni versione.
-- **Progetta**: muri, porte e finestre, pavimenti, impianti.
+- **Progetta**: muri, porte e finestre, pavimenti, impianti. Un muro che passa da un ambiente all'altro (dal corridoio al balcone) si modifica un tratto alla volta: nella sua scheda, **Tratti del muro**; con **Dividi** lo si taglia dove si vuole.
 
 In alto: annulla e ripeti, stato del salvataggio, versione di arredo (con il confronto affiancato) e **Impostazioni** (dispositivi collegati, file da inviare, copie, e in *Avanzate* qualità grafica, nord e prova di velocità). Il pannello è uno solo: a destra sul computer, un foglio che si tira su dal basso sul telefono.
 

@@ -18,6 +18,12 @@ const wallT = w => w.k === 'e' ? 8 : 4;
    - nel disegno 3D, per chiudere sempre l’incrocio (niente fessure, niente spigoli che sporgono dall’altra parte);
    - nell’editor, per portare l’estremità esattamente sull’asse dell’altro muro dopo una modifica. */
 const JOIN_GAP = 6;
+/* v prosegue w: stessa linea, e le due estremità si toccano (un muro diviso in tratti) */
+function continua(w, v){
+  if (v === w || v.id === w.id || isH(v) !== isH(w)) return false;
+  const h = isH(w), dopo = h ? [v.x1 - w.x2, w.x1 - v.x2] : [v.y1 - w.y2, w.y1 - v.y2];
+  return Math.abs(h ? v.y1 - w.y1 : v.x1 - w.x1) < .01 && dopo.some(d => Math.abs(d) < .5);
+}
 function wallJoin(walls, w, end){
   const h = isH(w), t = wallT(w), dir = end ? 1 : -1, cr = h ? w.y1 : w.x1;
   const e = end ? (h ? w.x2 : w.y2) : (h ? w.x1 : w.y1);
@@ -28,8 +34,12 @@ function wallJoin(walls, w, end){
     if (cr < lo - ot/2 - JOIN_GAP || cr > hi + ot/2 + JOIN_GAP) continue;
     const d = (oc - e) * dir;                       /* quanto manca all’asse dell’altro muro (negativo: l’ho già passato) */
     if (d < -ot/2 - 0.01 || d > ot/2 + t/2 + JOIN_GAP) continue;
-    const tee = cr > lo + ot/2 && cr < hi - ot/2;   /* l’altro muro continua dai due lati: incrocio a T */
-    if (!best || Math.abs(d) < Math.abs(best.d)) best = { o:o, oc:oc, ot:ot, d:d, tee:tee, dir:dir };
+    /* l’altro muro continua dai due lati: incrocio a T (anche se lì è diviso in due tratti) */
+    const oltre = s => walls.some(v => v.id !== w.id && continua(o, v) && Math.abs((s > 0 ? (h ? v.y1 : v.x1) - hi : lo - (h ? v.y2 : v.x2))) < .5);
+    const tee = (cr > lo + ot/2 || oltre(-1)) && (cr < hi - ot/2 || oltre(1));
+    /* a pari distanza (due tratti dello stesso muro) vale quello che gli sta davvero davanti */
+    const lontano = Math.max(0, lo - cr, cr - hi), piu = best ? Math.abs(d) - Math.abs(best.d) : -1;
+    if (piu < -1e-6 || piu < 1e-6 && lontano < best.lontano - 1e-6) best = { o:o, oc:oc, ot:ot, d:d, tee:tee, dir:dir, lontano:lontano };
   }
   return best;
 }
@@ -491,4 +501,4 @@ function planToJson(p){
   return out.join('\n') + '\n';
 }
 
-export { PLAN_V, STILI, activeVar, conVersione, contenuto, isH, loadVariant, mergePlans, migrate, normalize, planToJson, sconosciuto, snapWallEnds, storeActive, uid, variantPlan, wallJoin, wallRenderEnds, wallT };
+export { PLAN_V, STILI, activeVar, continua, conVersione, contenuto, isH, loadVariant, mergePlans, migrate, normalize, planToJson, sconosciuto, snapWallEnds, storeActive, uid, variantPlan, wallJoin, wallRenderEnds, wallT };

@@ -2,7 +2,9 @@ import { $, byId, clamp, pointInPoly, polyArea, st } from './core.js';
 import { btn, el, fld, note, numIn, section, txtIn } from './dom.js';
 import { TEXDEF } from './textures.js';
 import { isH, uid, wallT } from './model.js';
-import { flash, hitTestWall, mutate, setTool } from './editor.js';
+import { flash, fmtLen, hitTestWall, mutate, setSel, setTool } from './editor.js';
+import { nomeDi } from './stanze.js';
+import { fila, isola, riunisci, stesso, tratti, trattiMuro } from './tratti.js';
 import { colorRow, propsEl, refreshProps, tileRow } from './props.js';
 
 /* =========================================================================
@@ -102,6 +104,48 @@ function setFaces(m, k, v){
   }));
 }
 
+/* ---------- i tratti di un muro che passa da un ambiente all'altro ---------- */
+const nomeLato = f => f ? nomeDi(f) || 'Stanza' : 'fuori';
+/* i lati in cui i tratti danno su ambienti diversi */
+const latiDiversi = l => ['a','b'].filter(s => l.some(t => !stesso(t[s], l[0][s])));
+/** nella scheda di un muro: scegliere un tratto lo rende un muro a sé, e da lì si modifica solo quello */
+function trattiCard(w, add){
+  const l = tratti(st.plan, w), divisi = fila(st.plan, w).length > 1; if (l.length < 2) return;
+  const lati = latiDiversi(l), nome = t => (lati.length ? lati : ['a']).map(s => nomeLato(t[s])).filter((n, i, q) => q.indexOf(n) === i).join(' / ');
+  const intero = l.filter(t => t.id === w.id).length > 1;
+  add(section('Tratti del muro'));
+  add(note(intero ? 'Questo muro passa da un ambiente all’altro. Scegli il tratto da modificare: gli altri restano come sono.' : 'Stai modificando solo il tratto acceso. Tocca un altro tratto per passare a quello.'));
+  const riga = chipRow(l.map(t => ({ label:nome(t), n:fmtLen(t.hi - t.lo), on:t.id === w.id && !intero, title:'Modifica solo questo tratto',
+    fn:() => { let n = null; mutate(() => { n = isola(st.plan, t); }); if (!n) return;
+      const s = lati.length === 1 ? lati[0] : st.finishSide; setSel({ type:'wall', id:n.id }); st.finishSide = s; st.overlayDirty = true; refreshProps(); } })));
+  riga.classList.add('tratti'); add(riga);
+  if (divisi){ const a = el('div','acts gacts');
+    a.appendChild(btn('Riunisci in un muro solo', () => { mutate(() => riunisci(st.plan, w)); flash('Di nuovo un muro solo, con i colori del tratto che avevi scelto.', 3200); })); add(a); }
+}
+/** la finitura più usata dalle altre pareti dell'ambiente davanti a un lato del muro, con il nome dell'ambiente */
+function finituraStanza(w, s){
+  const l = trattiMuro(st.plan, w); if (l.length > 1 && latiDiversi(l).includes(s)) return null;
+  const f = l[0][s]; if (!f) return null;
+  const conta = new Map(), pulita = o => JSON.stringify(['col','tx','h','tcol'].map(k => o[k] || null));
+  st.plan.floors.filter(q => stesso(q, f)).flatMap(floorFaces).forEach(m => {
+    if (faceKey(m) === w.id + ':' + s) return;
+    const v = byId(st.plan.walls, m[0]), k = pulita(faceFin(m)); conta.set(k, (conta.get(k) || 0) + (isH(v) ? v.x2 - v.x1 : v.y2 - v.y1));
+  });
+  const piu = [...conta].sort((a, b) => b[1] - a[1])[0];
+  if (!piu || piu[0] === pulita(faceFin([w.id, s]))) return null;
+  const [col, tx, h, tcol] = JSON.parse(piu[0]).map(v => v || undefined);
+  return { nome:nomeLato(f), fin:{ col, tx, h, tcol } };
+}
+/** «come le altre pareti della stanza», per il lato scelto */
+function comeLaStanza(w, add){
+  if (st.finishSide === 'both') return;
+  const s = st.finishSide, r = finituraStanza(w, s); if (!r) return;
+  const a = el('div','acts gacts');
+  a.appendChild(btn('Come le altre pareti: ' + r.nome, () => mutate(() => { w[sideKey(s)] = r.fin; }), 'primary')); add(a);
+}
+/* pareti scelte che continuano in un altro ambiente: colorandole si colorerebbe anche là */
+const sconfinano = m => m.filter(x => { const w = byId(st.plan.walls, x[0]); return !!w && latiDiversi(trattiMuro(st.plan, w)).includes(x[1]); });
+
 function groupName(m){
   const r = roomSets().find(q => sameSet(q.m, m));
   if (r) return r.name;
@@ -152,6 +196,17 @@ function buildGroupPanel(){
   if (n) acts.append(btn('Svuota', () => { ws.m = []; ws.gid = null; st.overlayDirty = true; refreshProps(); }));
   if (acts.childNodes.length) add(acts);
 
+  const stanza = !g && n ? roomSets().find(r => !r.ext && sameSet(r.m, ws.m)) : null, oltre = stanza ? sconfinano(ws.m) : [];
+  if (oltre.length){
+    add(note((oltre.length === 1 ? 'Una di queste pareti continua' : oltre.length + ' di queste pareti continuano') + ' oltre la stanza: cambierebbe colore anche là.'));
+    const a = el('div','acts gacts');
+    a.appendChild(btn('Prendi solo il tratto nella stanza', () => {
+      mutate(() => oltre.forEach(x => { const w = byId(st.plan.walls, x[0]); trattiMuro(st.plan, w).reverse().forEach(t => isola(st.plan, t)); }));
+      const r = roomSets().find(q => q.name === stanza.name); if (r) ws.m = r.m.map(x => [x[0], x[1]]);
+      st.overlayDirty = true; refreshProps();
+    }, 'primary')); add(a);
+  }
+
   if (!n){
     add(note('Tocca una parete per sceglierla (conta il lato dove tocchi) o l’interno di una stanza per prenderne tutte le pareti. Poi cambi colore e texture a tutte insieme.'));
     return;
@@ -189,4 +244,4 @@ function wallGroupLinks(w, add){
   add(row);
 }
 
-export { buildGroupPanel, pickFaces, wallGroupLinks };
+export { buildGroupPanel, comeLaStanza, pickFaces, trattiCard, wallGroupLinks };
