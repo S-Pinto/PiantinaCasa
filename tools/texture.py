@@ -227,9 +227,9 @@ def spacco():
     toni = np.array([(174, 167, 158), (156, 150, 144), (188, 178, 165), (168, 157, 146), (207, 201, 192), (143, 138, 133), (182, 166, 154)]) / 255
     base = toni[caso.choice(7, n, p=[.24, .2, .17, .14, .1, .09, .06])] * (1 + caso.normal(0, .035, (n, 1)))
     vene = rumore(caso, N, 1.3, 8); macchie = rumore(caso, N, 5, 11); grana = rumore(caso, N, .8, 1.2)
-    v = 1 + .035 * vene + .07 * macchie + .045 * grana - .36 * np.exp(-(d / 1.3) ** 2)
-    alt = (caso.random(n) * 3.2)[chi] + .55 * macchie + .35 * vene + .15 * grana - 2.2 * np.exp(-(d / 2) ** 2)
-    return M, base[chi] * v[..., None], normale(alt, .32), .8 - .04 * vene
+    v = 1 + .035 * vene + .07 * macchie + .02 * grana - .26 * np.exp(-(d / 1.6) ** 2)
+    alt = (caso.random(n) * 3.2)[chi] + .55 * macchie + .35 * vene + .05 * grana - 1.6 * np.exp(-(d / 2.4) ** 2)
+    return M, base[chi] * v[..., None], normale(alt, .24), .8 - .04 * vene
 
 
 DISEGNI = { 'terrazzo': terrazzo, 'zoccolo': zoccolo, 'spacco': spacco }
