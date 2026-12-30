@@ -7,6 +7,8 @@ import { wallTop } from './materials.js';
 import { clearGroup, floorElev } from './build.js';
 import { controls, setMode, updateLow } from './views.js';
 import { inquadra } from './casa.js';
+import { geo } from './gruppi.js';
+import { pareti } from './tratti.js';
 
 /* Arredare in 3D. Dentro Arreda la casa si guarda «Dall'alto» o «In 3D»: con una stanza scelta si parte in 3D.
    Qui stanno la vista (i muri verso chi guarda si abbassano, quelli in fondo restano alti) e cosa c'è sotto il puntatore. */
@@ -30,7 +32,7 @@ function scegliVista(on){
   if (st.vista3 !== on) vistaArredi(on);
 }
 /** entrando in una stanza (o tornando a tutta la casa) */
-const vistaPerStanza = id => { const on = !!id && preferita; if (st.vista3 !== on) vistaArredi(on); else inquadra(id); };
+const vistaPerStanza = (id, serve = !!id) => { const on = serve && preferita; if (st.vista3 !== on) vistaArredi(on); else inquadra(id); };
 /** si esce da Arreda: la vista torna quella di sempre */
 function chiudiVista(){ st.vista3 = false; controls.maxPolarAngle = POLARE; muriDavanti(); }
 
@@ -51,8 +53,11 @@ const davanti = (x, z) => !!taglio && (x - taglio.x) * taglio.sx > 0 && (z - tag
 function muriDavanti(){
   const f = st.vista3 && st.editing && st.editLow && st.stanza && st.plan.floors.find(q => q.id === st.stanza);
   if (!f){ if (lato){ lato = ''; taglio = null; applica(null); clearGroup(tappiG); nascondi(); } return; }
-  const q = quadrante(), xs = f.pts.map(p => X(p[0])), zs = f.pts.map(p => Z(p[1]));
+  const q = quadrante(), pts = st.wset && st.wset.floors.includes(f) ? st.wset.floors.flatMap(p => p.pts) : f.pts, xs = pts.map(p => X(p[0])), zs = pts.map(p => Z(p[1]));
   const n = { ...q, x:q.sx > 0 ? Math.min(...xs) + DENTRO : Math.max(...xs) - DENTRO, z:q.sz > 0 ? Math.min(...zs) + DENTRO : Math.max(...zs) - DENTRO };
+  /* una parete scelta da colorare resta alta anche se sta in mezzo alla stanza: il taglio comincia davanti a lei */
+  if (st.wset && st.wset.parte) st.wset.m.forEach(x => { const w = geo(x[0]), s = x[1] === 'b' ? 1 : -1; if (!w) return; const h = isH(w), v = (h ? Z(w.y1) : X(w.x1)) + s * DENTRO;
+    if (h && s === n.sz) n.z = s > 0 ? Math.max(n.z, v) : Math.min(n.z, v); if (!h && s === n.sx) n.x = s > 0 ? Math.max(n.x, v) : Math.min(n.x, v); });
   const k = [n.sx, n.sz, n.x, n.z, st.rev].join('|');
   if (k !== lato){
     lato = k; taglio = n;
@@ -138,6 +143,20 @@ function muroDavanti(r){
   });
   return d;
 }
+/** la parete toccata in 3D fra quelle che vanno bene: { id, lato }. Un muro abbassato che si vede da fuori vale per il suo lato
+    che va bene; con il dito si prende anche appena accanto. */
+function pareteSotto(e, tol, vaBene){
+  const r = raggio(e).clone(), alto = st.lowTarget < 1 ? H * st.lowTarget : H;
+  const prova = piu => { let best = null, bd = Infinity;
+    pareti(st.plan).forEach(w => { const lati = ['a', 'b'].filter(s => vaBene(w.id, s)); if (!lati.length) return;
+      const h = isH(w), g = wallT(w) / 2 + piu;
+      const tocca = su => { B.min.set(X(w.x1 - (h ? 0 : g)), 0, Z(w.y1 - (h ? g : 0))); B.max.set(X(w.x2 + (h ? 0 : g)), su, Z(w.y2 + (h ? g : 0))); return !!r.intersectBox(B, P); };
+      if (!tocca(alto) || P.y > BASSO && davanti(P.x, P.z) && !tocca(BASSO)) return;
+      const d = P.distanceTo(r.origin); if (d >= bd) return;
+      bd = d; best = { id:w.id, lato:lati.length === 1 ? lati[0] : (h ? P.z < Z(w.y1) : P.x < X(w.x1)) ? 'a' : 'b' }; });
+    return best; };
+  return prova(0) || prova(Math.min(tol * .5, 5));
+}
 /** l'arredo toccato in 3D: { id, quota } con l'altezza del punto toccato. Una tenda non copre il mobile che le sta dietro. */
 function sottoPuntatore(e, tol){
   const r = raggio(e).clone(), muro = muroDavanti(r), dito = tol * S; let best = null, bd = Infinity;
@@ -157,4 +176,4 @@ function sottoPuntatore(e, tol){
 }
 const stanzaDi = f => st.plan.floors.find(q => q.name && pointInPoly(f.x, f.y, q.pts));
 
-export { base, chiudiVista, muriDavanti, scegliVista, sottoPuntatore, stanzaDi, suPiano, vistaArredi, vistaPerStanza };
+export { base, chiudiVista, muriDavanti, pareteSotto, scegliVista, sottoPuntatore, stanzaDi, suPiano, vistaArredi, vistaPerStanza };

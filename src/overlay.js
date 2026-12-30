@@ -7,6 +7,7 @@ import { getHandles, selItem, snapLines } from './editor.js';
 import { FURN } from './furniture.js';
 import { disegnaQuote } from './quote.js';
 import { scontri, spazzata, urtiPorta } from './spazio.js';
+import { geo, pezziQui } from './gruppi.js';
 import { sysOverlay } from './impianti.js';
 
 /* ---------- evidenziazioni 3D ---------- */
@@ -88,13 +89,12 @@ function drawOverlay(){
     if (h) ovBox(a, b, c - t/2, c + t/2, 0, .4, ORG, .5); else ovBox(c - t/2, c + t/2, a, b, 0, .4, ORG, .5);
     ovAnta(w, o);
   }
-  /* pareti scelte con lo strumento Gruppi: il muro in azzurro e il lato in arancione */
+  /* pareti scelte con «Colora pareti»: il muro in azzurro e il lato in arancione */
   if (st.tool === 'groups' && st.wset) st.wset.m.forEach(x => {
-    const w = st.plan.walls.find(q => q.id === x[0]); if (!w) return;
-    const t = wallT(w), th = 3;
-    ovBox(w.x1 - t/2, w.x2 + t/2, w.y1 - t/2, w.y2 + t/2, 0, .3, ACC, .35);
-    if (isH(w)){ const y0 = x[1] === 'a' ? w.y1 - t/2 - th : w.y1 + t/2; ovBox(w.x1 - t/2, w.x2 + t/2, y0, y0 + th, 0, .42, ORG, .9); }
-    else       { const x0 = x[1] === 'a' ? w.x1 - t/2 - th : w.x1 + t/2; ovBox(x0, x0 + th, w.y1 - t/2, w.y2 + t/2, 0, .42, ORG, .9); }
+    const w = geo(x[0]); if (!w) return;
+    const t = wallT(w), th = 3, su = st.vista3 ? .05 : .42, h = isH(w), c = (h ? w.y1 : w.x1) + (x[1] === 'a' ? -t/2 - th : t/2);      /* in 3D solo una riga a terra: il colore della parete si deve vedere */
+    if (!st.vista3) ovBox(w.x1 - t/2, w.x2 + t/2, w.y1 - t/2, w.y2 + t/2, 0, .3, ACC, .35);
+    pezziQui(x).forEach(([a, b]) => { if (h) ovBox(a, b, c, c + th, 0, su, ORG, .9); else ovBox(c, c + th, a, b, 0, su, ORG, .9); });
   });
   sysOverlay(it);
   /* linee guida dell’aggancio: mostrano a cosa si è allineato l’elemento */
