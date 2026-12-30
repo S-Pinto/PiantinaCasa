@@ -143,6 +143,7 @@ const FIX = {
   doccia:   [['af', -.1, 1.1], ['ac', .1, 1.1], ['piletta', 0, 0, 'c']],
   vasca:    [['af', -.1, .7], ['ac', .1, .7], ['scarico', 0, .2]],
   cucina:   [['af', -.08, .55], ['ac', .08, .55], ['scarico', 0, .45]],
+  lavatoio: [['af', -.08, .7], ['ac', .08, .7], ['scarico', 0, .3]],
   lavatrice:[['af', .15, .9], ['scarico', -.1, .7], ['schuko', -.3, .3]]
 };
 function addFixtureHookups(){

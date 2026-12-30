@@ -71,7 +71,7 @@ const WALLBACK = new Set(['divano','mobiletv','libreria','vetrina','cucina','pen
   'tvparete','colonnaforno','mobilealto','cassettone','scaffale','lavabososp','specchio','postazionepc','listelli','mensoleled','gradinigatto','tende',
   'quadri','armadiospecchi','paretetv','mobileled','pensilevetro','pensilegiorno','barbecue','scaffalescala','ledparete',
   'divanoang','panca','madia','scarpiera','consolle','tvpiedistallo','asciugatrice','colonnabucato','lavastoviglie','frigoamericano','robot','aspirapolvere',
-  'cantinetta','split','unitaesterna','termoarredo','radiatoreart','applique','mobilebagno','divanoesterno','docciaesterna','specchioterra','orologio','lettiera']);
+  'cantinetta','split','unitaesterna','termoarredo','radiatoreart','applique','mobilebagno','divanoesterno','docciaesterna','lavatoio','specchioterra','orologio','lettiera']);
 
 /* ---------- puntatore sulla pianta ---------- */
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), gplane = new THREE.Plane(new THREE.Vector3(0,1,0),0), hitV = new THREE.Vector3();

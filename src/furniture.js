@@ -1228,6 +1228,27 @@ const FURN2 = {
     [-1,1].forEach(s => { fbox(g,W+.04,.06,.2,0,H-.06,s*(D/2-.08),'#d9d5cf'); fbox(g,.2,.06,D+.04,s*(W/2-.08),H-.06,0,'#d9d5cf'); });
     fbox(g,W-.3,.01,D-.3,0,H-.035,0,'#66c6d8',{ transparent:true, opacity:.8, roughness:.05 });
     gbox(g,W-.36,.006,D-.36,0,H-.45,0,gm('#c8f2ff','#3fbbe0',.6,true)); } },
+  lavatoio: { n:'Piletta da lavanderia', cat:'Esterno', w:.9, d:.6, h:.88, c:'#dedbd4', n1:'vasca', c2:'#b9b3a8', n2:'sostegni',
+    opts:{ str:{ n:'Asse per strofinare', v:[['dx','A destra'],['sx','A sinistra'],['0','Senza']] } }, draw:(g,W,D,H,C,C2,o) => {
+    /* vasca unica e profonda, vuota davvero (il fondo si vede), su due spalle con un ripiano; rubinetto sul bordo dietro */
+    const dep = Math.min(.36, H*.45), pietra = { roughness:.6 }, w = W-.12, d = D-.2, z = .04, y0 = H-dep;
+    counter(g,W,D,dep,0,H,0,[[0,z,w,d]],C,pietra);
+    fbox(g,W-.01,.04,D-.01,0,y0-.038,0,C,pietra);
+    fcyl(g,.035,.004,o.str === 'dx' ? -w*.25 : (o.str === 'sx' ? w*.25 : 0),y0+.002,z,'#8f9499',INOX);
+    [-1,1].forEach(s => fbox(g,.09,y0-.042,D-.1,s*(W/2-.1),0,-.02,C2,{ roughness:.85 }));
+    fbox(g,W-.3,.03,D-.16,0,.16,-.03,C2,{ roughness:.85 });
+    rod(g,.02,[0,y0-.04,z],[0,y0-.2,z],'#c9ccd0',INOX); rod(g,.02,[0,y0-.2,z],[0,y0-.2,-D/2+.01],'#c9ccd0',INOX);
+    if (o.str !== '0'){
+      /* asse scanalata: parte dal bordo davanti e scende verso il fondo della vasca */
+      const aw = w*.42, giu = dep*.62, L = Math.hypot(d-.02, giu), a = new THREE.Group();
+      fbox(a,aw,.025,L,0,-.025,0,C,pietra);
+      const n = Math.floor((L-.06)/.035);
+      for (let k=0;k<n;k++) fbox(a,aw-.04,.008,.014,0,0,-L/2+.04+k*.035,shade(C,.9),pietra);
+      a.rotation.x = -Math.atan2(giu, d-.02); a.position.set((o.str === 'dx' ? 1 : -1)*(w/2-aw/2-.004), H-.02-giu/2, z); g.add(a);
+    }
+    const m = '#c9ccd0', r = -D/2+.07;
+    fcyl(g,.026,.02,0,H,r,m,INOX); rod(g,.014,[0,H+.02,r],[0,H+.24,r],m,INOX); rod(g,.013,[0,H+.235,r],[0,H+.21,r+.2],m,INOX);
+    rod(g,.012,[0,H+.215,r+.195],[0,H+.18,r+.195],m,INOX); rod(g,.007,[.02,H+.09,r],[.08,H+.11,r],m,INOX); } },
   docciaesterna:{ n:'Doccia da esterno', cat:'Esterno', w:.5, d:.5, h:2.2, c:'#b9bdc1', draw:(g,W,D,H,C) => {
     fbox(g,W,.04,D,0,0,0,'#a97e55'); rod(g,.02,[0,.04,-D/2+.06],[0,H-.05,-D/2+.06],C,INOX);
     rod(g,.015,[0,H-.05,-D/2+.06],[0,H-.05,.05],C,INOX); fcyl(g,.1,.015,0,H-.08,.05,C,INOX); } },
