@@ -5,7 +5,7 @@ Piantina 3D dell’appartamento di Via Verona: vista in prospettiva, pianta dall
 ## Le quattro aree
 
 - **Casa**: si guarda. Vista in 3D, pianta o passeggiata; l'elenco delle stanze, e per ognuna una scheda con gli arredi di ogni versione. Accanto alla vista: **Luce** (ora, stagione, mappa del sole), **Misure**, **Mostra** (nomi, arredi, pareti basse, tetto, quartiere, modellino bianco, impianti, immagine da salvare).
-- **Arreda**: si scelgono e si spostano i mobili, stanza per stanza, con il catalogo a miniature 3D. Scelta una stanza si lavora **in 3D** (o **Dall’alto**): i muri verso chi guarda si abbassano, il mobile nuovo si vede prima di posarlo e si aggancia a quello con cui sta (comodino e letto, sedia e tavolo, tavolino e divano, TV in asse con il divano, lampadario sul tavolo). **Aggancio** o il tasto Alt lo staccano. La scheda di un arredo dice se ci sta (muri, pilastri, porte da aprire, altri mobili) e quanto spazio resta attorno. **Foglio per il negozio** fa una pagina da stampare con la stanza quotata e le misure degli arredi.
+- **Arreda**: si scelgono e si spostano i mobili, stanza per stanza, con il catalogo a miniature 3D. Scelta una stanza si lavora **in 3D** (o **Dall’alto**): i muri verso chi guarda si abbassano, il mobile nuovo si vede prima di posarlo e si aggancia a quello con cui sta (comodino e letto, sedia e tavolo, tavolino e divano, TV in asse con il divano, lampadario sul tavolo). **Aggancio** o il tasto Alt lo staccano. Nella scheda di un mobile di cucina si scelgono materiale e colore di ante, piano e lavello, con maniglie o gola, zoccolo e rubinetto, e con un tocco si portano su tutti i pensili o su tutta la cucina. La scheda di un arredo dice se ci sta (muri, pilastri, porte da aprire, altri mobili) e quanto spazio resta attorno. **Foglio per il negozio** fa una pagina da stampare con la stanza quotata e le misure degli arredi.
 - **Spesa**: gli arredi da comprare, con il prezzo da scrivere nella riga e il totale di ogni versione.
 - **Progetta**: muri, porte e finestre, pavimenti, impianti. Un muro che passa da un ambiente all'altro (dal corridoio al balcone) si modifica un tratto alla volta: nella sua scheda, **Tratti del muro**; con **Dividi** lo si taglia dove si vuole.
 
@@ -109,6 +109,7 @@ tsconfig.json       controllo dei tipi
 | `textures.js` | texture disegnate al volo (parquet, gres, pietra, marmo, mattoni…) |
 | `materials.js` | materiali di muri e pavimenti |
 | `furniture.js` | catalogo degli arredi e loro forma 3D |
+| `cucina.js` | finiture della cucina: materiali di ante, piano, lavello, maniglie, zoccolo e rubinetto |
 | `colori.js` | colori pronti e il loro nome |
 | `foglio.js` | foglio per il negozio: una stanza quotata, da stampare |
 | `model.js` | il modello dati: normalizzazione, versioni di arredo, formato di `plan.json` |

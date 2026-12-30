@@ -6,6 +6,7 @@ import { nomeDi, roomWalls } from './stanze.js';
 import { cardRooms, furnIn } from './casa.js';
 import { gruppi, misure3, nomeArredo } from './elenchi.js';
 import { nomeColore } from './colori.js';
+import { descriviFiniture } from './cucina.js';
 import { latoPorta, spazzata } from './spazio.js';
 
 /* «Foglio per il negozio»: una stanza su una pagina da stampare o salvare in PDF, con la pianta quotata, gli arredi numerati e le
@@ -73,7 +74,7 @@ function riempi(f){
     lista.forEach(({ n, g }) => { const o = g[0], r = el('tr'), d = FURN[o.type] || {}, note = el('td');
       const righe = [o.own ? 'già presente' : '', o.shop || ''].filter(Boolean); if (righe.length) note.append(el('span', null, righe.join(', ')));
       if (o.url){ const a = el('a', null, 'pagina del prodotto'); a.href = o.url; a.target = '_blank'; a.rel = 'noopener'; if (righe.length) note.append(', '); note.append(a); }
-      r.append(el('td', null, String(n)), el('td', null, nomeArredo(o) + (g.length > 1 ? ', ' + g.length + ' pezzi' : '')), el('td', null, misure3(o)), el('td', null, nomeColore(o.col || d.c)), note); t.append(r); });
+      r.append(el('td', null, String(n)), el('td', null, nomeArredo(o) + (g.length > 1 ? ', ' + g.length + ' pezzi' : '')), el('td', null, misure3(o)), el('td', null, descriviFiniture(o, d) || nomeColore(o.col || d.c)), note); t.append(r); });
     box.append(t);
   }
   box.append(el('p', 'note', 'Misure prese dalla piantina: da verificare in casa prima di ordinare.'));

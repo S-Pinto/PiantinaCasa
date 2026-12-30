@@ -4,6 +4,8 @@ import { activeVar } from './model.js';
 import { flash, mutate } from './editor.js';
 import { vediArredi } from './casa.js';
 import { nomeColore } from './colori.js';
+import { FURN } from './furniture.js';
+import { descriviFiniture } from './cucina.js';
 import { nomeDi } from './stanze.js';
 import { daComprare, eur, gruppi, misure3, misureTxt, nomeArredo as itemName, quanti } from './elenchi.js';
 import { miniatura } from './miniature.js';
@@ -152,12 +154,14 @@ registra('spesa', { apri:apriSpesa });
 function spesaFrame(){ if (visto !== st.rev && !$('spesa').hidden && !(document.activeElement instanceof HTMLInputElement)) renderSpesa(); }
 /* dopo Annulla e Ripeti subito, senza aspettare che la casa sia ridisegnata: su un dispositivo lento ci vuole più di un secondo */
 document.addEventListener('piantina:storia', spesaFrame);
+/* di che cosa è fatto un mobile di cucina */
+const modello = f => descriviFiniture(f, FURN[f.type]);
 function spesaText(){
   const v = versione(), s = spesaSum(v), out = [v.name.toUpperCase() + ': ' + eur(s.tot), ''];
   spesaRows(v).forEach(g => {
     out.push(g.room);
     gruppi(g.items).forEach(x => { const f = x[0], n = x.length;
-      out.push('- ' + (n > 1 ? n + ' × ' : '') + itemName(f) + ', ' + misure3(f) + (f.col ? ', ' + nomeColore(f.col) : '') + ': '
+      out.push('- ' + (n > 1 ? n + ' × ' : '') + itemName(f) + ', ' + misure3(f) + (modello(f) ? ', ' + modello(f) : f.col ? ', ' + nomeColore(f.col) : '') + ': '
         + (f.own ? 'già c’è' : f.pr > 0 ? eur(f.pr) + (n > 1 ? ' l’uno, ' + eur(f.pr * n) + ' in tutto' : '') : 'prezzo da trovare') + (f.shop ? ' (' + f.shop + ')' : '') + (f.url ? ' ' + f.url : '')); });
     out.push('');
   });

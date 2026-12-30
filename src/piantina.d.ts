@@ -70,6 +70,8 @@ export interface Arredo {
   /** misure in metri */
   w: number; d: number; h: number;
   col?: string; col2?: string;
+  /** colore del lavello, per le basi cucina che ce l'hanno */
+  col3?: string;
   /** varianti del modello (opts del catalogo), solo quelle diverse dalla prima */
   o?: Record<string, string>;
   /** lista della spesa: prezzo in euro, negozio, link, già comprato */

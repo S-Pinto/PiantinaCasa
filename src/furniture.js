@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { H, clamp } from './core.js';
+import { MANIGLIE, conFiniture, finAnte, finLavello, finPiano, finRubinetto, finZoccolo, trama } from './cucina.js';
 
 /* ------------------------- Arredi ------------------------- */
 const furnMatCache = {};
-const fm = (c, o) => { const k = c + (o ? JSON.stringify(o) : ''); return furnMatCache[k] || (furnMatCache[k] = new THREE.MeshStandardMaterial(Object.assign({ color:c, roughness:.75, metalness:0 }, o || {}))); };
+/* c può essere già un materiale (le finiture della cucina, cucina.js) */
+const fm = (c, o) => { if (c.isMaterial) return c; const k = c + (o ? JSON.stringify(o) : ''); return furnMatCache[k] || (furnMatCache[k] = new THREE.MeshStandardMaterial(Object.assign({ color:c, roughness:.75, metalness:0 }, o || {}))); };
 const shade = (hex, f) => {
   const n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
   const m = v => Math.max(0, Math.min(255, Math.round(f < 1 ? v * f : v + (255 - v) * (f - 1))));
@@ -13,7 +15,8 @@ const shade = (hex, f) => {
 const GLS = { transparent:true, opacity:.3, roughness:.1, depthWrite:false };
 function fbox(g, w, h, d, x, y, z, c, o){
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), fm(c, o));
-  m.position.set(x, y + h/2, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
+  m.position.set(x, y + h/2, z); if (c.isMaterial) trama(m, o && o.lungo);
+  m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
 }
 /* Imbottiti (divani, cuscini, materassi, sedute in tessuto): spigoli arrotondati e tessuto opaco.
    La trama del tessuto (foto di lino, pbr.js) la mette prestazioni.js sul materiale unito: userData.pbr. */
@@ -69,6 +72,7 @@ const LEGS4 = [[-1,-1],[1,-1],[-1,1],[1,1]];
 function furnOptions(f){
   const d = FURN[f.type], o = {};
   if (d && d.opts) Object.keys(d.opts).forEach(k => { o[k] = (f.o && f.o[k] !== undefined) ? f.o[k] : d.opts[k].v[0][0]; });
+  if (d && d.fin && f.col3) o.c3 = f.col3;      /* colore del lavello */
   return o;
 }
 /* In locale: x = larghezza, z = profondità; il FRONTE è verso +z (a rotazione 0 guarda a sud). */
@@ -134,29 +138,45 @@ const FURN = {
     LEGS4.forEach(p => rod(g,.012,[p[0]*r*.5,H-.04,p[1]*r*.5],[p[0]*r*.72,0,p[1]*r*.72],k));
     const ring = new THREE.Mesh(new THREE.TorusGeometry(r*.62,.008,6,24), fm(k)); ring.rotation.x = Math.PI/2; ring.position.y = H*.35; g.add(ring); } },
   cucina:   { n:'Base cucina', cat:'Cucina', hob:true, w:2.8, d:.6, h:.9, c:'#7a6a5d', n1:'ante', c2:'#4b3e35', n2:'piano',
-    opts:{ lav:{ n:'Lavello', v:[['1','Vasca singola'],['2','Doppia vasca'],['g','Vasca e gocciolatoio'],['0','Senza lavello']] }, cot:{ n:'Piano cottura', v:[['ind','Induzione'],['gas','Gas'],['0','Senza']] }, fr:{ n:'Frontali', v:[['ante','Ante'],['mix','Ante e cassettoni'],['cass','Tutti cassettoni']] }, nc:{ n:'Cassetti per base', v:[['3','3 cassetti'],['2','2 cassettoni'],['4','4 cassetti']] }, lst:{ n:'Lavastoviglie', v:[['0','No'],['1','Integrata']] }, forno:{ n:'Forno sotto il piano', v:[['0','No'],['1','Sì']] } },
+    opts:{ lav:{ n:'Lavello', v:[['1','Vasca singola'],['2','Doppia vasca'],['g','Vasca e gocciolatoio'],['0','Senza lavello']] }, ord:{ n:'Posto del lavello', v:[['sx','A sinistra'],['dx','A destra']] }, cot:{ n:'Piano cottura', v:[['ind','Induzione'],['gas','Gas'],['0','Senza']] }, fr:{ n:'Frontali', v:[['ante','Ante'],['mix','Ante e cassettoni'],['cass','Tutti cassettoni']] }, nc:{ n:'Cassetti per base', v:[['3','3 cassetti'],['2','2 cassettoni'],['4','4 cassetti']] }, lst:{ n:'Lavastoviglie', v:[['0','No'],['1','Integrata']] }, forno:{ n:'Forno sotto il piano', v:[['0','No'],['1','Sì']] } },
     /* zoccolo, ante o cassettoni, piano in un pezzo con il lavello incassato, piano cottura, lavastoviglie e forno a scelta */
     draw:(g,W,D,H,C,C2,o) => kitchen(g,W,D,H,C,C2,o) },
-  pensile:  { n:'Pensili cucina', cat:'Cucina', w:2, d:.35, h:.7, z:1.4, c:'#7a6a5d', draw:(g,W,D,H,C) => {
-    fbox(g,W,H,D-.02,0,0,-.01,shade(C,.8)); const n = Math.max(1, Math.round(W/.5)), dw = W/n;
-    for (let k=0;k<n;k++){ const x = -W/2+(k+.5)*dw; fbox(g,dw-.006,H-.006,.02,x,.003,D/2-.01,C,{ roughness:.5 }); fbox(g,dw*.5,.012,.018,x,.03,D/2+.01,'#c9ccd0',INOX); } } },
-  frigo:    { n:'Frigorifero', cat:'Elettrodomestici', w:.65, d:.65, h:1.8, c:'#b9bdc1', draw:(g,W,D,H,C) => {
+  pensile:  { n:'Pensili cucina', cat:'Cucina', w:2, d:.35, h:.7, z:1.4, c:'#7a6a5d', n1:'ante',
+    opts:{ file:{ n:'Ante', v:[['1','Una fila'],['2','Due file']] }, mw:{ n:'Microonde da incasso', v:[['0','No'],['sx','A sinistra'],['cen','Al centro'],['dx','A destra']] }, led:{ n:'Luce sotto', v:[['0','No'],['1','Striscia LED']] } }, draw:(g,W,D,H,C,C2,o) => {
+    wallCab(g,W,D,H,C,o); } },
+  /* il vano aperto fra i pensili: cassa in legno, ripiani e qualche libro */
+  pensilegiorno:{ n:'Pensile a giorno', cat:'Cucina', w:.35, d:.35, h:1, z:1.4, c:'#7d5234', n1:'struttura', draw:(g,W,D,H,C,C2,o) => {
+    const a = finAnte(C,o.ma), t = .02; [-1,1].forEach(s => fbox(g,t,H,D,s*(W/2-t/2),0,0,a.c,a.o));
+    const n = Math.max(1, Math.round(H/.45)), libri = ['#a63a2b','#efede8','#2a2b2d','#b9bdc1','#d9d2c4','#7c2f28'];
+    for (let k=0;k<=n;k++) fbox(g,W-2*t,t,D-.004,0,k*(H-t)/n,0,a.c,a.o);
+    fbox(g,W-2*t,H-2*t,.01,0,t,-D/2+.008,a.c.isMaterial ? a.c : shade(a.base,.85),a.o);
+    for (let k=0;k<n;k++){ const y = k*(H-t)/n + t, h = (H-t)/n - t, w = W - 2*t - .02;
+      if (k % 2){ let x = -w/2; for (let q=0; x < w*.3; q++){ const lw = .02 + (q*7%4)*.006; fbox(g,lw,h*(.62+(q*5%4)*.07),D*.55,x+lw/2,y,.01,libri[q%libri.length]); x += lw + .002; } }
+      else { const m = Math.max(1, Math.floor(w/.11)); for (let q=0;q<m;q++) fcyl(g,.042,Math.min(.17,h*.55),-w/2+(q+.5)*w/m,y,.02,'#efece5'); } } } },
+  frigo:    { n:'Frigorifero', cat:'Elettrodomestici', w:.65, d:.65, h:1.8, c:'#b9bdc1', opts:{ por:{ n:'Porte', v:[['2','Due'],['4','Quattro']] } }, draw:(g,W,D,H,C,C2,o) => {
+    if (o.por === '4'){
+      /* quattro porte senza maniglie: si aprono dalle gole scure in mezzo */
+      const m = { metalness:.4, roughness:.35 }, h0 = H*.46; fbox(g,W,H-.03,D-.06,0,.03,-.03,shade(C,.55),m);
+      [-1,1].forEach(s => { fbox(g,W/2-.012,h0-.04,.06,s*(W/4+.003),.03,D/2-.03,C,m); fbox(g,W/2-.012,H-h0-.02,.06,s*(W/4+.003),h0+.02,D/2-.03,C,m); });
+      return;
+    }
     fbox(g,W,H,D,0,0,0,C,{ metalness:.4, roughness:.35 }); fbox(g,W-.02,.01,.01,0,H*.68,D/2+.004,'#6a6e72');
     fbox(g,.02,.5,.02,W/2-.07,H*.72,D/2+.015,'#444'); fbox(g,.02,.4,.02,W/2-.07,H*.2,D/2+.015,'#444'); } },
   penisola: { n:'Penisola', cat:'Cucina', hob:true, w:1.8, d:.8, h:.9, c:'#b8672f', n1:'ante', c2:'#6b3b24', n2:'piano',
     opts:{ cot:{ n:'Piano cottura', v:[['0','Senza'],['ind','Induzione'],['gas','Gas']] }, lav:{ n:'Lavello', v:[['0','Senza lavello'],['1','Vasca singola'],['2','Doppia vasca'],['g','Vasca e gocciolatoio']] } }, draw:(g,W,D,H,C,C2,o) => {
     /* dal lato cucina ante con maniglie; dall'altro il piano sporge per sedersi. Piano cottura e lavello dal lato cucina */
-    fbox(g,W-.06,.1,D-.24,0,0,-.08,'#2b241f'); fbox(g,W-.04,H-.36,D-.2,0,.1,-.06,C,{ roughness:.5 });
-    [-1,1].forEach(s => fbox(g,.02,H-.04,D-.2,s*(W/2-.03),0,-.06,C,{ roughness:.5 })); fbox(g,W-.08,H-.14,.02,0,.1,D/2-.17,C,{ roughness:.5 });
+    const a = finAnte(C,o.ma), p = finPiano(C2,o.mp,{ roughness:.35 });
+    const zo = finZoccolo(o,a); fbox(g,W-.06,.1,D-.24,0,0,-.08,zo.c,zo.o); fbox(g,W-.04,H-.36,D-.2,0,.1,-.06,a.c,a.o);
+    [-1,1].forEach(s => fbox(g,.02,H-(o.zoc ? .14 : .04),D-.2,s*(W/2-.03),o.zoc ? .1 : 0,-.06,a.c,a.o)); fbox(g,W-.08,H-.14,.02,0,.1,D/2-.17,a.c,a.o);
     const n = Math.max(1, Math.round(W/.6)), dw = (W-.04)/n;
-    for (let k=0;k<n;k++){ const x = -W/2+.02+(k+.5)*dw; fbox(g,dw-.006,H-.15,.02,x,.1,-D/2+.11,C,{ roughness:.5 }); fbox(g,dw*.6,.012,.02,x,H-.1,-D/2+.09,'#c9ccd0',INOX); }
+    for (let k=0;k<n;k++){ const x = -W/2+.02+(k+.5)*dw; fronte(g,dw-.006,H-.15,dw*.6,x,.1,-D/2+.11,H-.1,a,o,-1); }
     const zc = -D/2 + .32, both = o.cot !== '0' && o.lav !== '0';
     const hobX = o.cappa !== undefined ? clamp(o.cappa, -W/2 + .32, W/2 - .32) : (both ? W/4 : 0), sinkX = both ? (hobX > 0 ? -W/4 : W/4) : 0;
     /* lavello e fuochi girati verso chi sta in cucina (lato -z): li disegno in un gruppo ruotato di 180° */
     const sg = new THREE.Group(); sg.rotation.y = Math.PI; g.add(sg);
     let holes = [];
-    if (o.lav !== '0') holes = sink(sg, o.lav, -sinkX, H, -zc, D).map(h => [-h[0], -h[1], h[2], h[3]]);
-    counter(g, W, D, .04, 0, H, 0, holes, C2);
+    if (o.lav !== '0') holes = sink(sg, o.lav, -sinkX, H, -zc, o).map(h => [-h[0], -h[1], h[2], h[3]]);
+    counter(g, W, D, .04, 0, H, 0, holes, p.c, p.o);
     if (o.cot !== '0') hob(sg, o.cot, -hobX, H, -zc); } },
   basecassetti:{ n:'Base a cassettoni', cat:'Cucina', w:.9, d:.6, h:.9, c:'#7a6a5d', n1:'frontali', c2:'#4b3e35', n2:'piano',
     opts:{ nc:{ n:'Cassetti per base', v:[['3','3 cassetti'],['2','2 cassettoni'],['4','4 cassetti']] } }, draw:(g,W,D,H,C,C2,o) => kitchen(g,W,D,H,C,C2,Object.assign({ fr:'cass' }, o)) },
@@ -166,11 +186,12 @@ const FURN = {
   basecottura:{ n:'Base con piano cottura', cat:'Cucina', w:.6, d:.6, h:.9, c:'#7a6a5d', n1:'frontali', c2:'#4b3e35', n2:'piano',
     opts:{ cot:{ n:'Piano cottura', v:[['ind','Induzione'],['gas','Gas']] }, forno:{ n:'Forno sotto il piano', v:[['1','Sì'],['0','No, cassettoni']] } },
     draw:(g,W,D,H,C,C2,o) => kitchen(g,W,D,H,C,C2,Object.assign({ fr:'cass' }, o)) },
-  frigoincasso:{ n:'Colonna frigo da incasso', cat:'Cucina', w:.6, d:.6, h:2.1, c:'#7a6a5d', draw:(g,W,D,H,C) => {
+  frigoincasso:{ n:'Colonna frigo da incasso', cat:'Cucina', w:.6, d:.6, h:2.1, c:'#7a6a5d', n1:'ante', draw:(g,W,D,H,C,C2,o) => {
     /* il frigo sta dentro la colonna: si vedono solo due ante (frigo sopra, congelatore sotto) con maniglie verticali */
-    fbox(g,W-.02,.1,D-.08,0,0,-.04,'#2b241f'); fbox(g,W,H-.1,D-.04,0,.1,-.02,shade(C,.85));
-    fbox(g,W-.006,.66,.02,0,.1,D/2-.01,C,{ roughness:.5 }); fbox(g,W-.006,H-.78,.02,0,.766,D/2-.01,C,{ roughness:.5 });
-    fbox(g,.012,.3,.02,W/2-.06,.45,D/2+.01,'#c9ccd0',INOX); fbox(g,.012,.4,.02,W/2-.06,.85,D/2+.01,'#c9ccd0',INOX); } },
+    const a = finAnte(C,o.ma);
+    const zo = finZoccolo(o,a); fbox(g,W-.02,.1,D-.08,0,0,-.04,zo.c,zo.o); fbox(g,W,H-.1,D-.04,0,.1,-.02,a.c.isMaterial ? a.c : shade(a.base,.85));
+    fbox(g,W-.006,.66,.02,0,.1,D/2-.01,a.c,a.o); fbox(g,W-.006,H-.78,.02,0,.766,D/2-.01,a.c,a.o);
+    maniglia(g,.012,.3,.02,W/2-.06,.45,D/2+.01,o); maniglia(g,.012,.4,.02,W/2-.06,.85,D/2+.01,o); } },
   cappaisola:{ n:'Cappa a isola', cat:'Cucina', w:.9, d:.6, h:.08, z:1.65, c:'#c3c7cb', draw:(g,W,D,H,C) => {
     fbox(g,W,H,D,0,0,0,C,INOX); fbox(g,W-.1,.003,D-.1,0,-.003,0,'#8a8f94',{ metalness:.5, roughness:.6 });
     fbox(g,.3,Math.max(.1, ceilH() - 1.65 - H),.25,0,H,0,C,INOX);
@@ -271,11 +292,12 @@ const FURN = {
     fcyl(g,.045,H*.12,0,H*.88,0,C);
     const b = new THREE.Mesh(new THREE.SphereGeometry(.045,12,8), gm('#fff6e0','#ffd28a',1.6,true)); b.position.y = H*.25; g.add(b);
     fcyl(g,.004,Math.max(.05, ceilH() - 1.7 - H),0,H,0,'#eeeeee'); } },
-  colonnaforno:{ n:'Colonna forno', cat:'Cucina', w:.6, d:.6, h:1.45, c:'#6f6157', draw:(g,W,D,H,C) => {
-    fbox(g,W,H,D-.02,0,0,-.01,C); fbox(g,W-.02,.6,.02,0,.75,D/2,'#2a2b2d',{ roughness:.3 });
+  colonnaforno:{ n:'Colonna forno', cat:'Cucina', w:.6, d:.6, h:1.45, c:'#6f6157', n1:'ante', draw:(g,W,D,H,C,C2,o) => {
+    const a = o.ma ? finAnte(C,o.ma) : { c:C, base:C };      /* opaca com'è sempre stata */
+    fbox(g,W,H,D-.02,0,0,-.01,a.c,a.o); fbox(g,W-.02,.6,.02,0,.75,D/2,'#2a2b2d',{ roughness:.3 });
     fbox(g,W-.06,.36,.006,0,.84,D/2+.012,'#0e0f10',{ roughness:.1, metalness:.3 });
     fbox(g,W-.02,.12,.02,0,1.23,D/2,'#b9bdc1',INOX); fbox(g,W-.12,.015,.02,0,1.2,D/2+.025,'#d0d3d6',INOX);
-    fbox(g,W-.04,.6,.012,0,.1,D/2,shade(C,1.05)); fbox(g,.2,.012,.02,0,.66,D/2+.012,'#c9ccd0');
+    fbox(g,W-.04,.6,.012,0,.1,D/2,a.c.isMaterial ? a.c : shade(a.base,1.05),a.o); maniglia(g,.2,.012,.02,0,.66,D/2+.012,o);
     fbox(g,.5,.3,.38,0,H,-.04,'#b9bdc1',INOX); fbox(g,.32,.22,.006,-.05,H+.04,.155,'#121314',{ roughness:.1 }); } },
   cappa:    { n:'Cappa in acciaio', cat:'Cucina', w:.6, d:.5, h:.12, z:1.6, c:'#c3c7cb', draw:(g,W,D,H,C) => {
     fbox(g,W,H,D,0,0,0,C,INOX); fbox(g,W*.45,.06,D*.6,0,H,-D*.18,C,INOX);
@@ -521,20 +543,21 @@ const FURN = {
     fbox(g,W,.55,D,0,.85,-.01,wood); fbox(g,W,.03,D,0,.85,0,C); fbox(g,W-.04,.012,.01,0,1.36,D/2-.03,led);
     fcyl(g,.05,.16,-.2,.88,0,'#efe9df'); fcyl(g,.04,.1,.15,.88,0,'#cbbfa8');
     fbox(g,W,H-1.4,D,0,1.4,0,C,{ roughness:.4 }); fbox(g,.006,H-1.44,.01,0,1.42,D/2+.002,shade(C,.8)); } },
-  penisolamarmo:{ n:'Penisola in marmo', cat:'Cucina', w:1.8, d:.7, h:.92, c:'#f0eeea', draw:(g,W,D,H,C) => {
-    const mm = { roughness:.2 }; fbox(g,W,.05,D,0,H-.05,0,C,mm);
+  penisolamarmo:{ n:'Penisola in marmo', cat:'Cucina', w:1.8, d:.7, h:.92, c:'#f0eeea', n1:'piano', draw:(g,W,D,H,Tinta,C2,o) => {
+    const { c:C, o:mm } = finPiano(Tinta,o.mp,{ roughness:.2 }); fbox(g,W,.05,D,0,H-.05,0,C,mm);
     fbox(g,.05,H-.05,D,-W/2+.025,0,0,C,mm); fbox(g,.05,H-.05,D,W/2-.025,0,0,C,mm); fbox(g,W-.1,H-.05,.04,0,0,-D/2+.02,C,mm);
     fbox(g,W-.1,H-.05,D-.35,0,0,-.1,'#bdb3a7'); } },
-  pensilevetro:{ n:'Pensili con vetrina', cat:'Cucina', w:1.6, d:.35, h:.9, z:1.45, c:'#1b1b1d', draw:(g,W,D,H,C) => {
+  pensilevetro:{ n:'Pensili con vetrina', cat:'Cucina', w:1.6, d:.35, h:.9, z:1.45, c:'#1b1b1d', n1:'telaio', draw:(g,W,D,H,Tinta,C2,o) => {
+    const { c:C, o:co } = o.ma ? finAnte(Tinta,o.ma) : { c:Tinta };
     fbox(g,W,H,D-.03,0,0,-.015,'#2b2a29');
     const n = Math.max(1, Math.round(W/.4)), led = gm('#fff0d8','#ffcf8f',1.6,false);
     for (let k=0;k<n;k++){ const x = -W/2+(k+.5)*W/n;
       fbox(g,W/n-.05,H-.05,.006,x,.025,D/2,'#cfdbe0',{ transparent:true, opacity:.3, roughness:.05, depthWrite:false });
-      [[-1,0],[1,0]].forEach(q => fbox(g,.02,H,.02,x+q[0]*(W/n/2-.01),0,D/2,C));
+      [[-1,0],[1,0]].forEach(q => fbox(g,.02,H,.02,x+q[0]*(W/n/2-.01),0,D/2,C,co));
       fbox(g,W/n-.03,.015,D-.06,x,H*.5,0,'#cfdbe0',{ transparent:true, opacity:.5 });
       [.18,H*.5+.03].forEach(y => { fcyl(g,.03,.12,x-.06,y,0,'#f4f4f2'); fcyl(g,.03,.12,x+.06,y,0,'#f4f4f2'); });
       gbox(g,W/n-.05,.01,.01,x,H-.03,D/2-.05,led); }
-    fbox(g,W,.02,D,0,H-.02,0,C); fbox(g,W,.02,D,0,0,0,C);
+    fbox(g,W,.02,D,0,H-.02,0,C,co); fbox(g,W,.02,D,0,0,0,C,co);
     gbox(g,W-.04,.01,.01,0,-.012,D/2-.05,led); } },
   /* terrazzo */
   pergola:  { n:'Pergola bioclimatica', cat:'Esterno', w:4, d:3, h:2.6, c:'#e6e3dd', draw:(g,W,D,H,C) => {
@@ -620,11 +643,13 @@ function counter(g, W, D, t, x0, y, z0, holes, c, o){
   (holes || []).forEach(h => { const p = new THREE.Path(), [x, z, w, d] = h;
     p.moveTo(x-w/2, z-d/2); p.lineTo(x-w/2, z+d/2); p.lineTo(x+w/2, z+d/2); p.lineTo(x+w/2, z-d/2); p.lineTo(x-w/2, z-d/2); sh.holes.push(p); });
   const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth:t, bevelEnabled:false, curveSegments:2 }), fm(c, o || { roughness:.35 }));
+  /* le coordinate dell'estruso sono già in metri: per il legno le scambio, così la venatura corre lungo il piano */
+  if (c.isMaterial && o && o.lungo){ const uv = m.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i)); }
   m.rotation.x = Math.PI/2; m.position.set(x0, y, z0); m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
 }
 /* Vasca del lavello: una scatola vista dall'interno (BackSide) sotto il foro, un po' più larga così il bordo non si vede */
-function basin(g, x, y, z, w, d, dep){
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w + .03, dep, d + .03), fm('#a9aeb3', { metalness:.55, roughness:.38, side:THREE.BackSide }));
+function basin(g, x, y, z, w, d, dep, l){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w + .03, dep, d + .03), fm(l.v, Object.assign({}, l.vo, { side:THREE.BackSide })));
   m.position.set(x, y - dep/2, z); m.receiveShadow = true; g.add(m);
   fcyl(g,.035,.004,x,y-dep+.002,z+d*.2,'#6d7176',INOX);
 }
@@ -634,18 +659,18 @@ function sinkHoles(t, x, z){
   if (t === 'g') return [[x-.2,z,.4,.4]];
   return [[x,z,.5,.4]];
 }
-function sink(g, t, x, y, z, D){
-  const hs = sinkHoles(t, x, z), wx = t === 'g' ? x + .22 : x, steel = '#c9ccd0';
-  /* bordo in acciaio attorno alle vasche (e il gocciolatoio rigato) */
+function sink(g, t, x, y, z, o){
+  const hs = sinkHoles(t, x, z), l = finLavello(o), r = finRubinetto(o);
+  /* bordo attorno alle vasche (e il gocciolatoio rigato) */
   const bw = t === 'g' ? .92 : (t === '2' ? .84 : .56), bx = t === 'g' ? x + .02 : x - (t === '2' ? .005 : 0);
-  counter(g, bw, .46, .004, bx, y + .004, z, hs.map(h => [h[0]-bx, h[1]-z, h[2], h[3]]), steel, INOX);
-  hs.forEach(h => basin(g, h[0], y, h[1], h[2], h[3], t === '2' && h === hs[1] ? .16 : .19));
-  if (t === 'g') for (let k=0;k<6;k++) fbox(g,.3,.003,.008,x+.24,y+.004,z-.15+k*.06,'#9ea3a8',INOX);
+  counter(g, bw, .46, .004, bx, y + .004, z, hs.map(h => [h[0]-bx, h[1]-z, h[2], h[3]]), l.c, l.o);
+  hs.forEach(h => basin(g, h[0], y, h[1], h[2], h[3], t === '2' && h === hs[1] ? .16 : .19, l));
+  if (t === 'g') for (let k=0;k<6;k++) fbox(g,.3,.003,.008,x+.24,y+.004,z-.15+k*.06,l.riga,l.o);
   /* miscelatore dietro la vasca grande */
   const mx = t === '2' ? x - .21 : (t === 'g' ? x - .2 : x);
-  fcyl(g,.028,.03,mx,y,z-.24,steel,INOX);
-  rod(g,.013,[mx,y+.03,-.24+z],[mx,y+.3,-.24+z],steel,INOX); rod(g,.011,[mx,y+.3,-.24+z],[mx,y+.27,-.06+z],steel,INOX);
-  rod(g,.006,[mx+.03,y+.06,-.24+z],[mx+.07,y+.09,-.24+z],steel,INOX);
+  fcyl(g,.028,.03,mx,y,z-.24,r.c,r.o);
+  rod(g,.013,[mx,y+.03,-.24+z],[mx,y+.3,-.24+z],r.c,r.o); rod(g,.011,[mx,y+.3,-.24+z],[mx,y+.27,-.06+z],r.c,r.o);
+  rod(g,.006,[mx+.03,y+.06,-.24+z],[mx+.07,y+.09,-.24+z],r.c,r.o);
   return hs;
 }
 /* Piano cottura: induzione (vetro nero con le zone serigrafate e i comandi touch) o gas (griglie in ghisa) */
@@ -664,14 +689,42 @@ function hob(g, t, x, y, z){
   fbox(g,.3,.001,.03,x,y+.006,z+.225,'#3c3f43');
   gbox(g,.012,.001,.012,x+.12,y+.007,z+.225,gm('#ffd9c4','#ff6a3a',1,false));
 }
+/* maniglia nella finitura scelta (acciaio se non si dice niente); «senza» non la disegna */
+function maniglia(g, w, h, d, x, y, z, o){
+  const m = MANIGLIE[o.man]; if (o.man === 'no' || m && m.gola) return;
+  fbox(g, w, h, d, x, y, z, m && m.c || '#c9ccd0', m && m.o || INOX);
+}
+/* un'anta o un cassetto con la sua maniglia (larga hw, all'altezza hy) o con la gola sopra. a = finAnte, verso = da che parte guarda */
+function fronte(g, w, h, hw, x, y, z, hy, a, o, verso){
+  const m = MANIGLIE[o.man], q = m && m.gola ? .03 : 0;
+  fbox(g, w, h - q, .02, x, y, z, a.c, a.o);
+  if (q) fbox(g, w + .005, q, .01, x, y + h - q, z - verso*.008, m.c, m.o); else maniglia(g, hw, .012, .02, x, hy, z + verso*.02, o);
+}
+/* pensili: una fila di ante alte, o due file larghe a ribalta; microonde incassato in basso e striscia LED sotto, a scelta */
+function wallCab(g, W, D, H, C, o){
+  const a = finAnte(C, o.ma), due = o.file === '2', n = Math.max(1, Math.round(W/(due ? .85 : .5))), dw = W/n, z = D/2 - .01;
+  fbox(g,W,H,D-.02,0,0,-.01,a.c.isMaterial ? a.c : shade(a.base,.8));
+  const mi = { sx:0, cen:Math.floor(n/2), dx:n-1 }[o.mw], hm = due ? H/2 : Math.min(.4, H*.5);
+  for (let k=0;k<n;k++){ const x = -W/2 + (k+.5)*dw, file = due || k === mi ? [[0,due ? H/2 : hm],[due ? H/2 : hm,H-(due ? H/2 : hm)]] : [[0,H]];
+    file.forEach(([y, h], r) => {
+      if (k === mi && !r){
+        fbox(g,dw-.006,h-.006,.022,x,.003,z,'#1a1b1d',{ roughness:.25, metalness:.3 });
+        const vw = (dw-.006)*.72; fbox(g,vw,h-.07,.004,x-(dw-.006-vw)/2+.02,.035,z+.012,'#07080a',{ roughness:.05 });
+        gbox(g,.05,.014,.002,x+dw/2-.07,h-.075,z+.012,gm('#cfe6ff','#7fb8ff',.8,false)); return;
+      }
+      fbox(g,dw-.006,h-.006,.02,x,y+.003,z,a.c,a.o); maniglia(g,dw*.5,.012,.018,x,y+.03,z+.02,o);
+    }); }
+  if (o.led === '1') gbox(g,W-.06,.008,.014,0,-.01,D/2-.06,gm('#fff0d8','#ffcf8f',1.6,false));
+}
 /* Basi cucina: zoccolo, fianchi, ante o cassettoni, lavastoviglie e forno integrati, piano con i fori.
    o: lav (1|2|g|0), cot (ind|gas|0), fr (mix|ante|cass), lst (1|0), forno (1|0) */
 const DRAWER_SPLIT = { 2:[[0,.5],[.5,.5]], 3:[[0,.22],[.22,.32],[.54,.46]], 4:[[0,.25],[.25,.25],[.5,.25],[.75,.25]] };
 function kitchen(g, W, D, H, C, C2, o){
-  const n = Math.max(1, Math.round(W/.6)), dw = W/n, y = H - .04, wood = { roughness:.5 }, steel = '#c9ccd0';
+  const n = Math.max(1, Math.round(W/.6)), dw = W/n, y = H - .04, an = finAnte(C, o.ma), wood = an.o, pi = finPiano(C2, o.mp, { roughness:.35 }), steel = '#c9ccd0';
   const lav = o.lav || '0', cot = o.cot || '0';
   let si = lav !== '0' ? (cot !== '0' && n > 1 ? Math.min(n-2, Math.floor(n/4)) : Math.floor((n-1)/2)) : -1;
   let hi = cot !== '0' ? (lav !== '0' && n > 1 ? n - 1 - Math.floor(n/4) : Math.floor((n-1)/2)) : -1;
+  if (o.ord === 'dx' && si >= 0 && hi >= 0 && si !== hi){ const q = si; si = hi; hi = q; }
   /* se sopra c'è una cappa, il piano cottura va sotto la cappa e il lavello dall'altra parte */
   if (o.cappa !== undefined && hi >= 0){
     hi = clamp(Math.floor((o.cappa + W/2) / dw), 0, n - 1);
@@ -683,30 +736,32 @@ function kitchen(g, W, D, H, C, C2, o){
   const mx = k => -W/2 + (k + .5) * dw;
   /* lavello: centrato nel suo modulo, oppure dove ci sta (il gocciolatoio è più lungo di un modulo da 60) */
   const sx = si >= 0 ? Math.max(-W/2 + .3, Math.min(W/2 - (lav === 'g' ? .62 : .45), mx(si) + (lav === 'g' ? .12 : (lav === '2' ? .1 : 0)))) : 0;
-  fbox(g,W-.02,.1,D-.08,0,0,-.04,'#2b241f');
-  fbox(g,W-.04,H-.36,D-.05,0,.1,-.025,shade(C,.8));
-  [-1,1].forEach(s => fbox(g,.018,H-.04,D-.04,s*(W/2-.009),0,-.02,shade(C,.92)));
-  fbox(g,W-.04,H-.14,.018,0,.1,-D/2+.009,shade(C,.7));
+  const zo = finZoccolo(o, an); fbox(g,W-.02,.1,D-.08,0,0,-.04,zo.c,zo.o);
+  fbox(g,W-.04,H-.36,D-.05,0,.1,-.025,shade(an.base,.8));
+  [-1,1].forEach(s => fbox(g,.018,H-(o.zoc ? .14 : .04),D-.04,s*(W/2-.009),o.zoc ? .1 : 0,-.02,an.c.isMaterial ? an.c : shade(an.base,.92),o.ma ? wood : undefined));
+  fbox(g,W-.04,H-.14,.018,0,.1,-D/2+.009,shade(an.base,.7));
   for (let k=0;k<n;k++){ const x = mx(k), fw = dw - .006, fh = H - .15, z = D/2 - .02;
     if (k === oi){
-      fbox(g,fw,.11,.02,x,.1,z,C,wood);
+      fbox(g,fw,.11,.02,x,.1,z,an.c,wood);
       fbox(g,fw,fh-.12,.02,x,.215,z,'#1a1b1d',{ roughness:.15, metalness:.3 });
       fbox(g,fw-.08,.3,.004,x,.27,z+.011,'#08090a',{ roughness:.05 });
-      fbox(g,fw-.1,.014,.03,x,fh+.03,z+.025,steel,INOX);
+      maniglia(g,fw-.1,.014,.03,x,fh+.03,z+.025,o);
       continue;
     }
-    if (k === di){ fbox(g,fw,fh,.02,x,.1,z,C,wood); fbox(g,fw*.6,.012,.02,x,H-.1,z+.02,steel,INOX); continue; }
+    if (k === di){ fronte(g,fw,fh,fw*.6,x,.1,z,H-.1,an,o,1); continue; }
     const cass = o.fr === 'cass' || (o.fr === 'mix' && k !== si && (k === hi || x > 0));
     if (cass && k !== si){
       DRAWER_SPLIT[o.nc || '3'].forEach(q => { const h0 = fh*q[0], h1 = fh*q[1];
-        fbox(g,fw,h1-.006,.02,x,.1+h0,z,C,wood); fbox(g,fw*.55,.012,.02,x,.1+h0+h1-.05,z+.02,steel,INOX); });
+        fronte(g,fw,h1-.006,fw*.55,x,.1+h0,z,.1+h0+h1-.05,an,o,1); });
     } else {
-      fbox(g,fw,fh,.02,x,.1,z,C,wood); fbox(g,fw*.6,.012,.02,x,H-.1,z+.02,steel,INOX);
+      fronte(g,fw,fh,fw*.6,x,.1,z,H-.1,an,o,1);
     }
   }
   let holes = [];
-  if (si >= 0) holes = sink(g, lav, sx, y + .04, .02, D);
-  counter(g, W + .02, D + .03, .04, 0, y + .04, .005, holes.map(h => [h[0], h[1]-.005, h[2], h[3]]), C2);
+  if (si >= 0) holes = sink(g, lav, sx, y + .04, .02, o);
+  counter(g, W + .02, D + .03, .04, 0, y + .04, .005, holes.map(h => [h[0], h[1]-.005, h[2], h[3]]), pi.c, pi.o);
+  /* schienale fra il piano e i pensili */
+  if (o.sch && o.sch !== '0'){ const sc = o.sch === 'piano' ? pi : finPiano(C2, o.sch); fbox(g,W,.49,.012,0,H+.002,-D/2+.007,sc.c,sc.o); }
   if (hi >= 0) hob(g, cot, Math.max(-W/2+.32, Math.min(W/2-.32, o.cappa !== undefined ? o.cappa : mx(hi))), y + .04, .02);
 }
 /* ---- Studio: monitor, portatile, tastiera e mouse ---- */
@@ -1215,6 +1270,13 @@ const FURN2 = {
     fbox(g,W,.015,D,0,0,0,'#e86a5a'); [-1,1].forEach(s => { const b = new THREE.Mesh(new THREE.CylinderGeometry(.07,.055,H-.015,18), fm(C,INOX)); b.position.set(s*W/4,(H-.015)/2+.015,0); g.add(b); fcyl(g,.055,.005,s*W/4,H-.02,0,s<0 ? '#7a5638' : '#a8d4e6'); }); } }
 };
 Object.assign(FURN, FURN2);
+/* mobili di cucina di cui si scelgono i materiali: le parti, e in che campo sta il colore di ognuna */
+const BASI = { maniglie:true, zoccolo:true }, SCHIENALE = { n:'Schienale', v:[['0','Senza'],['piano','Come il piano'],['rovere','Rovere'],['noce','Noce'],['marmo','Marmo bianco'],['acc','Acciaio']] };
+['cucina','basecassetti','baselavello','basecottura'].forEach(k => { FURN[k].opts.sch = SCHIENALE; });
+['basecassetti','basecottura'].forEach(k => conFiniture(FURN[k], { ante:'col', piano:'col2' }, BASI));
+['cucina','penisola','baselavello'].forEach(k => conFiniture(FURN[k], { ante:'col', piano:'col2', lav:'col3' }, BASI));
+conFiniture(FURN.frigoincasso, { ante:'col' }, BASI); ['pensile','colonnaforno'].forEach(k => conFiniture(FURN[k], { ante:'col' }, { maniglie:true }));
+conFiniture(FURN.pensilevetro, { ante:'col' }); conFiniture(FURN.pensilegiorno, { str:'col' }, { primo:'noce' }); conFiniture(FURN.penisolamarmo, { piano:'col' });
 /* ordine delle categorie nel catalogo (per tipo di arredo, non per stanza) */
 const CATS = ['Divani e sedute','Tavoli e scrivanie','Letti','Armadi e contenitori','TV e multimedia','Cucina','Elettrodomestici','Clima',
   'Illuminazione','Piante','Bagno','Esterno','Decorazioni e tessili','Animali'];

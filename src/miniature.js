@@ -16,7 +16,7 @@ const SRGB = new Uint8ClampedArray(256).map((_, i) => { const v = i / 255; retur
 const fatte = new Map(), coda = [];
 
 /* un arredo, o qualunque cosa sappia costruirsi da sola: { fai, k, grande } (porte e finestre, nella loro scheda) */
-const chiave = f => f.fai ? f.k : [f.type, f.w, f.d, f.h, f.col || '', f.col2 || '', f.o ? JSON.stringify(f.o) : ''].join('|');
+const chiave = f => f.fai ? f.k : [f.type, f.w, f.d, f.h, f.col || '', f.col2 || '', f.col3 || '', f.o ? JSON.stringify(f.o) : ''].join('|');
 function disegna(f){
   const d = FURN[f.type]; if (!d && !f.fai) return '';
   const L = L0 * (f.grande ? 3 : 1), A = A0 * (f.grande ? 3 : 1);

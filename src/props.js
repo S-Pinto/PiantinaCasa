@@ -5,6 +5,7 @@ import { fotoUrl } from './pbr.js';
 import { TEXDEF, cherryBase, gresBase, makeHerringbone, makeMosaicParquet, makeTerracotta, texCanvas } from './textures.js';
 import { FLOORS, LEGNI, legnoMat } from './materials.js';
 import { CATS, FURN, furnOptions } from './furniture.js';
+import { CON, PARTI, campione, colParte, copiaFinitura, metti } from './cucina.js';
 import { STILI, activeVar, isH } from './model.js';
 import { labelWpx, paneCount } from './build.js';
 import { dirPianta, setHint } from './views.js';
@@ -34,6 +35,7 @@ function thumb(id){
   const foto = THUMB_FOTO[id] && fotoUrl(THUMB_FOTO[id]);
   if (foto) return foto;
   if (thumbCache[id]) return thumbCache[id];
+  if (id.indexOf('k:') === 0){ const [, k, c] = id.split(':'); return (thumbCache[id] = campione(k, c).toDataURL('image/png')); }
   const cv = document.createElement('canvas'); cv.width = cv.height = 72;
   const g = cv.getContext('2d');
   let src = null, flat = null;
@@ -374,6 +376,8 @@ function refreshProps(){
               ['Altezza', f.h, 1, v => misuraArredo(f, 'h', clamp(v, .01, 4))]]));
     const attorno = spazioAttorno(f);
     if (attorno) add(note('Spazio attorno: ' + attorno.replace(/ {3}/g, ', ') + '.'));
+    const d = FURN[f.type];
+    if (d.fin) finitureCucina(f, d, add);
     buyFields(f, add);
     /* rotazione: i quattro versi con un tocco; gli angoli storti (dal cerchio) si correggono a mano */
     add(section('Rotazione'));
@@ -384,14 +388,15 @@ function refreshProps(){
     });
     add(rs);
     if (!rightAngle(f.rot)) add(fld('Angolo (°)', numIn(f.rot, 5, 0, v => mutate(() => { f.rot = ((v % 360) + 360) % 360; }))));
-    const d = FURN[f.type];
     add(section('Tipo'));
     const simili = Object.keys(FURN).filter(k => k === f.type || FURN[k].cat === d.cat && !SOLO_CERCA.has(k)).sort((a, b) => FURN[a].n.localeCompare(FURN[b].n, 'it'));
     const tipo = selIn(simili.map(k => [k, FURN[k].n]), f.type, v => cambiaTipo(f, v)); tipo.setAttribute('aria-label', 'Cambia tipo di arredo'); add(tipo);
     furnOptFields(f, d, add);
-    add(section(d.n1 ? 'Colore ' + d.n1 : 'Colore'));
-    add(colorRow(f.col, v => mutate(() => { f.col = v || undefined; }), true));
-    if (d.c2){
+    if (!d.fin){
+      add(section(d.n1 ? 'Colore ' + d.n1 : 'Colore'));
+      add(colorRow(f.col, v => mutate(() => { f.col = v || undefined; }), true));
+    }
+    if (d.c2 && !d.fin){
       add(section('Colore ' + d.n2));
       add(colorRow(f.col2, v => mutate(() => { f.col2 = v || undefined; }), true));
     }
@@ -465,14 +470,33 @@ function misureApertura(w, o, add){
 }
 /* Opzioni del modello (tipo di lavello, piano cottura, sanitari a terra o sospesi…): una tendina per ciascuna */
 function furnOptFields(f, d, add){
-  if (!d.opts) return;
+  const chiavi = Object.keys(d.opts || {}).filter(k => !d.opts[k].fin);      /* le finiture hanno i loro campioni (finitureCucina) */
+  if (!chiavi.length) return;
   add(section('Modello'));
   const cur = furnOptions(f);
-  Object.keys(d.opts).forEach(k => {
+  chiavi.forEach(k => {
     const o = d.opts[k];
-    add(fld(o.n, selIn(o.v, cur[k], v => mutate(() => {
-      const no = Object.assign({}, f.o || {}); if (v === o.v[0][0]) delete no[k]; else no[k] = v;
-      f.o = Object.keys(no).length ? no : undefined; }))));
+    add(fld(o.n, selIn(o.v, cur[k], v => mutate(() => metti(f, d, k, v)))));
+  });
+}
+/* Cucina: materiale e colore di ante, piano e lavello, con maniglie e rubinetto. Il colore c'è solo dove il materiale lo prevede */
+const PENSILI = ['pensile', 'pensilevetro'];
+function finitureCucina(f, d, add){
+  const cur = furnOptions(f);
+  Object.keys(d.fin).forEach(p => {
+    if (p === 'lav' && cur.lav === '0') return;
+    const { k, voci, n } = PARTI[p], campo = d.fin[p], c = colParte(f, d, p), scelta = voci[cur[k]] || voci[''];
+    add(section(n + ': materiale'));
+    /* nei campioni che si tingono si vede il colore di adesso; il lavello in acciaio ha il suo */
+    add(tileRow(Object.keys(voci).map(q => ({ id:q, label:voci[q].n, thumb:'k:' + (p === 'lav' && !q ? 'inox' : q) + ':' + (voci[q].t && (p !== 'lav' || f[campo]) ? c : voci[q].c || c) })), cur[k], v => mutate(() => metti(f, d, k, v)), false));
+    if (scelta.t){ add(section(n + ': colore')); add(colorRow(f[campo], v => mutate(() => { f[campo] = v || undefined; }), true)); }
+    (CON[p] || []).filter(k => d.opts[k]).forEach(extra => add(fld(d.opts[extra].n, selIn(d.opts[extra].v, cur[extra], v => mutate(() => metti(f, d, extra, v))))));
+    if (p === 'lav') return;
+    /* la stessa scelta sugli altri mobili della cucina: prima quelli dello stesso genere, poi tutti */
+    const altri = st.plan.furniture.filter(o => o !== f && FURN[o.type].fin && FURN[o.type].fin[p]), alto = PENSILI.includes(f.type), simili = altri.filter(o => PENSILI.includes(o.type) === alto);
+    const su = (l, testo) => add(btn(testo, () => { mutate(() => l.forEach(o => copiaFinitura(f, d, o, FURN[o.type], p))); flash((l.length === 1 ? 'Cambiato un altro mobile.' : 'Cambiati altri ' + l.length + ' mobili.') + ' Se non ti piace, tocca Annulla.', 4000); }, 'largo'));
+    if (p === 'ante' && simili.length && simili.length < altri.length) su(simili, alto ? 'Stesse ante su tutti i pensili' : 'Stesse ante su basi e colonne');
+    if (altri.length) su(altri, p === 'ante' ? 'Stesse ante su tutta la cucina' : p === 'piano' ? 'Stesso piano su tutta la cucina' : 'Uguale sugli altri pensili a giorno');
   });
 }
 /* Acquisto: prezzo, negozio e link del prodotto, per la lista della spesa di ogni versione */

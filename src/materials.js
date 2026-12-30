@@ -101,4 +101,4 @@ function wallMatsFor(col, tx){
   return (wmCache[key] = [side, side, wallTop, side, side, side]);
 }
 
-export { FLOORS, GLOSSY, LEGNI, antaMat, doorColorMat, finishMat, finishMatD, flatMat, floorMatFor, frameMatFor, glassMat, infissoMat, legnoMat, mat, parSide, parTop, stairMat, telaioMat, tileOf, wallMatsFor, wallTop };
+export { FLOORS, GLOSSY, LEGNI, antaMat, doorColorMat, finishMat, finishMatD, flatMat, floorMatFor, frameMatFor, glassMat, infissoMat, legnoMat, mat, parSide, parTop, stairMat, telaioMat, tileOf, tiled, wallMatsFor, wallTop };
