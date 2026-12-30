@@ -13,7 +13,7 @@ import { flushSave, scheduleSave } from './storage.js';
 import { storia } from './storia.js';
 import { RUNK, SYS } from './catalogo-impianti.js';
 import { fmtM, layerOn, placeSys, runKind, runLen, setLayer, sysHit, sysType, wallSnap } from './impianti.js';
-import { pickFaces } from './gruppi.js';
+import { indietroPareti, iniziaPareti, pickFaces } from './gruppi.js';
 import { asseDivano, postoCompagno, postoLibero } from './agganci.js';
 import { chiudiVista, scegliVista, sottoPuntatore, stanzaDi, suPiano, vistaArredi } from './vista3.js';
 import { mostraAnteprima } from './quote.js';
@@ -58,7 +58,7 @@ const TIPS = {
   rail:'Trascina per disegnare un parapetto.',
   glazed:'Trascina per disegnare una vetrata.',
   fence:'Trascina per disegnare una ringhiera.',
-  groups:'Tocca le pareti da cambiare insieme, o dentro una stanza per prenderle tutte.',
+  groups:'Tocca una parete per cambiare solo quella, il pavimento per tutte.',
   cut:'Tocca un muro, un parapetto o una vetrata dove vuoi dividerlo: ogni pezzo si modifica da solo.',
   furn:'Scegli un arredo dall’elenco: si vede dove finirebbe, poi lo posi.',
   label:'Clicca per aggiungere il nome di una stanza.',
@@ -371,9 +371,6 @@ function hitTest(px, py, allowed){
   return null;
 }
 
-/* muro sotto il puntatore (per lo strumento Gruppi) */
-function hitTestWall(px, py){ return hitTest(px, py, ['wall']); }
-
 function getHandles(){
   const it = selItem(); if (!it) return [];
   if (it.type === 'wall'){ const w = it.obj; return [{ k:'a', x:w.x1, y:w.y1 }, { k:'b', x:w.x2, y:w.y2 }]; }
@@ -576,7 +573,9 @@ function opGaps(w, o){
 function setTool(t){
   st.tool = t; if (t !== 'select') st.sel = null;
   girata = 0; mostraAnteprima(null); lega();
-  st.wset = t === 'groups' ? { m:[], gid:null } : null;
+  const eraPareti = !!st.wset; st.wset = null;
+  if (eraPareti !== (t === 'groups')) buildTools();
+  if (t === 'groups') iniziaPareti(); else if (st.vista3 && st.level !== 'arredi') vistaArredi(false);
   if (t === 'sys') setLayer(SYS[sysType].l, true);
   if (t === 'run') setLayer(RUNK[runKind].l, true);
   st.drag = null; st.draft = null; snapLines.length = 0; readout('');
@@ -624,7 +623,7 @@ const ICONS = {
   run:'<svg class="i" viewBox="0 0 24 24"><path d="M4 18h7V7h9"/><circle cx="4" cy="18" r="1.8" fill="currentColor"/><circle cx="20" cy="7" r="1.8" fill="currentColor"/></svg>'
 };
 const TOOLN = { select:'Scegli e sposta', wallE:'Muro esterno', wallI:'Muro interno', door:'Porta', win:'Finestra', pf:'Porta-finestra', open:'Varco',
-  column:'Colonna', floor:'Pavimento', rail:'Parapetto', glazed:'Vetrata', fence:'Ringhiera', cut:'Dividi', furn:'Aggiungi', label:'Nome stanza', groups:'Pareti insieme', sys:'Punti', run:'Tracciati' };
+  column:'Colonna', floor:'Pavimento', rail:'Parapetto', glazed:'Vetrata', fence:'Ringhiera', cut:'Dividi', furn:'Aggiungi', label:'Nome stanza', groups:'Colora pareti', sys:'Punti', run:'Tracciati' };
 function toolBtn(t, name){
   const b = el('button','tl'); b.type = 'button'; b.dataset.tool = t;
   b.setAttribute('aria-pressed', String(t === st.tool)); b.title = name;
@@ -642,7 +641,7 @@ function buildTools(){
   });
   $('primpianti').hidden = st.level !== 'impianti';
   $('prsub').textContent = LEVEL_TIPS[st.level];
-  if (st.level === 'arredi'){
+  if (st.level === 'arredi' || st.tool === 'groups'){
     const v = el('div','seg'); v.setAttribute('role', 'group'); v.setAttribute('aria-label', 'Da dove guardare la stanza'); view.appendChild(v);
     [['In 3D', true, 'btnV3'], ['Dall’alto', false, 'btnVAlto']].forEach(([n, on, id]) => {
       const b = el('button', null, n); b.type = 'button'; b.id = String(id); b.setAttribute('aria-pressed', String(st.vista3 === on));
@@ -655,7 +654,7 @@ function buildTools(){
     b.setAttribute('aria-pressed', String(acceso)); b.addEventListener('click', () => { const on = fn(); if (on !== undefined) b.setAttribute('aria-pressed', String(on)); });
     seg.appendChild(b);
   };
-  aiuto('btnSnap', 'Aggancio', 'Aggancio automatico a muri, arredi e griglia (tieni premuto Alt per staccarlo)', opt.snap, () => { setSnap(!opt.snap); return opt.snap; });
+  if (st.tool !== 'groups') aiuto('btnSnap', 'Aggancio', 'Aggancio automatico a muri, arredi e griglia (tieni premuto Alt per staccarlo)', opt.snap, () => { setSnap(!opt.snap); return opt.snap; });
   aiuto('btnWallH', 'Muri alti', 'Muri alti come nella realtà, oppure bassi per vedere meglio la pianta', !st.editLow, () => { setEditLow(!st.editLow); return !st.editLow; });
   if (st.level === 'pareti') aiuto('btnWallFurn', 'Arredi', 'Mostra gli arredi mentre modifichi i muri', st.wallFurn, () => { st.wallFurn = !st.wallFurn; updateLow(); return st.wallFurn; });
 }
@@ -734,6 +733,7 @@ function ditoSposta(e){
 let preso3 = { mobile:false, q:null, h:null };
 function prendi3(e){
   const mouse = e.pointerType === 'mouse', tol = hitTol(), p = suPiano(e, 0);
+  if (st.tool === 'groups') return { mobile:false, q:null, h:null };
   if (st.tool === 'furn') return { mobile:!mouse && !!p && suAnteprima(p, tol), q:null, h:null };
   const q = sottoPuntatore(e, tol), scelto = !!q && !!st.sel && st.sel.id === q.id;
   const h = !scelto && p && getHandles().find(k => Math.hypot(k.x - p[0], k.y - p[1]) <= tol * 1.1) || null;
@@ -814,7 +814,7 @@ function editorDown(e){
   pointers.add(e.pointerId);
   if (pointers.size > 1){ cancelInteraction(true); return; }
   if (e.pointerType === 'mouse' && (e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey)) return;
-  const p = ground(e); if (!p) return;
+  const p = ground(e) || (st.vista3 && st.tool === 'groups' ? [0, 0] : null); if (!p) return;
   try { canvas.setPointerCapture(e.pointerId); } catch(_){}
   canvas.focus();
   lastPtr = [e.clientX, e.clientY]; freeMove = e.altKey;
@@ -1001,7 +1001,7 @@ function editorUp(e, cancelled){
   }
   if (d.kind === 'draw') return finishDraw(d);
   if (d.kind === 'place'){ if (!d.moved) doPlace(d); return; }
-  if (d.kind === 'pick'){ if (!d.moved) pickFaces(d.p); return; }
+  if (d.kind === 'pick'){ if (!d.moved) pickFaces(d.p, e); return; }
   if (JSON.stringify(st.plan) !== d.before){
     const it0 = selItem();
     if (it0 && it0.type === 'wall' && d.kind === 'move') chiudiScalini(st.plan, it0.obj, d.vicini, isH(d.orig) ? d.orig.y1 : d.orig.x1);
@@ -1187,7 +1187,7 @@ window.addEventListener('keydown', e => {
   if (!st.editing) return;
   if (mod && k.toLowerCase() === 'd'){ e.preventDefault(); duplicateSel(); return; }
   if (k === 'Delete' || k === 'Backspace'){ if (st.sel){ e.preventDefault(); deleteSel(); } return; }
-  if (k === 'Escape'){ cancelInteraction(true); if (st.tool !== 'select') setTool('select'); else setSel(null); return; }
+  if (k === 'Escape'){ cancelInteraction(true); if (st.tool === 'groups') indietroPareti(); else if (st.tool !== 'select') setTool('select'); else setSel(null); return; }
   if (!mod && !e.altKey && k >= '1' && k <= '4'){ setLevel(Object.keys(LEVELS)[+k - 1]); return; }
   if (!mod && (k === 'r' || k === 'R') && st.anteprima){ giraAnteprima(); return; }
   if (!mod && (k === 'r' || k === 'R')){ const it = selItem(); if (it && it.type === 'furn'){ mutate(() => { it.obj.rot = (it.obj.rot + 90) % 360; }); controllaPosto(); } return; }
@@ -1222,4 +1222,4 @@ function setEditing(on){
   updateLow(); st.overlayDirty = true; refreshProps(); aggiorna(); histBtns();
 }
 
-export { GRID, annullaPosa, attorno, giraAnteprima, posaAnteprima, scegliTipo, cambiaTipo, giaMio, spazioAttorno, LEVEL_TIPS, TIPS, buildDock, clearTxt, clearances, controllaPosto, deleteSel, duplicateSel, ditoSposta, editorDown, editorMove, editorUp, flash, fmtLen, furnHalf, getHandles, ground, histBtns, hitTestWall, misuraArredo, mutate, nuovaApertura, obstacleFaces, opGaps, opt, pushUndo, revealSel, rightAngle, selItem, selectStacked, setEditing, setLevel, setSel, setTool, snapLines, splitRail, tolPx, validateSel, wallGaps };
+export { GRID, annullaPosa, attorno, giraAnteprima, posaAnteprima, scegliTipo, cambiaTipo, giaMio, spazioAttorno, LEVEL_TIPS, TIPS, buildDock, clearTxt, clearances, controllaPosto, deleteSel, duplicateSel, ditoSposta, editorDown, editorMove, editorUp, flash, fmtLen, furnHalf, getHandles, ground, histBtns, hitTest, hitTol, misuraArredo, mutate, nuovaApertura, obstacleFaces, opGaps, opt, pushUndo, revealSel, rightAngle, selItem, selectStacked, setEditing, setLevel, setSel, setTool, snapLines, splitRail, tolPx, validateSel, wallGaps };

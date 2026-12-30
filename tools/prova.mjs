@@ -86,6 +86,25 @@ async function walkthrough(label, opts){
     if (/123/.test(await page.locator('#spesat').textContent())) throw new Error('Annulla non toglie il prezzo'); });
   await step('8-progetta', async () => { await click(page, '[data-area=progetta]'); await settle(page);
     if ((await page.locator('#dock button').count()) < 6) throw new Error('mancano gli strumenti dei muri'); });
+  /* le pareti di una stanza: tutte dello stesso colore, poi una sola diversa; e si sceglie quali ne fanno parte */
+  await step('8-pareti', async () => { await click(page, '[data-area=casa]'); await settle(page, 800); if (await page.locator('#rcard').isHidden()) await click(page, '#stlista .riga'); await settle(page, 800);
+    await click(page, '#rcpareti'); await settle(page);
+    const fin = () => page.evaluate(() => { const { plan, wset } = window.__piantina; return wset.tutte.map(m => { const w = plan.walls.concat(plan.rails).find(q => q.id === m[0]), s = w[m[1] === 'a' ? 'sa' : 'sb']; return s && s.col; }); });
+    await click(page, '#props .swb[title="verde salvia"]'); await page.waitForTimeout(500);
+    let c = await fin(); if (c.length < 3 || !c.every(x => x === '#b9c7b2')) throw new Error('il colore non arriva a tutte le pareti: ' + c);
+    await click(page, '.pareti .chip:nth-child(2)'); await page.waitForTimeout(500); await click(page, '#props .swb[title="blu petrolio"]'); await page.waitForTimeout(500);
+    c = await fin(); if (!c.includes('#2f6f8f') || !c.includes('#b9c7b2') || c.some(x => x !== '#2f6f8f' && x !== '#b9c7b2')) throw new Error('una parete sola non cambia da sola: ' + c);
+    await settle(page); await shot('8-pareti-una');
+    await click(page, '#pmembri'); await settle(page);
+    const quante = () => page.evaluate(() => window.__piantina.wset.tutte.length), prima = await quante();
+    const r = await page.locator('canvas#c').boundingBox(), f = await page.locator('#pannello').boundingBox();
+    const giu = f.y > r.y + 50 ? f.y : r.y + r.height;      /* sul telefono il foglio copre la parte bassa */
+    await page.mouse.click(r.x + r.width / 2, (r.y + giu) / 2); await page.waitForTimeout(500);      /* dentro la stanza: via tutte */
+    if (await quante() === prima) throw new Error('le pareti della stanza non si aggiungono e non si tolgono');
+    for (let i = 0; i < 3; i++) await click(page, '#undo');
+    await page.waitForTimeout(400); if (await quante() !== prima) throw new Error('Annulla non rimette le pareti');
+    await click(page, '#sclose'); await page.waitForTimeout(400); await click(page, '#sclose'); await settle(page, 800);
+    if (await page.locator('#rcard').isHidden()) throw new Error('Indietro non torna alla scheda della stanza'); });
   await step('9-mappa-sole', async () => { await click(page, '[data-area=casa]'); await settle(page, 800); await click(page, '#btnAmb'); await page.waitForTimeout(300); await click(page, '#sunbtn');
     await page.waitForFunction(() => document.querySelectorAll('#sunres li').length > 3, null, { timeout:60000 }); await click(page, '#sunbtn'); });
   await step('10-misure', async () => { await click(page, '#btnMis'); await page.waitForTimeout(800);

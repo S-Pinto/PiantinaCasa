@@ -13,7 +13,7 @@ import { eAperta, giraPorta, provino, versoDentro } from './porte.js';
 import { annullaPosa, cambiaTipo, giraAnteprima, posaAnteprima, scegliTipo, clearTxt, controllaPosto, deleteSel, flash, misuraArredo, duplicateSel, fmtLen, mutate, opGaps, rightAngle, selItem, selectStacked, setSel, setTool, spazioAttorno, splitRail, wallGaps } from './editor.js';
 import { RUNK, SYS } from './catalogo-impianti.js';
 import { buildRunCatalog, buildSysCatalog, runKind, setCatLayer, sysProps, sysType } from './impianti.js';
-import { buildGroupPanel, comeLaStanza, trattiCard, wallGroupLinks } from './gruppi.js';
+import { buildGroupPanel, comeLaStanza, indietroPareti, nomiLati, trattiCard, wallGroupLinks } from './gruppi.js';
 import { spesaSum } from './spesa.js';
 import { eur } from './elenchi.js';
 import { figuraGrande, miniTipo } from './miniature.js';
@@ -141,7 +141,7 @@ function wallFinish(o){
 
 function wallFinishSides(w, h){
   /* h: true = muro orizzontale, false = verticale, null = parapetto / vetrata (più segmenti) */
-  const names = h === null ? ['Entrambi','Nord / Ovest','Sud / Est'] : h ? ['Entrambi','Nord','Sud'] : ['Entrambi','Ovest','Est'];
+  const names = h === null ? ['Entrambi','Nord / Ovest','Sud / Est'] : ['Entrambi', ...nomiLati(w)];
   propsEl.appendChild(section('Lato da colorare'));
   const seg = el('div','segs');
   [['both',names[0]],['a',names[1]],['b',names[2]]].forEach(p => {
@@ -521,6 +521,6 @@ function stackPicker(f){
   });
   stackEl.hidden = false;
 }
-$('sclose').addEventListener('click', () => { if (st.tool !== 'select') setTool('select'); setSel(null); });
+$('sclose').addEventListener('click', () => { if (st.tool === 'groups'){ indietroPareti(); return; } if (st.tool !== 'select') setTool('select'); setSel(null); });
 
-export { colorRow, propsEl, refreshProps, setSheetCollapsed, tileRow };
+export { colorRow, propsEl, refreshProps, setSheetCollapsed, thumb, tileRow };

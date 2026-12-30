@@ -33,6 +33,11 @@ function davanti(plan, w, lato, lo, hi){
   }
   return [...conta].sort((p, q) => q[1] - p[1])[0][0];
 }
+/** tutto quello che si colora come una parete: i muri, e i parapetti e le vetrate di un tratto solo (il muretto sotto i vetri),
+    visti come muri. Per cambiarne i colori serve l'originale, non questa copia. */
+const pareti = plan => plan.walls.concat(plan.rails.filter(r => r.kind !== 'fence' && r.pts.length === 2).map(r => { const [p, q] = r.pts;
+  const h = Math.abs(q[1] - p[1]) <= Math.abs(q[0] - p[0]);
+  return { id:r.id, k:'i', ops:[], x1:Math.min(p[0], q[0]), x2:h ? Math.max(p[0], q[0]) : Math.min(p[0], q[0]), y1:Math.min(p[1], q[1]), y2:h ? Math.min(p[1], q[1]) : Math.max(p[1], q[1]) }; }));
 const stesso = (f, g) => f === g || !!f && !!g && !!f.name && f.name.trim() === g.name.trim();
 /** @typedef {{ id:string, lo:number, hi:number, a:any, b:any }} Tratto */
 /** i tratti di un muro solo: si dividono agli incroci dove da un lato o dall'altro cambia l'ambiente
@@ -107,4 +112,4 @@ function chiudiScalini(plan, w, vicini, prima){
   });
 }
 
-export { chiudiScalini, davanti, dividi, fila, incroci, isola, lungo, riunisci, stesso, tagliabile, tratti, trattiMuro };
+export { chiudiScalini, davanti, dividi, fila, incroci, isola, lungo, pareti, riunisci, stesso, tagliabile, tratti, trattiMuro };

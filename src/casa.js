@@ -19,6 +19,7 @@ import { spesaSum } from './spesa.js';
 import { daComprare, eur, gruppi, quanti, riga, rigaArredi } from './elenchi.js';
 import { aggiorna, coperto, registra } from './pannello.js';
 import { vaiArea } from './aree.js';
+import { coloraStanza } from './gruppi.js';
 
 /* Casa: la bussola che riporta la vista su tutta la casa, l’elenco delle stanze
    e la scheda di una stanza quando la tocchi. */
@@ -140,9 +141,9 @@ function drawHl(f, fl){
 
 /* la vista entra nella stanza: stessa direzione di adesso (niente giravolte), più dall’alto, nella parte di schermo
    che la scheda lascia libera */
-function focusRoom(f){
+function focusRoom(f, da){
   if (st.mode === 'walk' || st.cmpId) return;
-  const p = suStanza(f);
+  const p = suStanza(f, da);
   st.tween = suQuesta = { t:0, dur:.8, fp:camera.position.clone(), ft:controls.target.clone(), tp:p.pos, tt:p.tgt, ff:camera.fov, tf:p.fov };
 }
 /* sul telefono, arredando in 3D, il foglio cambia altezza: se nessuno ha mosso la vista reinquadro la stanza nello spazio che resta */
@@ -161,10 +162,11 @@ function angoloMigliore(f){
   return [35, -35, 145, -145].map(g => g * Math.PI / 180).reduce((m, az) => peso(az) < peso(m) - .3 ? az : m);
 }
 /* la camera che inquadra una stanza, tenendo la direzione di adesso */
-function suStanza(f){
-  const xs = f.pts.map(p => X(p[0])), zs = f.pts.map(p => Z(p[1]));
+function suStanza(f, da){
+  /* colorando le pareti si inquadrano tutti i pezzi della stanza */
+  const pts = st.wset && st.wset.floors.includes(f) ? st.wset.floors.flatMap(p => p.pts) : f.pts, xs = pts.map(p => X(p[0])), zs = pts.map(p => Z(p[1]));
   /* un po’ di margine intorno: nelle stanze piccole (cucina, bagno) la camera non finisce dentro ai pensili */
-  const marg = v => st.vista3 ? .1 : Math.max(.8, (Math.max(...v) - Math.min(...v)) * .12), mx = marg(xs), mz = marg(zs);
+  const marg = v => st.wset && st.wset.membri ? 2.5 : st.vista3 ? .1 : Math.max(.8, (Math.max(...v) - Math.min(...v)) * .12), mx = marg(xs), mz = marg(zs);
   const box = { x0:Math.min(...xs) - mx, x1:Math.max(...xs) + mx, z0:Math.min(...zs) - mz, z1:Math.max(...zs) + mz };
   const ins = insets(); ins.t += 6;
   const cur = camera.position.clone().sub(controls.target);
@@ -172,10 +174,10 @@ function suStanza(f){
   if (top) dir = dirPianta();
   else {
     /* arrivando dall'alto non c'è una direzione da tenere: guardo dall'angolo da cui si vede meglio la stanza */
-    const alto = Math.hypot(cur.x, cur.z) < cur.y * .2, az = alto ? angoloMigliore(f) : Math.atan2(cur.x, cur.z), elv = 52 * Math.PI / 180;
+    const alto = Math.hypot(cur.x, cur.z) < cur.y * .2, az = da !== undefined ? da : alto ? angoloMigliore(f) : Math.atan2(cur.x, cur.z), elv = 52 * Math.PI / 180;
     dir = new THREE.Vector3(Math.sin(az) * Math.cos(elv), Math.sin(elv), Math.cos(az) * Math.cos(elv));
   }
-  const p = fitShot(dir, fov, top, box, ins, H * (st.vista3 ? .3 : .45)), MIN = top ? 10 : st.vista3 ? 6.5 : 9;
+  const p = fitShot(dir, fov, top, box, ins, H * (da !== undefined ? .9 : st.vista3 ? .3 : .45)), MIN = top ? 10 : st.vista3 ? 6.5 : 9;
   if (p.dist < MIN) p.pos.sub(p.tgt).multiplyScalar(MIN / p.dist).add(p.tgt);
   return p;
 }
@@ -225,6 +227,7 @@ $('rcprev').addEventListener('click', () => stepCard(-1));
 $('rcnext').addEventListener('click', () => stepCard(1));
 $('rcmis').addEventListener('click', () => { const f = cardRoom; closeCard(false); if (!f) return; setMeasures(true); selectRoom(f.id); });
 $('rcarreda').addEventListener('click', () => vaiArea('arreda'));
+$('rcpareti').addEventListener('click', () => { if (cardRoom) coloraStanza(cardRoom, 'casa'); });
 /* questa stanza in due versioni, fianco a fianco: quella attiva e un'altra che qui abbia arredi */
 $('rccmp').addEventListener('click', () => {
   const f = cardRoom, altre = st.plan.variants.filter(v => v.id !== st.plan.active); if (!f || !altre.length) return;
@@ -305,4 +308,4 @@ function casaFrame(){
 }
 registra('stanze', { apri:() => { if (st.plan) fillStanze(); } });
 
-export { cardRooms, casaFrame, closeCard, furnIn, inquadra, riapri, roomLabel, suStanza, vediArredi };
+export { cardRooms, casaFrame, closeCard, focusRoom, furnIn, inquadra, riapri, roomLabel, suStanza, vediArredi };
