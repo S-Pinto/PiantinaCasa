@@ -54,7 +54,7 @@ const varnishedWood = (cv, tile, rough) => {
 };
 const FLOORS = {
   parquet:   { name:'Parquet ciliegio',      mk:() => varnishedWood(cherryBase.image, 1, .5) },
-  gres:      { name:'Gres effetto legno',    mk:() => pbr(mat('#ffffff', { map:tiled(gresBase,1.2,1), roughness:.42 }), 'gres', { col:true, rilievo:.6, ruvido:.6 }) },
+  gres:      { name:'Gres effetto legno',    mk:() => pbr(mat('#ffffff', { map:tiled(gresBase,1.8,1.8), roughness:.42 }), 'gres', { col:true, rilievo:.7, ruvido:.7 }) },
   pietra:    { name:'Piastrelle di pietra',  mk:() => pbr(mat('#ffffff', { map:tiled(baseTex('pietra'),.8,.8), roughness:.75 }), 'pietra', { col:true }) },
   marmo:     { name:'Marmo',                 mk:() => mat('#ffffff', { map:tiled(baseTex('marmo'),1.6,1.6), roughness:.2 }) },
   parquet2:  { name:'Parquet a mosaico',     mk:() => varnishedWood(makeMosaicParquet(), 1, .5) },

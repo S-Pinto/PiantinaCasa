@@ -87,30 +87,33 @@ function makeCherry(){
   }
   return cv;
 }
+/* Il gres effetto legno della cucina com'è nelle foto della casa: listelli 15 × 60 cm lungo il mobile (nord-sud), sfalsati,
+   grigio-marrone, ognuno col suo tono, qualche nodo, fughe sottili. La tela vale 1,8 m; la posa (SFALSO_GRES) è la stessa
+   della foto preparata da tools/texture.py, così quando la foto arriva le fughe restano dove sono. */
+const SFALSO_GRES = [0, .42, .78, .2, .6, .95, .33, .7, .1, .5, .85, .27];
 function makeGres(){
-  const CW = 600, CH = 500, cv = document.createElement('canvas'); cv.width = CW; cv.height = CH;
+  const W = 768, w = W / 12, h = W / 3, cv = document.createElement('canvas'); cv.width = cv.height = W;
   const g = cv.getContext('2d'), r = rng(23);
-  const rows = 5, rh = CH/rows;
-  for (let i=0; i<rows; i++){
-    const off = Math.floor(r()*CW);
-    const col = 'hsl(' + (26 + r()*10) + ',' + (7 + r()*7) + '%,' + (36 + r()*10) + '%)';
-    for (const dx of [0, -CW]){
-      g.fillStyle = col; g.fillRect(off+dx, i*rh, CW, rh);
-      for (let n=0; n<26; n++){
-        const yy = i*rh + r()*rh;
-        g.strokeStyle = r() < .6 ? 'rgba(30,24,20,' + (.05+r()*.1) + ')' : 'rgba(230,220,210,' + (.04+r()*.07) + ')';
-        g.lineWidth = .6 + r()*1.8;
-        g.beginPath(); g.moveTo(off+dx, yy);
-        g.bezierCurveTo(off+dx+CW*.3, yy+(r()-.5)*6, off+dx+CW*.65, yy+(r()-.5)*6, off+dx+CW, yy+(r()-.5)*3);
-        g.stroke();
+  SFALSO_GRES.forEach((sf, c) => { for (let k = 0; k < 3; k++){
+    const seme = Math.floor(r() * 1e6) + 1, col = 'hsl(' + (23 + r()*8) + ',' + (11 + r()*5) + '%,' + (45 + r()*10) + '%)';
+    /* il listello a cavallo del bordo si ridisegna uguale dall'altra parte */
+    for (const dy of [0, -W]){
+      const q = rng(seme), x = c * w, y = (k + sf) * h + dy;
+      g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+      g.fillStyle = col; g.fillRect(x, y, w, h);
+      for (let n = 0; n < 5; n++){ const a = x + q()*w, b = y + q()*h; g.fillStyle = 'rgba(40,28,22,' + (.03 + q()*.05) + ')';
+        g.beginPath(); g.ellipse(a, b, 5 + q()*9, 30 + q()*50, 0, 0, 6.3); g.fill(); }
+      for (let n = 0; n < 30; n++){
+        const a = x + q()*w, s = (q() - .5) * 7;
+        g.strokeStyle = q() < .65 ? 'rgba(45,32,25,' + (.07 + q()*.13) + ')' : 'rgba(235,220,205,' + (.05 + q()*.08) + ')'; g.lineWidth = .5 + q()*1.2;
+        g.beginPath(); g.moveTo(a, y); g.bezierCurveTo(a + s, y + h*.3, a - s, y + h*.65, a + s*.4, y + h); g.stroke();
       }
-      for (let n=0; n<120; n++){
-        g.fillStyle = 'rgba(' + (r()<.5?'20,16,12':'235,225,215') + ',' + (.02+r()*.04) + ')';
-        g.fillRect(off+dx + r()*CW, i*rh + r()*rh, 6+r()*40, 2+r()*8);
-      }
-      g.fillStyle = 'rgba(28,24,22,.7)'; g.fillRect(off+dx, i*rh, 2.2, rh); g.fillRect(off+dx, i*rh, CW, 2.2);
+      if (q() < .45){ const a = x + w*(.25 + q()*.5), b = y + h*(.15 + q()*.7);
+        for (const e of [7, 4.5, 2.2]){ g.fillStyle = 'rgba(48,32,24,.2)'; g.beginPath(); g.ellipse(a, b, e*.6, e*1.3, .2, 0, 6.3); g.fill(); } }
+      g.restore();
+      g.fillStyle = 'rgba(70,58,50,.9)'; g.fillRect(x, y, 1, h); g.fillRect(x, y, w, 1);
     }
-  }
+  } });
   return cv;
 }
 function makeLiftX(){
