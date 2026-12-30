@@ -52,8 +52,7 @@ describe('tratti di un muro', () => {
     chiudiScalini(p, n, [m], 100); expect(p.walls).toHaveLength(quanti + 1);
   });
   test('nella casa vera: il muro fra corridoio e balcone', () => {
-    /* la casa vera cambia con i salvataggi dell'app: se il muro è già stato diviso, qui lo riunisco */
-    const p = casa(); riunisci(p, muro(p, 'i7pbn')); const l = trattiMuro(p, muro(p, 'i7pbn'));
+    const p = casa(), l = trattiMuro(p, muro(p, 'i7pbn'));
     expect(l.map(t => t.a.name)).toEqual(['Disimpegno', 'Balcone']); expect(l[0].hi).toBe(252.5);
   });
 });
