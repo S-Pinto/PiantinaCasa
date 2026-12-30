@@ -100,7 +100,9 @@ async function arredaIn3D({ ctx, page, ok }, col){
 /* Porte: aprire e chiudere toccandole, da sole camminando, e la scheda con versi, tipi e avviso */
 async function porteVere({ ctx, page, ok }){
   const vedi = (f, a) => page.evaluate(f, a), d = await dita(ctx, page);
-  const primo = () => vedi(() => { for (const w of window.__piantina.plan.walls){ const i = w.ops.findIndex(o => o.t === 'door' && w.y1 === w.y2); if (i >= 0) return { id:w.id, i }; } });
+  /* una porta che non sia già da 80 cm (più sotto la si porta a 80) e con almeno 2,4 m liberi davanti: la camera si mette lì, e un muro in mezzo prenderebbe il tocco (l'ordine dei muri cambia quando si modifica la casa) */
+  const primo = () => vedi(() => { const muri = window.__piantina.plan.walls, libera = (w, o) => o.w !== 20 && !muri.some(v => v !== w && v.y1 === v.y2 && v.y1 > w.y1 && v.y1 < w.y1 + 60 && v.x1 < o.p && v.x2 > o.p);
+    for (const w of muri){ const i = w.ops.findIndex(o => o.t === 'door' && w.y1 === w.y2 && libera(w, o)); if (i >= 0) return { id:w.id, i }; } });
   const p = await primo(), aperta = () => vedi(async p => { const w = window.__piantina.plan.walls.find(w => w.id === p.id); return (await import('./src/porte.js')).eAperta(w, w.ops[p.i]); }, p);
   ok(await aperta(), 'le porte non partono aperte');
   await premi(page, '#btnMostra'); await premi(page, '#optPorte'); await attendi(900); ok(!await aperta(), '«Porte chiuse» non le chiude'); await premi(page, '#moschiudi');
