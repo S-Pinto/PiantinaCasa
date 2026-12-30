@@ -153,6 +153,8 @@ const STATI = [
   ['scheda-stanza-arredo', async p => { await scheda(p); await clic(p, '#rcfurn .riga'); await pieno(p); }],
   ['foglio-negozio', async p => { await scheda(p); await clic(p, '#rcard [data-foglio-stanza]'); await p.waitForTimeout(300); }],
   ['impostazioni', async p => { await clic(p, '#btnMenu'); await p.waitForTimeout(300); await p.evaluate(() => { document.getElementById('avanzate').open = true; }); }],
+  ['impostazioni-link', async p => { await clic(p, '#btnMenu'); await p.waitForTimeout(300); await clic(p, '#fvCrea');
+    await p.waitForFunction(() => /** @type {HTMLInputElement} */ (document.getElementById('fvLink')).value, null, { timeout:30000 }); }],
   ['arreda', async p => { await area(p, 'arreda'); await ferma(p, 600); }],
   ['arreda-stanza', async p => { await scheda(p); await clic(p, '#rcarreda'); await ferma(p, 600); }],
   ['catalogo', async p => { await area(p, 'arreda'); await ferma(p, 400); await clic(p, '#aradd'); await p.waitForTimeout(600); }],

@@ -1,7 +1,8 @@
 // Salvataggi: quello che si modifica non deve perdersi, e se un salvataggio non riesce si deve vedere.
 // GitHub è finto (nessuna richiesta esce davvero): due dispositivi, due schede, chiave scaduta, troppe richieste, memoria piena,
-// pagina chiusa subito dopo una modifica, novità in arrivo mentre si trascina, copia esportata e reimportata.
+// link da guardare, pagina chiusa subito dopo una modifica, novità in arrivo mentre si trascina, copia esportata e reimportata.
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { SCHERMI, apri, pronta, esito } from './comune.mjs';
 
 const CHIAVE = 'github_pat_FINTA0000000000000000000000';
@@ -9,12 +10,14 @@ const H = { 'access-control-allow-origin':'*', 'access-control-allow-headers':'*
 const attendi = ms => new Promise(r => setTimeout(r, ms));
 async function finche(fn, ms = 25000){ const t = Date.now(); while (Date.now() - t < ms){ if (await fn()) return true; await attendi(200); } return false; }
 
+const codice = t => createHash('sha1').update(`blob ${Buffer.byteLength(t)}\0${t}`).digest('hex');
 /* il file su GitHub, con il suo codice che cambia a ogni scrittura */
 function githubFinto(testo){
   const g = { testo, n:1, modo:'', ritardo:0, richieste:[], scritture:0 };
   g.piano = () => JSON.parse(g.testo);
   g.arredo = id => g.piano().furniture.find(f => f.id === id);
   g.altrove = fn => { const p = g.piano(); fn(p); g.testo = JSON.stringify(p); g.n++; };
+  const vecchi = new Map();
   g.rotta = async route => {
     const q = route.request(), m = q.method(), chiave = !!q.headers().authorization;
     const dai = (status, b, h = {}) => route.fulfill({ status, headers:{ ...H, 'content-type':'application/json', ...h }, body:b ? JSON.stringify(b) : '' }).catch(() => {});
@@ -25,6 +28,11 @@ function githubFinto(testo){
     if (g.modo === 'giu') return route.abort('failed').catch(() => {});
     if (g.modo === 'scaduta' && chiave) return dai(401, { message:'Bad credentials' });
     if (g.modo === 'limite') return dai(403, { message:'API rate limit exceeded' }, { 'X-RateLimit-Remaining':'0' });
+    /* i file di prima si ritrovano con il loro codice, come su GitHub */
+    vecchi.set(codice(g.testo), g.testo);
+    const blob = q.url().match(/git\/blobs\/(\w+)/);
+    if (blob) return vecchi.has(blob[1]) ? dai(200, { content:Buffer.from(vecchi.get(blob[1])).toString('base64') }) : dai(404, { message:'Not Found' });
+    if (g.codiciVeri && m === 'GET') return dai(200, { sha:codice(g.testo), content:Buffer.from(g.testo).toString('base64') }, { ETag:`"e${g.n}"` });
     const file = () => ({ sha:'s' + g.n, content:Buffer.from(g.testo).toString('base64') });
     if (m === 'GET') return q.headers()['if-none-match'] === `"e${g.n}"` ? dai(304) : dai(200, file(), { ETag:`"e${g.n}"` });
     const b = JSON.parse(q.postData());
@@ -172,6 +180,54 @@ export async function controlloSalvataggi(env, soglie, solo){
     await importa('{"walls":[{'); ok(await conta() === prima && !await testo(page, '#chieditesto'), 'un file rovinato non viene rifiutato');
     await premi(page, '#undo'); await importa(copia); await domanda(); await premi(page, '#chiediacts button:last-child');
     ok(await finche(async () => await conta() === prima && await x(page, a) === x0 + 10, 10000), 'la copia reimportata non è uguale');
+  });
+  /* chi guarda: un altro telefono, senza chiave e senza salvataggi */
+  const creaLink = async (page, ok) => {
+    await page.evaluate(() => { if (document.getElementById('menu').hidden) document.getElementById('btnMenu').click(); document.getElementById('fvCrea').click(); });
+    ok(await finche(() => page.evaluate(() => !!document.getElementById('fvLink').value), 40000), 'il link non si crea');
+    return page.evaluate(() => document.getElementById('fvLink').value);
+  };
+  const ospite = async (g, link, fn) => {
+    const { ctx, page } = await apri(env, SCHERMO, { errori });
+    try {
+      await ctx.route('https://api.github.com/**', g.rotta); await ctx.addInitScript(() => localStorage.setItem('piantina-sync', '1'));
+      await page.goto(link, { waitUntil:'load' }); await pronta(page, 300); await fn(page, ctx);
+    } finally { await ctx.close(); }
+  };
+  prova('link senza collegare niente', 'senza', async ({ g, page, ok, ids:[a, b] }) => {
+    g.codiciVeri = true; await attendi(1500); const x0 = await x(page, a), xb = await x(page, b);
+    await sposta(page, a, 3); await page.evaluate(id => { window.__piantina.plan.furniture.find(f => f.id === id).pr = 777; }, a);
+    const link = await creaLink(page, ok), v = await page.evaluate(() => window.__piantina.plan.active);
+    ok(/#guarda&casa=/.test(link) && link.length < 1200, `il link non contiene la casa o è troppo lungo (${link.length})`);
+    /* il sito cambia dopo che il link è stato mandato: chi lo apre vede lo stesso la casa di quel momento */
+    g.altrove(p => { p.furniture.find(f => f.id === b).x += 50; });
+    await ospite(g, link, async p => {
+      ok(await x(p, a) === x0 + 30 && await x(p, b) === xb, 'chi apre il link non vede la casa di chi l’ha mandato');
+      ok(await p.evaluate(() => window.__piantina.plan.active) === v, 'chi apre il link vede un’altra versione di arredo');
+      ok(!await p.evaluate(() => /"pr":/.test(JSON.stringify(window.__piantina.plan))), 'nel link ci sono i prezzi');
+      ok(!await testo(p, '[data-area=arreda]') && !await testo(p, '#btnSalv'), 'chi guarda ha gli strumenti di modifica');
+      await p.evaluate(() => { const s = window.__piantina; document.dispatchEvent(new CustomEvent('piantina:versione', { detail:s.plan.variants.find(v => v.id !== s.plan.active).id })); }); await attendi(1500);
+      ok(await p.evaluate(() => !Object.keys(localStorage).some(k => k.startsWith('piantina-via-verona'))), 'guardando si salva qualcosa sul dispositivo');
+    });
+    await ospite(g, link.replace(/(casa=.{30})[^&]*/, '$1'), async p => { ok(await x(p, b) !== null && await compare(p, '#avviso', /incompleto/), 'un link tagliato non lo dice'); });
+    ok(g.scritture === 0, 'il link scrive sul sito');
+  });
+  prova('link da un dispositivo collegato', CHIAVE, async ({ g, page, ok, ids:[a, b] }) => {
+    await attendi(1500); const x0 = await x(page, a); await sposta(page, a, 2);
+    const link = await creaLink(page, ok);
+    ok(/#guarda&v=/.test(link) && g.scritture > 0 && g.arredo(a).x === x0 + 20, 'il link parte prima che le modifiche siano sul sito');
+    ok(!link.includes('github_pat') && !link.includes(CHIAVE), 'nel link c’è la chiave');
+    await ospite(g, link, async (p, ctx) => {
+      ok(await finche(async () => await x(p, a) === x0 + 20, 15000), 'chi guarda non vede l’ultima modifica');
+      g.altrove(q => { q.furniture.find(f => f.id === b).x = 321; });
+      await p.evaluate(() => window.dispatchEvent(new Event('online')));
+      ok(await finche(async () => await x(p, b) === 321, 15000), 'chi guarda non riceve le novità');
+      const n = g.scritture; await attendi(2500); ok(g.scritture === n, 'chi guarda scrive sul sito');
+    });
+    /* lo apro io, dove ho le mie modifiche e la mia chiave: non devono cambiare */
+    const prima = await page.evaluate(() => localStorage.getItem('piantina-via-verona-v3'));
+    await page.goto('about:blank'); await page.goto(link, { waitUntil:'load' }); await pronta(page, 2500);
+    ok(await page.evaluate(() => localStorage.getItem('piantina-via-verona-v3')) === prima && await page.evaluate(() => !!localStorage.getItem('piantina-github')), 'aprire il proprio link tocca i salvataggi');
   });
   /* tre alla volta: ogni prova ha il suo browser e il suo GitHub. Quella con due schede da sola, alla fine */
   const sole = coda.filter(c => c.sola), altre = coda.filter(c => !c.sola);

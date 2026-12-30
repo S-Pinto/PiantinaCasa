@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import { $, st } from './core.js';
 import { CMPG, MAING, camera, canvas, cmpVertical, editG, renderer, resize, scene, stage } from './scene.js';
-import { normalize } from './model.js';
+import { conVersione, normalize } from './model.js';
 import { rebuild, rebuildFurn } from './build.js';
 import { controls, initTheme, preset, setMode } from './views.js';
 import { vel, walk, walkPointerDown, walkPointerMove, walkPointerUp } from './walk.js';
 import { buildDock, ditoSposta, editorDown, editorMove, editorUp } from './editor.js';
 import { drawOverlay } from './overlay.js';
-import { initArtifact, initFileUi, initStorage } from './storage.js';
+import { blobOnline, initArtifact, initFileUi, initStorage, senzaPrezzi } from './storage.js';
+import { initCondividi } from './condividi.js';
+import { codiceGit, leggiLink, spacchetta } from './link.js';
 import { amb, ambFrame, densita, initAmbiente, preparaIntanto, prewarm, renderView, tempoFotogramma } from './ambiente.js';
 import { creaOcclusione } from './fluidita.js';
 import { contextFrame } from './contesto.js';
@@ -39,7 +41,7 @@ import { velocitaFrame } from './velocita.js';
    è incorporata in <script id="plan-data">, insieme all’eventuale modalità "solo da guardare". */
 function hashText(s){ let h = 5381; for (let i=0; i<s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
 async function loadPlan(){
-  let pd = null, key = '';
+  let pd = null, key = '', testo = '';
   const embedded = document.getElementById('plan-data');
   try {
     if (embedded) pd = JSON.parse(embedded.textContent);
@@ -47,14 +49,25 @@ async function loadPlan(){
       const r = await fetch(new URL('data/plan.json', document.baseURI), { cache:'no-cache' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const text = await r.text();
-      pd = JSON.parse(text); key = hashText(text);
+      pd = JSON.parse(text); key = hashText(text); testo = text;
     }
   } catch(e){ console.error('Piantina non caricata', e); }
+  const ospite = embedded ? null : leggiLink(location.hash);
+  if (ospite && ospite.casa){
+    try {
+      /* la base del link di solito è proprio la piantina del sito, che ho già: se non lo è la chiedo a GitHub */
+      const r = await spacchetta(ospite.casa, async sha => testo && await codiceGit(testo) === sha ? testo : blobOnline(sha));
+      const p = JSON.parse(r.testo); if (!normalize(p).walls.length) throw new Error('piantina vuota');
+      pd = p; ospite.quando = r.quando;
+    } catch(e){ console.warn('Link da guardare non letto', e); ospite.guasto = ospite.viva = true; }
+  }
   const raw = pd && pd.plan ? pd.plan : pd;          /* formato {ts, plan, view} oppure la piantina da sola */
-  const n = raw ? normalize(raw) : null;
+  let n = raw ? normalize(raw) : null;
+  if (n && ospite) n = conVersione(ospite.prezzi ? n : normalize(senzaPrezzi(n)), ospite.v);
   if (!n || !n.walls.length) return false;
   st.plan = n;
-  st.viewOnlyFile = !!(pd && pd.view);
+  st.ospite = ospite;
+  st.viewOnlyFile = !!(ospite || pd && pd.view);
   st.publishedTs = (pd && pd.ts) || 0;
   st.planKey = st.publishedTs ? String(st.publishedTs) : key;
   st.publishedJson = JSON.stringify(st.plan);
@@ -215,7 +228,8 @@ function start(){
   initAree();
   aggiorna();
   initArtifact();
-  initPwa();
+  if (!st.ospite) initPwa();
+  initCondividi();
 }
 async function boot(){
   /* attendo il font per le etichette (con tempo massimo) mentre carico la piantina */

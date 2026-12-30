@@ -37,9 +37,9 @@ function updateFileNote(){
   const same = !daSalvare();
   let note, btn = 'Salva per tutti i dispositivi';
   if (sync){
-    btn = tok ? 'Collega un altro dispositivo' : 'Collega questo dispositivo';
+    btn = tok ? 'Collega un altro tuo dispositivo' : 'Collega questo dispositivo';
     note = tok ? 'Le modifiche fatte qui si salvano da sole su tutti i dispositivi, e quelle fatte altrove arrivano qui da sole.'
-               : 'Le modifiche fatte sui dispositivi collegati arrivano qui da sole. Quelle fatte qui restano su questo dispositivo: collegalo per salvarle per tutti.';
+               : 'Serve solo sui dispositivi da cui modifichi tu, una volta sola. Finché non lo colleghi, le modifiche fatte qui restano qui; quelle dei dispositivi collegati arrivano lo stesso.';
   } else note = st.artifactApi === false && !gh
     ? 'Le modifiche si salvano da sole su questo dispositivo. Da qui non si può aggiornare la piantina del sito: usa «Scarica una copia» per portarle altrove.'
     : same ? 'La piantina del sito è aggiornata: telefono, computer e chi apre il link vedono questa versione.'
@@ -69,6 +69,7 @@ function syncState(){
 /* lo stesso, in breve, nella barra in alto */
 function segno(s, breve, lungo){ $('btnSalv').dataset.s = s; $('salvTxt').textContent = breve; $('btnSalv').title = lungo || 'Le modifiche si salvano da sole'; }
 function scheduleSave(){
+  if (st.ospite) return;                                 /* si guarda e basta: niente si salva, né qui né sul sito */
   updateFileNote();
   userEdited = true; dirty = true; statusMsg('Modifiche non ancora salvate…', true);
   clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400);
@@ -115,10 +116,12 @@ function guardaAltraScheda(){
 }
 window.addEventListener('storage', e => {
   if (!st.plan) return;
+  if (st.ospite) return;
   if (e.key === storageKey()) guardaAltraScheda();
   else if (e.key === GH_KEY){ if (ghToken()) chiaveBuona(); updateFileNote(); }
 });
 function saveLocal(ts){
+  if (st.ospite) return null;                            /* sullo stesso dispositivo possono esserci modifiche vere: non le tocco */
   const a = altraScheda(), preso = busyEditing();
   if (a && !preso) unisciScheda(a);
   const rec = saveRecord(ts);
@@ -203,15 +206,16 @@ function readLocal(){
 }
 async function initStorage(){
   pagesJson = st.publishedJson;
-  linkFromUrl();
+  if (!st.ospite) linkFromUrl();
   let localTs = 0;
   if (syncOn()){
     /* subito dopo l'apertura chiedo a GitHub la piantina più recente (il sito può essere indietro di qualche minuto) */
     setTimeout(pullRemote, 300);
-    setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - lastPull > PULL_EVERY) pullRemote(); }, 20000);
+    setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - lastPull > (st.ospite ? PULL_OSPITE : PULL_EVERY)) pullRemote(); }, 20000);
     window.addEventListener('online', () => { pullRemote(); if (pushWanted) schedulePush(500); });
   }
   updateFileNote();
+  if (st.ospite) return;
   const lo = readLocal();
   if (lo && (lo.ts || 0) > st.publishedTs && applySaved(lo)){
     localTs = lo.ts || 0;
@@ -301,16 +305,18 @@ const GH_REPO = (() => {
 })();
 const GH_PATH = 'data/plan.json', GH_BRANCH = 'main';
 const PUSH_DELAY = 8000, PULL_EVERY = 120000;
+/* chi guarda non ha una chiave: GitHub gli concede 60 richieste l'ora, da dividere con tutti i telefoni della stessa casa */
+const PULL_OSPITE = 300000;
 const TOKEN_RE = /^(github_pat_|ghp_|gho_)[A-Za-z0-9_]{20,}$/;
 /* nel file HTML scaricato la piantina è dentro il file: lì GitHub non c'entra */
 function ghAvailable(){ return !document.getElementById('plan-data') && /^https?:$/.test(location.protocol); }
 /* sincronizzazione automatica solo sul sito pubblicato (in locale e nelle prove si attiva con la chiave piantina-sync) */
 function syncOn(){
-  if (!ghAvailable()) return false;
+  if (!ghAvailable() || st.ospite && !st.ospite.viva) return false;
   if (/\.github\.io$/.test(location.hostname)) return true;
   try { return !!localStorage.getItem('piantina-sync'); } catch(e){ return false; }
 }
-function ghToken(){ try { return localStorage.getItem(GH_KEY) || ''; } catch(e){ return ''; } }
+function ghToken(){ if (st.ospite) return ''; try { return localStorage.getItem(GH_KEY) || ''; } catch(e){ return ''; } }
 function busyEditing(){ return !!st.drag || document.body.dataset.dragging === '1'; }
 function showGhBox(on){
   $('ghbox').hidden = !on;
@@ -370,9 +376,11 @@ function fermoVecchia(auto){
   avviso('sync', MSG_VECCHIA, 'Ricarica', () => location.reload());
 }
 function readRemote(cur){
-  const grezza = JSON.parse(b64decode(cur.content || '')), remote = normalize(grezza), nuovo = sconosciuto(grezza);
+  const grezza = JSON.parse(b64decode(cur.content || '')), nuovo = sconosciuto(grezza);
   if (nuovo && !appVecchia) console.warn('La piantina su GitHub è di una versione più nuova dell’app:', nuovo);
   appVecchia = !!nuovo;
+  let remote = normalize(grezza);
+  if (st.ospite && !st.ospite.prezzi) remote = normalize(senzaPrezzi(remote));
   if (!remote.walls.length) throw new Error('piantina vuota su GitHub');
   return remote;
 }
@@ -411,6 +419,27 @@ function erroreGh(e, scrivo){
   else syncErr = navigator.onLine === false ? (scrivo ? 'Senza connessione: salvo appena torna' : 'Senza connessione: riprovo appena torna')
     : scrivo ? 'Salvataggio non riuscito: riprovo fra poco' : 'GitHub non risponde: riprovo da solo';
 }
+/* ---------- per il link solo da guardare (condividi.js) ---------- */
+/* il sito ha già tutto quello che si vede qui? Se il dispositivo è collegato, prima ci salvo le ultime modifiche */
+async function inPari(){
+  if (!syncOn()) return false;
+  for (let i = 0; i < 60 && (ghBusy || pulling || busyEditing()); i++) await new Promise(r => setTimeout(r, 250));
+  await pullRemote();
+  if (ghToken() && daSalvare() && !appVecchia) await saveToGitHub(true);
+  return !syncErr && !appVecchia && !daSalvare();
+}
+/** il file su GitHub com'è adesso, con il suo codice; null se non riesco a leggerlo (il link allora porta tutta la casa) */
+async function fileOnline(){
+  if (Date.now() < pausaFino) return null;
+  try { const c = await ghFetch('GET'); return { sha:c.sha, testo:b64decode(c.content || '') }; } catch(e){ return null; }
+  finally { ghEtag = ''; }      /* l'ho letto senza portarlo nella pagina: il prossimo controllo non deve rispondere «già visto» */
+}
+/* il file che aveva quel codice, anche se nel frattempo è cambiato */
+async function blobOnline(sha){
+  const r = await fetch('https://api.github.com/repos/' + GH_REPO.owner + '/' + GH_REPO.repo + '/git/blobs/' + sha, { headers:{ 'Accept':'application/vnd.github+json' } });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return b64decode((await r.json()).content || '');
+}
 /* 'novita' se è arrivato qualcosa, 'ok' se era già tutto uguale, '' se non sono riuscito a controllare */
 async function pullRemote(){
   if (!syncOn() || pulling || ghBusy) return '';
@@ -428,7 +457,7 @@ async function pullRemote(){
     if (busyEditing()){ ghEtag = ''; setTimeout(pullRemote, 3000); return ''; }
     const r = adoptRemote(remote, cur.sha);
     saveLocal(Date.now());
-    if (r.changed) flash(r.merged ? 'Sono arrivate modifiche da un altro dispositivo: le ho unite alle tue.'
+    if (r.changed) flash(st.ospite ? 'La casa è appena stata aggiornata.' : r.merged ? 'Sono arrivate modifiche da un altro dispositivo: le ho unite alle tue.'
                                   : 'Piantina aggiornata con le modifiche fatte su un altro dispositivo.', 4500);
     if (r.merged) schedulePush(1500);
     return r.changed ? 'novita' : 'ok';
@@ -543,7 +572,7 @@ function linkFromUrl(){
   chiedi('Cambiare la chiave di questo dispositivo?', 'Il link che hai aperto contiene una chiave diversa da quella già in uso qui. Continua solo se lo hai creato tu.', 'Usa la chiave nuova')
     .then(si => { if (si) collega(); });
 }
-window.addEventListener('hashchange', () => { if (st.plan) linkFromUrl(); });
+window.addEventListener('hashchange', () => { if (st.plan && !st.ospite) linkFromUrl(); });
 function linkUrl(){ return location.origin + location.pathname + '#collega=' + encodeURIComponent(ghToken()); }
 async function showQr(){
   $('ghbox').hidden = true;
@@ -612,7 +641,7 @@ $('dlfile').addEventListener('click', downloadHtml);
 /* Da chiamare dopo aver caricato la piantina: nel file "solo da guardare" niente strumenti */
 function initFileUi(){
   if (!st.viewOnlyFile) return;
-  ['syncbox', 'dlbox', 'avmod', 'copie', 'rcarreda', 'btnSalv'].forEach(id => { $(id).hidden = true; });
+  ['syncbox', 'dlsez', 'dlbox', 'avmod', 'copie', 'rcarreda', 'btnSalv'].forEach(id => { $(id).hidden = true; });
   document.querySelectorAll('[data-area=arreda], [data-area=progetta]').forEach((/** @type {HTMLElement} */ b) => { b.hidden = true; });
 }
 async function initArtifact(){
@@ -680,4 +709,4 @@ $('reset').addEventListener('click', async () => {
   statusMsg('Versione del sito ripristinata. Puoi ancora annullare.');
 });
 
-export { flushSave, initArtifact, initFileUi, initStorage, scheduleSave };
+export { blobOnline, fileOnline, flushSave, ghAvailable, inPari, initArtifact, initFileUi, initStorage, scheduleSave, senzaPrezzi };

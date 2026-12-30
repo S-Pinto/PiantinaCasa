@@ -41,6 +41,7 @@
     <button type="button" class="ib" id="undo" aria-label="Annulla" title="Annulla" hidden=""><svg class="i" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"></path><path d="M4 9h10a6 6 0 0 1 0 12h-3"></path></svg></button>
     <button type="button" class="ib" id="redo" aria-label="Ripeti" title="Ripeti" hidden=""><svg class="i" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"></path><path d="M20 9H10a6 6 0 0 0 0 12h3"></path></svg></button>
     <button type="button" class="salv" id="btnSalv" data-s="ok" title="Salvataggio"><i class="syncdot"></i><span id="salvTxt">Salvato</span></button>
+    <span class="ospite" id="soloVista" hidden="">Solo da guardare</span>
     <button type="button" class="vers" id="btnVar" aria-pressed="false" title="Versione di arredo"><span class="k">Versione</span><b id="varLbl"></b><svg class="i" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"></path></svg></button>
     <button type="button" class="ib" id="btnMenu" aria-pressed="false" aria-label="Impostazioni" title="Impostazioni"><svg class="i" viewBox="0 0 24 24"><path d="M3 8h10M19 8h2M3 16h3M12 16h9"></path><circle cx="16" cy="8" r="2.6"></circle><circle cx="9" cy="16" r="2.6"></circle></svg></button>
   </header>
@@ -83,7 +84,7 @@
       <div class="pcorpo">
         <ul class="righe" id="stlista"></ul>
       </div>
-      <div class="ppiede">
+      <div class="ppiede" id="stpiede">
         <div class="somma"><div><span>Da comprare</span><small id="stnota"></small></div><b id="sttot"></b></div>
         <button type="button" class="btn" id="stspesa">Apri la spesa</button>
       </div>
@@ -236,8 +237,20 @@
     <section class="ps " id="menu" hidden>
       <div class="ptesta"><div class="ptit"><h2>Impostazioni</h2></div><button type="button" class="ib" id="menuchiudi" aria-label="Chiudi" title="Chiudi"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
       <div class="pcorpo">
-        <p class="sl">Dispositivi</p>
+        <div id="fvsez">
+          <p class="sl">Fai vedere la casa</p>
+          <button type="button" class="btn primary largo" id="fvCrea">Crea un link da mandare</button>
+          <p class="note">Per la famiglia, gli amici, l’architetto: lo aprono col telefono e guardano. Non devono collegare niente e non possono cambiare nulla.</p>
+          <div id="fvbox" class="ghbox" hidden="">
+            <input type="text" id="fvLink" readonly aria-label="Link da mandare">
+            <div class="ghacts"><button type="button" class="btn primary" id="fvManda">Manda</button><button type="button" class="btn" id="fvCopia">Copia il link</button></div>
+            <label class="fchk"><input type="checkbox" id="fvPrezzi"> <span>Fai vedere anche prezzi e negozi</span></label>
+            <p class="note" id="fvNota" aria-live="polite"></p>
+            <p class="note"><a id="fvApri" target="_blank" rel="noopener">Guarda cosa vedranno</a></p>
+          </div>
+        </div>
         <div id="syncbox">
+      <p class="sl">I tuoi dispositivi</p>
       <p class="syncst" id="syncState"><span class="syncdot" id="syncDot"></span><span id="syncText">Sincronizzazione</span></p>
       <button type="button" class="btn primary" id="saveFile" style="width:100%">Collega questo dispositivo</button>
       <p class="note" id="fileNote" style="margin-top:8px"></p>
@@ -268,7 +281,7 @@
           <p class="note" id="pwaNote"></p>
         </div>
         <p class="note" id="status"></p>
-        <p class="sl">Condividi e copie</p>
+        <p class="sl" id="dlsez">File e copie</p>
         <div id="dlbox">
           <button type="button" class="btn largo" id="dlfile">Scarica la casa in un file da inviare</button>
           <label class="fchk"><input type="checkbox" id="optViewOnly"> <span>Solo da guardare, senza strumenti di modifica</span></label>

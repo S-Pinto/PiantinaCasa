@@ -119,6 +119,8 @@ tsconfig.json       controllo dei tipi
 | `fluidita.js` | sul telefono: quanta risoluzione usare mentre ci si muove, secondo quanto è veloce |
 | `editor.js` | editor: strumenti, selezione, trascinamento, annulla/ripeti |
 | `overlay.js` | evidenziazioni 3D dell’editor |
+| `link.js` | il link solo da guardare: cosa c'è scritto dentro e come si rilegge |
+| `condividi.js` | «Fai vedere la casa»: prepara e manda il link, e la pagina di chi guarda |
 | `pannello.js` | il pannello: quale sezione si vede, altezza del foglio sul telefono |
 | `aree.js` | le quattro aree e cosa succede passando dall'una all'altra |
 | `casa.js` | elenco delle stanze, scheda di una stanza, bussola |
@@ -187,6 +189,15 @@ Ogni dispositivo legge da solo la piantina più recente direttamente da GitHub: 
 Per **salvare** da un dispositivo serve collegarlo, una volta sola: **Impostazioni → Collega questo dispositivo**, poi una chiave di GitHub (il link apre la pagina già compilata: basta scegliere il progetto *PiantinaCasa* e premere *Generate token*). Da lì in poi ogni modifica si salva da sola per tutti, qualche secondo dopo che hai smesso di modificare; se nel frattempo è cambiata altrove, le due versioni si uniscono. Gli altri dispositivi si collegano con **Collega un altro dispositivo**, che mostra un codice QR da inquadrare col telefono: niente chiave da ricopiare. Il codice contiene la chiave, quindi non va mostrato ad altri.
 
 Ogni salvataggio è un commit di `data/plan.json` su `main` (la prova automatica non riparte per questi). In locale la sincronizzazione automatica si accende con `localStorage.setItem('piantina-sync', '1')`.
+
+### Far vedere la casa a chi non la modifica
+
+**Impostazioni → Crea un link da mandare**: chi lo riceve lo apre col telefono e guarda, senza collegare niente e senza poter cambiare nulla. Il link non contiene mai la chiave di GitHub.
+
+- Se quello che vedi è già sul sito (dispositivo collegato), il link è corto (`#guarda`) e mostra sempre la casa aggiornata: chi guarda controlla le novità ogni cinque minuti.
+- Se le modifiche sono solo su questo dispositivo, la casa com'è in quel momento viaggia dentro il link (`#guarda&casa=…`): solo le righe diverse da `data/plan.json`, compresse, con il codice git del file da cui partono. Vedi `src/link.js`.
+
+Prezzi e negozi non si vedono, a meno di spuntare la casella. Nel link con la casa dentro vengono proprio tolti; quelli salvati in `data/plan.json` restano comunque leggibili nel progetto, che è pubblico.
 
 ### Lista della spesa
 
