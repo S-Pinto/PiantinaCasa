@@ -49,7 +49,7 @@ function aggiungi(v, p, cd, col, dir, n = 1){
   if (R < passo) return;
   const lx = (q[0] - g.ox) / passo, lz = (q[2] - g.oz) / passo;      /* in cubetti */
   const i0 = Math.max(0, Math.floor(lx - R / passo)), i1 = Math.min(nx - 1, Math.ceil(lx + R / passo)), k0 = Math.max(0, Math.floor(lz - R / passo)), k1 = Math.min(nz - 1, Math.ceil(lz + R / passo));
-  const largo = dir ? Math.hypot(dir[0], dir[1], dir[2]) : 1, ni = i1 - i0 + 1, nk = k1 - k0 + 1, YA = new Float32Array(ni * nk), YB = new Float32Array(ni * nk);
+  const bordo = n < 2 ? .4 : .1, largo = dir ? Math.hypot(dir[0], dir[1], dir[2]) : 1, ni = i1 - i0 + 1, nk = k1 - k0 + 1, YA = new Float32Array(ni * nk), YB = new Float32Array(ni * nk);
   for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++){
     const dx = (i + .5 - lx) * passo, dz = (k + .5 - lz) * passo, h2 = dx * dx + dz * dz, w = (k - k0) * ni + i - i0; if (h2 > R2){ YB[w] = -1e6; continue; }
     /* cammino dalla lampada alla colonna: ogni parete incontrata restringe le quote a cui la luce arriva */
@@ -75,7 +75,7 @@ function aggiungi(v, p, cd, col, dir, n = 1){
       const y = g.oy + (j + .5) * passo, dy = y - q[1], d2 = h2 + dy * dy; if (d2 > R2) continue;
       let f = quota; if (ya > -1e5 || yb < 1e5){ f *= Math.min(1, Math.max(0, (y - ya) / .16 + .5)) * Math.min(1, Math.max(0, (yb - y) / .16 + .5)); if (!f) continue; }
       const d = Math.sqrt(d2) || 1e-3;
-      if (dir){ const c = (dx * dir[0] + dy * dir[1] + dz * dir[2]) / d / largo; if (c <= -.12) continue; f *= Math.pow((c + .12) / 1.12, n); }
+      if (dir){ const c = (dx * dir[0] + dy * dir[1] + dz * dir[2]) / d / largo; if (c <= -bordo) continue; f *= Math.pow((c + bordo) / (1 + bordo), n < 2 ? n * 1.3 : n); }
       const w1 = 1 - (d2 / R2) * (d2 / R2), e = picco * f * w1 * w1 / Math.max(d2, .018), o = ((k * ny + j) * nx + i) * 6;
       r[o] += e * col[0]; r[o+1] += e * col[1]; r[o+2] += e * col[2]; r[o+3] -= e * dx / d; r[o+4] -= e * dy / d; r[o+5] -= e * dz / d;
     }

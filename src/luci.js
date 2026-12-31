@@ -56,7 +56,7 @@ const LAMPADE = {
   abatjour: { cl:'amb', lm:400, s:(W,D,H) => punto(H - .08, 400) },
   lampadascrivania:{ cl:'amb', lm:450, s:(W,D,H) => [{ x:0, y:H - .1, z:.13, lm:450, dir:[0, -.9, .43], n:2 }] },
   applique: { cl:'amb', lm:450, s:(W,D) => [{ x:0, y:.1, z:D/2, lm:450 }] },
-  conchiglia:{ cl:'amb', lm:500, s:(W,D,H) => [{ x:0, y:H, z:0, lm:500, dir:SU, n:1 }, { x:0, y:0, z:0, lm:60 }] }
+  conchiglia:{ cl:'amb', lm:500, s:(W,D,H) => [{ x:0, y:H + .04, z:0, lm:500, dir:SU, n:1 }] }
 };
 /* mobili con i LED dentro (i mobili nuovi li dichiarano da soli, con il campo luci del catalogo) */
 const NEI_MOBILI = {
