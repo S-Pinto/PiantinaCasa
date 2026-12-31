@@ -89,8 +89,8 @@ function venato(geo, lungo){
   return g;
 }
 /* cuscino sciolto: gonfio al centro, sottile sul bordo, con le punte un po' in fuori */
-function guanciale(w, h, t){
-  const n = 10, pos = [], idx = [];
+function guanciale(w, h, t, n = 10){
+  const pos = [], idx = [];
   [1, -1].forEach((s, f) => {
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++){ const u = Math.sin((i / n - .5) * Math.PI), v = Math.sin((j / n - .5) * Math.PI);
       pos.push(w / 2 * u * (1 - .07 * (1 - v * v)), h / 2 * v * (1 - .07 * (1 - u * u)), s * t / 2 * Math.pow((1 - u * u) * (1 - v * v), .4)); }

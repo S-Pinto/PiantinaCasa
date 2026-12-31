@@ -250,4 +250,4 @@ function stileDi(lista, FURN){
   return Object.keys(STILI_CUCINA).find(k => lista.length && lista.every(f => { const g = { ...f, o:{ ...f.o } }; mettiStile(g, FURN[f.type], k); return segno(g) === segno(f); })) || '';
 }
 
-export { SCHIENALI, STILI_CUCINA, finSchienale, mettiStile, stileDi, CON, MANIGLIE, PARTI, campione, colParte, conFiniture, copiaFinitura, descriviFiniture, finAnte, finLavello, finPiano, finRubinetto, finZoccolo, metti, trama };
+export { FORME, SCHIENALI, STILI_ANTA, STILI_CUCINA, finSchienale, mettiStile, stileDi, CON, MANIGLIE, PARTI, campione, colParte, conFiniture, copiaFinitura, descriviFiniture, finAnte, finLavello, finPiano, finRubinetto, finZoccolo, metti, trama };
