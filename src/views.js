@@ -64,7 +64,7 @@ function houseBox(){
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   const add = (x, y) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; };
   if (st.plan){ st.plan.floors.forEach(f => f.pts.forEach(p => add(p[0], p[1]))); st.plan.walls.forEach(wl => { add(wl.x1, wl.y1); add(wl.x2, wl.y2); }); }
-  if (!isFinite(x0)){ x0 = 62; x1 = 675; y0 = 38; y1 = 352; }
+  if (!isFinite(x0)){ x0 = 52.9; x1 = 679.3; y0 = 38; y1 = 357.2; }
   return { x0:X(x0), x1:X(x1), z0:Z(y0), z1:Z(y1) };
 }
 const fitCam = new THREE.PerspectiveCamera(45, 1, .1, 2000), fitV = new THREE.Vector3();
@@ -152,7 +152,7 @@ function setMode(m){
     controls.enabled = false; st.tween = null;
     camera.fov = walkFov(camera.aspect); camera.updateProjectionMatrix();
     /* in fondo al corridoio, guardando verso il soggiorno: si vede subito la casa in profondità */
-    camera.position.set(X(388), EYE, Z(229)); vel.x = vel.z = 0;
+    camera.position.set(X(395), EYE, Z(231)); vel.x = vel.z = 0;
     st.yaw = Math.PI / 2; st.pitch = -0.05; applyLook();
     return;
   }

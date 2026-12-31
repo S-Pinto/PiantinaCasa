@@ -9,7 +9,7 @@
 const S = 0.04, CX = 366, CY = 195;
 const H = 3.0, SILL = 0.9, HEAD = 2.1;
 /* pozzo della scala condominiale che scende (px della piantina): accanto all’ascensore, lato ovest del vano */
-const WELL = { x0:301, x1:340, y0:42, y1:132 };      /* altezza dei soffitti dalla planimetria catastale: 3,00 m */
+const WELL = { x0:297.8, x1:336.8, y0:42, y1:132 };      /* altezza dei soffitti dalla planimetria catastale: 3,00 m */
 const X = px => (px - CX) * S;
 const Z = py => (py - CY) * S;
 /* altezza da terra del bordo di sopra e di sotto di un'apertura, in metri: quelle di sempre se non sono state cambiate */

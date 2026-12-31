@@ -427,7 +427,7 @@ const FURN = {
   mensoleled:{ n:'Mensole con LED', cat:'Decorazioni e tessili', w:1.6, d:.22, h:.38, z:2.2, c:'#f4f4f2', draw:(g,W,D,H,C) => {
     const led = gm('#efe6ff','#a45cff',1.4,false), cols = ['#2c3e8f','#d8443a','#f1c232','#3a3a3c','#1f8f6a'];
     [0, H-.035].forEach((y, i) => {
-      fbox(g,W,.035,D,0,y,0,C); gbox(g,W-.04,.01,.01,0,y-.014,D/2-.012,led);      /* sotto la mensola, staccato di qualche mm: niente farfallio */
+      fbox(g,W,.035,D,0,y,0,C); gbox(g,W-.04,.02,.01,0,y-.015,D/2-.003,led);      /* a filo del bordo (2 mm fuori) e dentro la mensola di 5 mm: niente fessure più sottili di un pixel, che in passeggiata tremolano */
       for (let k=0;k<6;k++) fbox(g,.1,.16,.08,-W/2+.15+k*(W-.3)/5,y+.035,-.02,cols[(k+i*2)%cols.length]); }); } },
   gradinigatto:{ n:'Mensole per gatti', cat:'Animali', w:1.1, d:.25, h:1.5, z:.3, c:'#6b4a33', draw:(g,W,D,H,C) => {
     const steps = [[-.4,0],[.05,.3],[-.25,.62],[.3,.9],[-.05,1.2],[.4,1.48]];
