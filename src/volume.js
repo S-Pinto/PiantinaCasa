@@ -3,6 +3,7 @@ import { H, S, X, Z, pointInPoly, polyArea, st } from './core.js';
 import { FURN, furnOptions } from './furniture.js';
 import { floorElev } from './build.js';
 import { variantPlan } from './model.js';
+import { renderer } from './scene.js';
 import { CD, TONI, coloreLuce, forza, quanto } from './luci.js';
 import { aggiungi, griglia, nuovoVolume, rimbalzi, scrivi } from './volumeluce.js';
 
@@ -18,7 +19,10 @@ function immagine(tipo){
   const t = new THREE.Data3DTexture(tipo === THREE.HalfFloatType ? new Uint16Array(4) : new Uint8Array(4), 1, 1, 1);
   t.format = THREE.RGBAFormat; t.type = tipo; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
   /* three copia le texture per ogni materiale (UniformsUtils.clone guarda isTexture): così resta una sola per tutti */
-  /** @type {any} */ (t).isTexture = false; return t;
+  /** @type {any} */ (t).isTexture = false;
+  /* arrivata nella scheda video, la copia in memoria (una dozzina di MB) non serve più */
+  t.onUpdate = () => { if (t.image.width > 1){ t.source.dataReady = false; t.image.data = null; } };
+  return t;
 }
 const luceT = immagine(THREE.HalfFloatType), versoT = immagine(THREE.UnsignedByteType);
 const phys = /** @type {any} */ (THREE.ShaderLib.physical.uniforms);
@@ -102,11 +106,13 @@ function* prepara(casi, passo, scena){
     for (let k = 0; k < g.nz; k += 6){ scrivi(v, rimb, luce, verso, k, Math.min(g.nz, k + 6), i * tot); yield; }
   }
   [[luceT, luce], [versoT, verso]].forEach(([t, data]) => { const im = t.image; if (im.width !== g.nx || im.height !== g.ny || im.depth !== g.nz * n) t.dispose();
-    t.image = { data, width:g.nx, height:g.ny, depth:g.nz * n }; t.needsUpdate = true; });
+    t.image = { data, width:g.nx, height:g.ny, depth:g.nz * n }; t.source.dataReady = true; t.needsUpdate = true; });
   Object.assign(vmin, { x:g.ox, y:g.oy, z:g.oz }); Object.assign(vinv, { x:1 / (g.nx * passo), y:1 / (g.ny * passo), z:1 / (g.nz * passo) });
   on.z = passo * 1.02; meta.x = 1 / n; meta.y = 0; pronto = true;
 }
 let pronto = false, k = 0, prima = 0;
+/* se il telefono toglie la scheda video all'app e poi la ridà, la griglia va rifatta */
+renderer.domElement.addEventListener('webglcontextrestored', () => { fatta = visto = ''; st.redraw = Math.max(st.redraw, 20); });
 /** nel ciclo di disegno. reali: quante delle luci generali sono luci vere (qualità Alta)
     @returns {boolean} true quando la griglia nuova è appena diventata quella che si vede */
 function volumeFrame(qualita, scena, vere){
