@@ -78,7 +78,7 @@
   "rails": [
     {"id":"i60rbd","kind":"rail","col":"#efede8","pts":[[514.3,96.6],[663.4,96.6],[663.4,134.2]]},
     {"id":"i76air","kind":"glazed","tx":"spacco","pw":0.5,"fc":"#efede8","sa":{"col":"#efede8"},"pts":[[129.3,89.8],[289.4,89.8]]},
-    {"id":"i77v2s","kind":"glazed","tx":"spacco","pw":0.5,"fc":"#efede8","sa":{"col":"#efede8"},"pts":[[123.6,90.5],[123.6,134.2]]},
+    {"id":"i77v2s","kind":"glazed","tx":"spacco","pw":0.5,"fc":"#efede8","sa":{"col":"#efede8"},"pts":[[123.6,90.5],[95,132]]},
     {"id":"i80m3b","kind":"rail","h":1.7,"col":"#e3d7c1","pts":[[53.2,298.3],[53.2,357.2]]},
     {"id":"i7957a","kind":"fence","h":1.1,"col":"#b4babf","base":0.5,"bcol":"#e3d7c1","pts":[[52.9,357.2],[679.3,357.2]]},
     {"id":"i830vv","kind":"rail","h":1.7,"col":"#e3d7c1","pts":[[679,357.2],[679,309.5]]}
