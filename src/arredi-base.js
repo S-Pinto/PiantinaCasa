@@ -135,7 +135,7 @@ const TAVOLI = {
     pezzo(g, venato(lastra(P(W, D), .028, .006), true), m, 0, H - .028, 0);
     LEGS4.forEach(p => rod(g, .018, [p[0]*(W/2-W*(ova ? .2 : 0)-(ova ? 0 : .07)),H-.028,p[1]*(D/2-D*(ova ? .2 : 0)-(ova ? 0 : .07))], [p[0]*(W/2-(ova ? W*.13 : .035)),0,p[1]*(D/2-(ova ? D*.13 : .035))], C2).castShadow = true);
     if (o.rip === '1') pezzo(g, venato(lastra(P(W - e*2.2, D - e*2.2), .018), true), m, 0, H * .32, 0); } },
-  tavolomarmo:{ n:'Tavolo in marmo', cat:'Tavoli e scrivanie', w:2, d:1.0, h:.76, c:'#eeece8', n1:'piano', c2:'#5d5f62', n2:'gambe', opts:{ pia:{ n:'Piano', v:[['marmo','Marmo bianco'],['','Tinta unita'],['nero','Marmo nero'],['trav','Travertino']] }, gam:{ n:'Gambe', v:[['','Incrociate'],['tro','A tromba']] } }, draw:(g,W,D,H,C,C2,o) => {
+  tavolomarmo:{ n:'Tavolo in marmo', cat:'Tavoli e scrivanie', w:2, d:1.0, h:.76, c:'#eeece8', n1:'piano', c2:'#5d5f62', n2:'gambe', opts:{ pia:{ n:'Piano', v:[['','Tinta unita'],['marmo','Marmo bianco venato'],['nero','Marmo nero'],['trav','Travertino']] }, gam:{ n:'Gambe', v:[['','Incrociate'],['tro','A tromba']] } }, draw:(g,W,D,H,C,C2,o) => {
     const f = finPiano(C, o.pia, { roughness:.18 }), me = { metalness:.5, roughness:.4 };
     /* il bordo rientra verso sotto: il piano sembra sottile */
     pezzo(g, venato(giro(ellisse(W/2, D/2, 48), [[.05,H-.032],[.004,H-.012],[0,H-.008],[.003,H]]), true), fm(f.c, f.o));
@@ -151,7 +151,7 @@ function biancheria(g, W, D, y, H, z, C, n, bianco = '#f4f0e8'){
   const li = tessuto(bianco), m = tessuto(C), L = D * .66, zc = D/2 - L/2 + z + .012;
   pezzo(g, giro(rett(W - .06, D - .08, .06), stondo(y, H, .03, .05, 2)), li, 0, 0, z);
   /* piumino: gonfio, con il bordo tondo che scende sui lati */
-  pezzo(g, giro(rett(W + .03, L, .09, 4), [[.012,y+.05],[0,y+.06],[0,H-.03],[.02,H+.015],[.06,H+.034]], { bomba:.022 }), m, 0, 0, zc);
+  pezzo(g, giro(rett(W + .03, L, .09, 4), [[.012,y+.018],[0,y+.028],[0,H-.03],[.02,H+.015],[.06,H+.034]], { bomba:.022 }), m, 0, 0, zc);
   pezzo(g, giro(rett(W + .042, .27, .065), [[.01,H-.12],[0,H-.11],[0,H-.02],[.02,H+.03],[.05,H+.054]], { bomba:.006 }), li, 0, 0, zc - L/2 + .1);
   const w = n > 1 ? (W - .12)/2 : Math.min(.68, W - .14), z0 = z - D/2;
   for (let i = 0; i < n; i++){ const x = n > 1 ? (i ? 1 : -1)*(w/2 + .02) : 0; pezzo(g, guanciale(w, .42, .17, 6), li, x, H + .15, z0 + .22).rotation.x = -1.02; }
@@ -215,7 +215,7 @@ const CONTENITORI = {
     const a = finitura(o.ess, C, .35), n = Math.max(1, Math.round(H/.28)), c = Math.max(1, Math.round(W/.5)), man = o.man ? o : Object.assign({}, o, { man:'nera' });
     fbox(g, W - .06, .05, D - .06, 0, 0, -.02, corpo(a,.72), a.o); fbox(g, W - .006, H - .07, D - .024, 0, .05, -.012, corpo(a,.9), a.o);
     cassetti(g, W, H - .075, .05, D/2 - .012, n, c, a, man); piano(g, a, W, D, H - .024, .024);
-    const v = new THREE.LatheGeometry(new THREE.SplineCurve([[.03,0],[.055,.03],[.066,.09],[.05,.16],[.024,.2],[.03,.22]].map(p => new THREE.Vector2(p[0], p[1]))).getPoints(12), 16); pezzo(g, v, fm('#e9e3d6', { side:THREE.DoubleSide }), -W*.3, H, -.05); } },
+    const v = new THREE.LatheGeometry(new THREE.SplineCurve([[.03,0],[.055,.03],[.066,.09],[.05,.16],[.024,.2],[.03,.218],[.022,.22],[.0005,.2]].map(p => new THREE.Vector2(p[0], p[1]))).getPoints(12), 16); pezzo(g, v, fm('#e9e3d6'), -W*.3, H, -.05); } },
   armadio:{ n:'Armadio', cat:'Armadi e contenitori', w:2.4, d:.65, h:2.4, c:'#d9532f', n1:'ante', c2:'#4a403a', n2:'struttura', opts:FRONTI(), draw:(g,W,D,H,C,C2,o) => {
     /* fianchi e cappello che incorniciano le ante, zoccolo rientrato */
     const a = finitura(o.ess, C, .45), t = .024, z = D/2 - .022, n = Math.max(2, Math.round(W/.6)), dw = (W - 2*t - .004)/n, s0 = o.ess ? a.c : C2, so = o.ess ? undefined : { roughness:.6 };
@@ -267,7 +267,7 @@ const FRIGO = {
       /* quattro porte senza maniglie: si aprono dalle gole scure in mezzo */
       dietro(.5); const h0 = H*.46, w = W/2 - .006;
       [-1, 1].forEach(s => { porta(g, w, h0 - .04, t, s*(W/4 + .002), .04, z, m, .008); porta(g, w, H - h0 - .022, t, s*(W/4 + .002), h0 + .022, z, m, .008); });
-      gbox(g, .09, .035, .03, -W/4, h0 + (H - h0)*.5, D/2 - .002, gm('#20262c','#8fb8d8',.35,false)); return;
+      fbox(g, .09, .035, .03, -W/4, h0 + (H - h0)*.5, D/2 - .002, '#20262c', INOX); return;
     }
     if (o.por === 'ret'){
       /* scocca bombata, una porta sola, maniglia a leva e fascia cromata */
@@ -277,13 +277,13 @@ const FRIGO = {
     }
     dietro(); const y = H*.66, c = '#5b5f64'; porta(g, W, y - .045, t, 0, .04, z, m); porta(g, W, H - y - .005, t, 0, y + .004, z, m);
     barra(g, W/2 - .07, y + .06, Math.min(.42, H - y - .14), D/2, c); barra(g, W/2 - .07, y - .66, .6, D/2, c);
-    gbox(g, .1, .022, .03, 0, H - .07, D/2 - .002, gm('#20262c','#8fb8d8',.35,false)); } },
+    fbox(g, .1, .022, .03, 0, H - .07, D/2 - .002, '#20262c', INOX); } },
   frigoamericano:{ n:'Frigo side by side', cat:'Elettrodomestici', w:.92, d:.72, h:1.78, c:'#9fa4a9', draw:(g,W,D,H,C) => {
     const m = fm(C, LAMIERA), t = .06, z = D/2 - t, a = W*.42, b = W - a, x = -W/2 + a; fbox(g, W - .004, H - .04, D - t - .008, 0, .035, -t/2 - .004, shade(C,.6), LAMIERA); fbox(g, W - .06, .035, D - .12, 0, 0, -.02, NERO);
     porta(g, a - .004, H - .045, t, -W/2 + a/2, .04, z, m); porta(g, b - .004, H - .045, t, W/2 - b/2, .04, z, m); [-1, 1].forEach(s => barra(g, x + s*.05, H*.32, H*.5, D/2, '#5b5f64'));
     /* erogatore: cornice lucida, nicchia scura, griglia e tasti luminosi */
     const e = -W/2 + a*.44; fbox(g, .2, .36, .006, e, H*.5, D/2 + .003, '#111316', { roughness:.15 }); fbox(g, .15, .2, .003, e, H*.5 + .03, D/2 + .008, '#2b2e32'); fbox(g, .13, .012, .03, e, H*.5 + .03, D/2 + .018, '#c9ccd0', INOX); rod(g, .012, [e,H*.5+.23,D/2+.014], [e,H*.5+.19,D/2+.014], '#c9ccd0', INOX);
-    gbox(g, .12, .03, .02, e, H*.5 + .29, D/2 + .005, gm('#20262c','#8fb8d8',.35,false)); } }
+    fbox(g, .12, .03, .02, e, H*.5 + .29, D/2 + .005, '#20262c', INOX); } }
 };
 
 /* ---- bagno ---- */

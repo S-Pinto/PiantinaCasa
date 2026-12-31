@@ -125,8 +125,8 @@ export const ARREDI_CUCINA = {
   } },
 
   cappa:{ n:'Cappa a parete', cat:'Cucina', cappa:true, w:.6, d:.5, h:.12, z:1.6, c:'#c3c7cb', opts:{ tipo:CAPPE }, draw:(g,W,D,H,C,C2,o) => {
-    const su = Math.max(H+.2, ceilH()-1.6), r = -D/2, acc = C === '#c3c7cb', m = acc ? INOX : { roughness:.5 }, filtro = (w, d, y, z) => fbox(g,w,.004,d,0,y,z,'#8a8f94',{ metalness:.5, roughness:.6 });
-    const luci = (y, z) => [-1,1].forEach(s => gbox(g,.05,.003,.05,s*W*.32,y,z,gm('#fff6e0','#ffe2b0',1.2,true)));
+    const su = Math.max(H+.2, ceilH()-1.6), r = -D/2, acc = C === '#c3c7cb', m = acc ? INOX : { roughness:.5 }, filtro = (w, d, y, z) => fbox(g,w,.004,d,0,y,z,'#8a8f94',INOX);
+    const luci = (y, z) => [-1,1].forEach(s => fbox(g,.05,.003,.05,s*W*.32,y,z,'#fff6e0',OPACO));
     if (o.tipo === 'mur'){
       /* intonacata, con la trave di legno sul bordo */
       const w = Math.max(W,.8), d = Math.max(D,.52), y1 = Math.min(.95,su-.2); fbox(g,w+.04,.11,d+.02,0,0,r+d/2+.01,legnoMat('rovere'),{ lungo:1 });
@@ -143,8 +143,8 @@ export const ARREDI_CUCINA = {
     fbox(g,W,.055,D,0,0,0,C,m); tronco(g,W-.06,D-.05,.05,.3,.29,H+.04,r,C,m); fbox(g,.27,Math.max(.1,su-H-.03),.26,0,H+.03,r+.13,C,m); if (su > .8) fbox(g,.255,su-.6,.245,0,.6,r+.1225,C,m);
     filtro(W-.12,D-.12,-.004,0); luci(-.007,.12); [-.05,0,.05].forEach(x => fdisc(g,.008,.006,x,.028,D/2+.002,'#4a4d52',INOX)); } },
   cappaisola:{ n:'Cappa a isola', cat:'Cucina', cappa:true, w:.9, d:.6, h:.08, z:1.65, c:'#c3c7cb', opts:{ tipo:{ n:'Modello', v:[['','Rettangolare con camino'],['cam','Camino lineare'],['cil','A cilindro']] } }, draw:(g,W,D,H,C,C2,o) => {
-    const su = Math.max(.3,ceilH()-1.65), m = C === '#c3c7cb' ? INOX : { roughness:.5 }, luci = (x, y) => [-1,1].forEach(s => gbox(g,.06,.003,.06,s*x,y,0,gm('#fff6e0','#ffe2b0',1.2,true)));
-    if (o.tipo === 'cil'){ const r = Math.min(.2,W/2,D/2); fcyl(g,r,su,0,0,0,C,m); fcyl(g,r-.02,.004,0,-.004,0,'#8a8f94',{ metalness:.5, roughness:.6 }); luci(r*.45,-.008); return; }
+    const su = Math.max(.3,ceilH()-1.65), m = C === '#c3c7cb' ? INOX : { roughness:.5 }, luci = (x, y) => [-1,1].forEach(s => fbox(g,.06,.003,.06,s*x,y,0,'#fff6e0',OPACO));
+    if (o.tipo === 'cil'){ const r = Math.min(.2,W/2,D/2); fcyl(g,r,su,0,0,0,C,m); fcyl(g,r-.02,.004,0,-.004,0,'#8a8f94',INOX); luci(r*.45,-.008); return; }
     if (o.tipo === 'cam'){ fbox(g,W*.62,su,D*.5,0,0,0,C,m); fbox(g,W,.05,D,0,0,0,C,m); } else { fbox(g,W,H,D,0,0,0,C,m); fbox(g,.3,Math.max(.1,su-H),.25,0,H,0,C,m); }
-    fbox(g,W-.1,.003,D-.1,0,-.003,0,'#8a8f94',{ metalness:.5, roughness:.6 }); luci(W/4,-.008); } }
+    fbox(g,W-.1,.003,D-.1,0,-.003,0,'#8a8f94',INOX); luci(W/4,-.008); } }
 };
