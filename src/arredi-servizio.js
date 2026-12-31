@@ -57,6 +57,13 @@ function tralcio(k, pt, r0, r1){
   let b = 0; pt.forEach((q, j) => { const R = r0+(r1-r0)*j/(pt.length-1), n = punti(k, ...[0,1,2].map(e => V(q[0]+Math.cos(e*2.094)*R, q[1], q[2]+Math.sin(e*2.094)*R)));
     if (j) for (let e = 0; e < 3; e++){ const f = (e+1)%3; k.i.push(b+e,n+e,n+f, b+e,n+f,b+f); } b = n; });
 }
+/** normali che escono dal centro c, e ogni triangolo girato verso fuori */
+function tonda(geo, c){
+  const p = geo.attributes.position, n = geo.attributes.normal, x = geo.index, q = [V(0,0,0),V(0,0,0),V(0,0,0)];
+  for (let i = 0; i < p.count; i++){ q[0].fromBufferAttribute(p,i).sub(c).normalize(); n.setXYZ(i,q[0].x,q[0].y,q[0].z); }
+  for (let i = 0; i < x.count; i += 3){ q.forEach((v, k) => v.fromBufferAttribute(p,x.getX(i+k))); const f = q[0].clone().sub(c);
+    if (q[1].sub(q[0]).cross(q[2].sub(q[0])).dot(f) < 0){ const t = x.getX(i+1); x.setX(i+1,x.getX(i+2)); x.setX(i+2,t); } }
+}
 /** la chioma diventa un pezzo; dentro = [larghezza, altezza, profondità]: se sporge si stringe quanto basta */
 function posa(g, k, c, dentro, o){
   if (!k.p.length) return null;
@@ -269,10 +276,11 @@ export const ARREDI_SERVIZIO = {
     for (let i=0;i<4;i++){ const az = i*1.57 + .5, e = V(Math.cos(az)*m*.24,H*(.66 + .07*(i%2)),Math.sin(az)*m*.24); tubo([k1.clone().add(V(0,-.02,0)),k1.clone().lerp(e,.5).add(V(0,H*.02,0)),e],m*.022); rami.push(e); }
     rami.push(V(m*.03,H*.76,0));
     rami.forEach((c, i) => { const R = m*(i === 4 ? .27 : .25);
-      for (let j=0;j<46;j++){ const u = r()*2 - 1, az = r()*6.283, q = Math.sqrt(1-u*u), n = V(q*Math.cos(az),u*.85,q*Math.sin(az)), p = c.clone().addScaledVector(n,R*(.2 + .7*r())), d = n.clone().add(V(r()-.5,r()*.9-.1,r()-.5)).normalize();
+      for (let j=0;j<38;j++){ const u = r()*2 - 1, az = r()*6.283, q = Math.sqrt(1-u*u), n = V(q*Math.cos(az),u*.85,q*Math.sin(az)), p = c.clone().addScaledVector(n,R*(.2 + .7*r())), d = n.clone().add(V(r()-.5,r()*.9-.1,r()-.5)).normalize();
         /* un rametto con le foglie appaiate */
-        const lat = V(-d.z,0,d.x).normalize(); for (let z=0;z<4;z++) [-1,1].forEach(s => foglia((j+z)%3 ? a : b,p.clone().addScaledVector(d,z*.034),d.clone().multiplyScalar(.8).addScaledVector(lat,s),V(0,1,0),.09,.028,.1)); } });
-    posa(g,a,C); posa(g,b,shade(C,1.3));
+        const lat = V(-d.z,0,d.x).normalize(); for (let z=0;z<4;z++) [-1,1].forEach(s => foglia((j+z)%3 ? a : b,p.clone().addScaledVector(d,z*.034),d.clone().multiplyScalar(.8).addScaledVector(lat,s),V(0,1,0),.095,.036,.1)); } });
+    /* luce presa come da una chioma piena, non foglia per foglia: foglie così piccole altrimenti tremolano */
+    [posa(g,a,C), posa(g,b,shade(C,1.18))].forEach(q => q && tonda(q.geometry,V(m*.03,H*.62,0)));
   } },
 
   graticcio:{ n:'Graticcio con rampicante', cat:'Esterno', w:1.6, d:.35, h:1.7, c:'#4f6f45', n1:'foglie', c2:'#cfc8bb', n2:'cassetta e telaio', draw:(g,W,D,H,C,C2) => {

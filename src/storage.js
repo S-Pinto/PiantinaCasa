@@ -505,7 +505,7 @@ async function saveToGitHub(auto, esco){
       const scritta = conVersione(normalize(mine), remote.active), content = b64encode(planToJson(scritta));
       let ris;
       try {
-        ris = await ghFetch('PUT', { message:'Piantina: modifiche salvate dall’app (' + deviceName() + ')', content, sha, branch:GH_BRANCH }, false, diretto && content.length < 60000);
+        ris = await ghFetch('PUT', { message:'Piantina: modifiche salvate dall’app (' + deviceName() + ')', content, sha, branch:GH_BRANCH }, false, diretto && content.length < 64500);
       } catch(e){ if ((e.status === 409 || e.status === 422) && attempt < 2) continue; throw e; }   /* scritta da un altro proprio ora: riprovo */
       ghEtag = '';
       await gestoFinito();
