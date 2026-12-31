@@ -1,3 +1,4 @@
+import { dilloLuce } from './luci.js';
 import { $, S, clamp, pointInPoly, sopraAp, sottoAp, st } from './core.js';
 import { btn, el, fld, note, numIn, numerico, numero, prezzo, section, selIn, txtIn } from './dom.js';
 import { PALETTE, nomeColore } from './colori.js';
@@ -394,6 +395,7 @@ function refreshProps(){
     const simili = Object.keys(FURN).filter(k => k === f.type || FURN[k].cat === d.cat && !SOLO_CERCA.has(k)).sort((a, b) => (b === f.type ? 1 : 0) - (a === f.type ? 1 : 0) || FURN[a].n.localeCompare(FURN[b].n, 'it'));
     add(tipi(f, simili));
     furnOptFields(f, d, add);
+    lampadinaFields(f, d, add);
     if (!d.fin){
       add(titolo('pcolore', d.n1 ? 'Colore ' + d.n1 : 'Colore'));
       add(colorRow(f.col, v => mutate(() => { f.col = v || undefined; }), true));
@@ -496,9 +498,18 @@ function misureApertura(w, o, add){
     add(dims(alte));
   }
 }
+/* Lampadina: interruttore, tono e potenza di tutto ciò che fa luce, e in parole quanto illumina */
+const LAMPADINA = ['acc', 'lk', 'lm'];
+function lampadinaFields(f, d, add){
+  const cur = furnOptions(f), chiavi = d.luce ? LAMPADINA.filter(k => d.opts[k]) : [];
+  if (!chiavi.length || cur.led === '0' || cur.luce === '0') return;
+  add(titolo('pluce', d.luce.lampada ? 'Lampadina' : 'Luce LED'));
+  chiavi.forEach(k => { const o = d.opts[k]; add(fld(o.n, selIn(o.v, cur[k], v => mutate(() => metti(f, d, k, v))))); });
+  const detto = dilloLuce(f, d, cur); if (detto) add(note(detto));
+}
 /* Opzioni del modello (tipo di lavello, piano cottura, sanitari a terra o sospesi…): una tendina per ciascuna */
 function furnOptFields(f, d, add){
-  const chiavi = Object.keys(d.opts || {}).filter(k => !d.opts[k].fin);      /* le finiture hanno i loro campioni (finitureCucina) */
+  const chiavi = Object.keys(d.opts || {}).filter(k => !d.opts[k].fin && !LAMPADINA.includes(k));      /* le finiture hanno i loro campioni (finitureCucina) */
   if (!chiavi.length) return;
   add(section('Modello'));
   const cur = furnOptions(f);

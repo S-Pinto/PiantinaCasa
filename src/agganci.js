@@ -16,7 +16,7 @@ const LETTI = insieme('letto2', 'letto1', 'lettopiazza', 'lettoimb'),
   SGABELLI = insieme('sgabellobar', 'sgabelloimb', 'sgabello'),
   TAVOLINI = insieme('tavolino', 'tavolinomarmo', 'pouf'),
   TELE = insieme('mobiletv', 'tvparete', 'paretetv', 'tvpiedistallo'),
-  LAMPADARI = insieme('nuvola', 'campana', 'globo', 'lampadageo');
+  LAMPADARI = insieme('nuvola', 'campana', 'globo', 'lampadageo', 'cupola', 'lineare', 'rattan', 'grappolo');
 
 const giro = a => ((a % 360) + 360) % 360;
 /** dal riferimento del mobile o (a = lungo la larghezza, b = verso il fronte, in metri) alla piantina */
@@ -56,7 +56,7 @@ function posti(o, f){
     if (W >= 1.4 && w <= .4) [-1, 1].forEach(s => metti(s * W / 4, 0, 0, 'In coppia ' + sopra, .3));
   }
   else if (t === 'cappaisola' && PENISOLE.has(k)) metti(0, 0, 0, 'Al centro sopra la penisola', .4);
-  else if (t === 'abatjour' && k === 'comodino') metti(0, 0, 0, 'Sul comodino', .35);
+  else if ((t === 'abatjour' || t === 'fungo') && k === 'comodino') metti(0, 0, 0, 'Sul comodino', .35);
   return out;
 }
 

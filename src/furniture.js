@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { ARREDI_CASA } from './arredi-casa.js';
 import { ARREDI_SERVIZIO } from './arredi-servizio.js';
+import { ARREDI_LUCI } from './arredi-luci.js';
+import { TONI, conLuci, ora } from './luci.js';
 import { H, clamp } from './core.js';
 import { MANIGLIE, conFiniture, finAnte, finLavello, finPiano, finRubinetto, finZoccolo, trama } from './cucina.js';
 
@@ -44,10 +46,14 @@ const GLOW = [];
 /* altezza del soffitto (H di core.js; nei disegni H è l'altezza dell'arredo) */
 function ceilH(){ return H; }
 function gm(c, e, base, night){
-  const k = 'glow' + c + e + base + night;
+  /* dentro una lampada (ora, luci.js): il vetro prende il tono della lampadina, spento non brilla. I display e gli altri colori restano com'erano */
+  const cl = ora.cl, caldo = cl && /^#(ff|f[0-9a-f])[89a-f]/.test(e) && parseInt(e.slice(5), 16) < 232, t = caldo && ora.tono ? TONI[ora.tono] : null;
+  if (t){ e = t.e; if (/^#(ff|fb)/.test(c)) c = t.c; }
+  if (cl && !ora.forza) base = 0;
+  const k = 'glow' + c + e + base + night + cl;
   if (furnMatCache[k]) return furnMatCache[k];
   const m = new THREE.MeshStandardMaterial({ color:c, emissive:e, emissiveIntensity:base, roughness:.6, side:THREE.DoubleSide });
-  m.userData.glow = { base:base, night:!!night }; GLOW.push(m);
+  m.userData.glow = { base:base, night:!!night, cl, led:caldo || cl === 'led' }; GLOW.push(m);
   return (furnMatCache[k] = m);
 }
 function gbox(g, w, h, d, x, y, z, m){
@@ -293,6 +299,7 @@ const FURN = {
     sh.position.y = H*.15 + H*.85/2; sh.castShadow = true; g.add(sh);
     fcyl(g,.045,H*.12,0,H*.88,0,C);
     const b = new THREE.Mesh(new THREE.SphereGeometry(.045,12,8), gm('#fff6e0','#ffd28a',1.6,true)); b.position.y = H*.25; g.add(b);
+    const den = new THREE.Mesh(new THREE.CylinderGeometry(.036, W/2-.006, H*.83, 28, 1, true), gm('#fbf3e2','#ffcf90',.55,true)); den.position.y = H*.15 + H*.85/2; g.add(den);      /* dentro la campana si vede la luce */
     fcyl(g,.004,Math.max(.05, ceilH() - 1.7 - H),0,H,0,'#eeeeee'); } },
   colonnaforno:{ n:'Colonna forno', cat:'Cucina', w:.6, d:.6, h:1.45, c:'#6f6157', n1:'ante', draw:(g,W,D,H,C,C2,o) => {
     const a = o.ma ? finAnte(C,o.ma) : { c:C, base:C };      /* opaca com'è sempre stata */
@@ -556,8 +563,8 @@ const FURN = {
     const b = new THREE.Mesh(new THREE.SphereGeometry(.035,12,8), gm('#fff6e0','#ffcf8a',2,true)); b.position.y = W/2; g.add(b);
     fcyl(g,.03,.05,0,W-.02,0,'#2a2a2c'); fbox(g,.006,Math.max(.05, ceilH() - 1.75 - W),.006,0,W+.03,0,'#2a2a2c'); } },
   lampadageo:{ n:'Lampadario geometrico', cat:'Illuminazione', w:.55, d:.55, h:.6, z:1.9, c:'#c9a45a', draw:(g,W,D,H,C) => {
-    const geo = new THREE.OctahedronGeometry(1,0), e = new THREE.EdgesGeometry(geo);
-    const l = new THREE.LineSegments(e, new THREE.LineBasicMaterial({ color:C })); l.scale.set(W/2,H/2,D/2); l.position.y = H/2; g.add(l);
+    const q = [[W/2,H/2,0],[0,H/2,D/2],[-W/2,H/2,0],[0,H/2,-D/2]], m = { metalness:.6, roughness:.35 };
+    q.forEach((p, i) => { rod(g,.006,p,q[(i+1)%4],C,m); rod(g,.006,p,[0,H,0],C,m); rod(g,.006,p,[0,0,0],C,m); });
     const b = new THREE.Mesh(new THREE.SphereGeometry(.05,12,8), gm('#fff6e0','#ffcf8a',2,true)); b.position.y = H/2; g.add(b);
     fbox(g,.006,Math.max(.05, ceilH() - 1.9 - H),.006,0,H,0,C); } },
   piantana:{ n:'Lampada da terra', cat:'Illuminazione', w:.3, d:.3, h:1.6, c:'#1d1d1f', draw:(g,W,D,H,C) => {
@@ -1334,7 +1341,7 @@ const FURN2 = {
   ciotole:  { n:'Ciotole', cat:'Animali', w:.35, d:.18, h:.07, c:'#c9ccd0', draw:(g,W,D,H,C) => {
     fbox(g,W,.015,D,0,0,0,'#e86a5a'); [-1,1].forEach(s => { const b = new THREE.Mesh(new THREE.CylinderGeometry(.07,.055,H-.015,18), fm(C,INOX)); b.position.set(s*W/4,(H-.015)/2+.015,0); g.add(b); fcyl(g,.055,.005,s*W/4,H-.02,0,s<0 ? '#7a5638' : '#a8d4e6'); }); } }
 };
-Object.assign(FURN, FURN2, ARREDI_CASA, ARREDI_SERVIZIO);
+Object.assign(FURN, FURN2, ARREDI_CASA, ARREDI_SERVIZIO, ARREDI_LUCI);
 /* mobili di cucina di cui si scelgono i materiali: le parti, e in che campo sta il colore di ognuna */
 const BASI = { maniglie:true, zoccolo:true }, SCHIENALE = { n:'Schienale', v:[['0','Senza'],['piano','Come il piano'],['rovere','Rovere'],['noce','Noce'],['fume','Rovere fumé'],['marmo','Marmo bianco'],['acc','Acciaio']] };
 ['cucina','basecassetti','baselavello','basecottura'].forEach(k => { FURN[k].opts.sch = SCHIENALE; });
@@ -1342,6 +1349,8 @@ const BASI = { maniglie:true, zoccolo:true }, SCHIENALE = { n:'Schienale', v:[['
 ['cucina','penisola','baselavello'].forEach(k => conFiniture(FURN[k], { ante:'col', piano:'col2', lav:'col3' }, BASI));
 ['frigoincasso','colonnaforni'].forEach(k => { if (FURN[k]) conFiniture(FURN[k], { ante:'col' }, BASI); }); if (FURN.soprafrigo) conFiniture(FURN.soprafrigo, { ante:'col' }); ['pensile','colonnaforno'].forEach(k => conFiniture(FURN[k], { ante:'col' }, { maniglie:true }));
 conFiniture(FURN.pensilevetro, { ante:'col' }); conFiniture(FURN.pensilegiorno, { str:'col' }, { primo:'noce' }); conFiniture(FURN.penisolamarmo, { piano:'col' });
+/* lampadina, potenza e interruttore per tutto ciò che fa luce */
+conLuci(FURN);
 /* ordine delle categorie nel catalogo (per tipo di arredo, non per stanza) */
 const CATS = ['Divani e sedute','Tavoli e scrivanie','Letti','Armadi e contenitori','TV e multimedia','Cucina','Elettrodomestici','Clima',
   'Illuminazione','Piante','Bagno','Esterno','Decorazioni e tessili','Animali'];

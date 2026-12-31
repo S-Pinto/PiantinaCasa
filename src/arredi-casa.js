@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLOW, ceilH, fbox, fcyl, fm, gbox, gm, rod, shade } from './furniture.js';
+import { ora } from './luci.js';
 import { legnoMat } from './materials.js';
 
 /* Arredi disegnati per la versione arredata: zona giorno, notte e lampade.
@@ -148,9 +149,9 @@ function aloneMat(){
     const q = Math.exp(-(u * u) / (largo * largo) * 1.1) * cade * bordo, k = (j * L + i) * 4; px[k] = px[k+1] = px[k+2] = Math.round(255 * q); px[k+3] = 255;
   }
   const t = new THREE.DataTexture(px, L, A); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
-  aloneM = new THREE.MeshStandardMaterial({ color:'#000000', roughness:1, metalness:1, envMapIntensity:0, emissive:'#ffbd80', emissiveIntensity:.16, alphaMap:t, transparent:true, depthWrite:false,
+  aloneM = new THREE.MeshStandardMaterial({ color:'#000000', roughness:1, metalness:1, envMapIntensity:0, emissive:'#ffbd80', emissiveIntensity:.07, alphaMap:t, transparent:true, depthWrite:false,
     blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneFactor, blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor });
-  aloneM.userData.glow = { base:.16, night:true }; GLOW.push(aloneM); return aloneM;
+  aloneM.userData.glow = { base:.07, night:true, cl:'amb' }; GLOW.push(aloneM); return aloneM;
 }
 
 /* qualche libro e oggetto in un vano largo w e alto h; s decide quale composizione */
@@ -291,6 +292,7 @@ export const ARREDI_CASA = {
     coppa(1, 0, fm(C, { roughness:.9, side:THREE.DoubleSide }), 5, 36, .05); coppa(.93, .014, gm(LUCE[0], LUCE[1], 1.4, true), 4, 14, 0).castShadow = false;
     fbox(g, W * .94, .012, .004, 0, H - .014, -D/2 + .002, C);
     /* l'alone è più grande della lampada ma non conta come ingombro: né per il tocco (usa w, d, h) né nella miniatura (la sua scatola la dichiaro piccola) */
+    if (ora.tono || !ora.forza) return;
     const q = new THREE.PlaneGeometry(.9, 1.3); q.computeBoundingSphere(); q.boundingBox = new THREE.Box3(new THREE.Vector3(-W/2, -.25 - H/2, 0), new THREE.Vector3(W/2, -.25 + H/2, 0));
     const a = new THREE.Mesh(q, aloneMat()); a.position.set(0, H/2 + .25, -D/2 + .012); a.renderOrder = 2; g.add(a); } }
 };
