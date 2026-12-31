@@ -3,6 +3,7 @@ import { TEXDEF } from './textures.js';
 import { FLOORS, LEGNI } from './materials.js';
 import { FURN } from './furniture.js';
 import { RUNK, SYS } from './catalogo-impianti.js';
+import { alternative, cidDi, componi } from './alternative.js';
 
 /* ------------------------- Il modello dati -------------------------
    La piantina è un oggetto JSON (vedi data/plan.json): muri con aperture, colonne, pavimenti,
@@ -101,9 +102,10 @@ function migrate(p){
 const CAMPI = {
   piantina:['v','walls','columns','floors','rails','labels','furniture','sys','runs','groups','variants','active'],
   walls:['id','x1','y1','x2','y2','k','col','tx','sa','sb','ops'], ops:['id','p','w','t','s','n','col','fc','c','m','h','z','st','fn','tc','mc','mf','v','os','oc','oa'],
-  columns:['id','x0','x1','y0','y1','col','tx'], floors:['id','name','m','col','pts'],
+  columns:['id','x0','x1','y0','y1','col','tx'], floors:['id','name','m','col','pts','bud'],
   rails:['id','kind','h','col','tx','base','bcol','pw','fc','fn','sa','sb','pts'], labels:['id','text','x','y','w','g'],
-  furniture:['id','type','x','y','rot','w','d','h','col','col2','col3','o','pr','shop','url','own'],
+  furniture:['id','type','x','y','rot','w','d','h','col','col2','col3','o','pr','shop','url','own','nome','cid','alt'],
+  alt:['id','type','w','d','h','col','col2','col3','o','nome','pr','shop','url','own'],
   sys:['id','t','x','y','z','rot','circ'], runs:['id','k','h','circ','pts'], groups:['id','name','m'], variants:['id','name','furniture','fin']
 };
 /* modo di aprirsi e modello di una porta; senza, è a battente e liscia */
@@ -151,6 +153,7 @@ function sconosciuto(p){
   const arredo = f => {
     const d = FURN[f.type]; if (!d) return String(f.type);
     for (const k of Object.keys(f.o || {})) if (!d.opts || !d.opts[k] || !d.opts[k].v.some(q => q[0] === f.o[k])) return f.type + '.' + k;
+    for (const a of Array.isArray(f.alt) ? f.alt : []){ const c = extra(a, 'alt') || arredo(a); if (c) return 'alt.' + c; }
     return '';
   };
   const c = extra(p, 'piantina'); if (c) return c;
@@ -216,7 +219,8 @@ function normalize(p){
   });
   (p.floors || []).forEach(f => {
     if (!Array.isArray(f.pts) || f.pts.length < 3 || !f.pts.every(q => Array.isArray(q) && num(q[0]) && num(q[1]))) return;
-    out.floors.push({ id:f.id || uid(), name:String(f.name || ''), m:(FLOORS[f.m] || f.m === 'colore') ? f.m : 'parquet', col:okCol(f.col), pts:f.pts.map(q => [q[0],q[1]]) });
+    out.floors.push({ id:f.id || uid(), name:String(f.name || ''), m:(FLOORS[f.m] || f.m === 'colore') ? f.m : 'parquet', col:okCol(f.col), pts:f.pts.map(q => [q[0],q[1]]),
+      bud:num(f.bud) && f.bud > 0 ? Math.round(Math.min(f.bud, 1e7)) : undefined });
   });
   (p.rails || []).forEach(r => {
     if (!Array.isArray(r.pts) || r.pts.length < 2 || !r.pts.every(q => Array.isArray(q) && num(q[0]) && num(q[1]))) return;
@@ -270,17 +274,26 @@ function normFurn(list){
   const num = v => (typeof v === 'number' && isFinite(v)), out = [];
   (Array.isArray(list) ? list : []).forEach(f => {
     if (!f || !FURN[f.type] || !num(f.x) || !num(f.y)) return;
-    const d = FURN[f.type];
-    out.push({ id:f.id || uid(), type:f.type, x:f.x, y:f.y, rot:num(f.rot) ? ((f.rot % 360) + 360) % 360 : 0,
-      w:clamp(num(f.w) ? f.w : d.w, .1, 8), d:clamp(num(f.d) ? f.d : d.d, .1, 8), h:clamp(num(f.h) ? f.h : d.h, .01, 4), col:okCol(f.col),
+    /** @type {any} */ const o = { id:f.id || uid(), type:f.type, x:f.x, y:f.y, rot:num(f.rot) ? ((f.rot % 360) + 360) % 360 : 0, ...normPezzo(f) };
+    /* le altre alternative per lo stesso posto (alternative.js) */
+    const visti = new Set([cidDi(f)]), alt = (Array.isArray(f.alt) ? f.alt : []).filter(a => a && FURN[a.type] && typeof a.id === 'string' && a.id && !visti.has(a.id) && visti.add(a.id));
+    if (typeof f.cid === 'string' && f.cid && f.cid !== '0') o.cid = f.cid;
+    if (alt.length) componi(o, [{ id:cidDi(o), ...normPezzo(f), type:f.type }, ...alt.map(a => ({ id:a.id, type:a.type, ...normPezzo(a) }))], cidDi(o));
+    out.push(o);
+  });
+  return out;
+}
+/* misure, aspetto e acquisto di un arredo o di una sua alternativa */
+function normPezzo(f){
+  const num = v => (typeof v === 'number' && isFinite(v)), d = FURN[f.type];
+  return { w:clamp(num(f.w) ? f.w : d.w, .1, 8), d:clamp(num(f.d) ? f.d : d.d, .1, 8), h:clamp(num(f.h) ? f.h : d.h, .01, 4), col:okCol(f.col),
       col2:d.c2 ? okCol(f.col2) : undefined, col3:d.fin && d.fin.lav ? okCol(f.col3) : undefined, o:normFurnOpts(d, f.o),
       /* acquisto (lista della spesa): prezzo in euro, negozio, link al prodotto, già presente */
       pr:num(f.pr) && f.pr > 0 ? Math.round(Math.min(f.pr, 1e6) * 100) / 100 : undefined,
       shop:(typeof f.shop === 'string' && f.shop.trim()) ? f.shop.trim().slice(0, 40) : undefined,
       url:(typeof f.url === 'string' && /^https?:\/\/\S+$/.test(f.url.trim())) ? f.url.trim().slice(0, 600) : undefined,
-      own:f.own ? 1 : undefined });
-  });
-  return out;
+      own:f.own ? 1 : undefined,
+      nome:(typeof f.nome === 'string' && f.nome.trim()) ? f.nome.trim().slice(0, 40) : undefined };
 }
 
 /* ------------------------- Versioni di arredo -------------------------
@@ -431,8 +444,9 @@ const ARREDO_NUOVO = [['x','y','rot'], ['type','w','d','h','o','col','col2','col
 /** unisce i campi di un elemento che c'è da tutte e due le parti
     @param {any} b com'era (può mancare) @param {any} m il mio @param {any} u l'altro */
 function mergeCampi(b, m, u, tipo){
+  if (tipo === 'furniture' && [b, m, u].some(o => o && (o.alt || o.cid))) return mergeAlternative(b, m, u);
   const out = {}, fatti = new Set();
-  const gruppi = tipo === 'furniture' && b && (m.type !== b.type || u.type !== b.type) ? ARREDO_NUOVO : INSIEME[tipo] || [];
+  const gruppi = (tipo === 'furniture' || tipo === 'alt') && b && (m.type !== b.type || u.type !== b.type) ? ARREDO_NUOVO : INSIEME[tipo] || [];
   const scegli = ks => {
     const mio = !b || ks.some(k => !uguali(m[k], b[k])), da = mio ? m : u;
     ks.forEach(k => { fatti.add(k); if (da[k] !== undefined) out[k] = da[k]; });
@@ -444,6 +458,13 @@ function mergeCampi(b, m, u, tipo){
     scegli(gruppi.find(g => g.includes(k)) || [k]);
   });
   return out;
+}
+/* un arredo con più alternative: si uniscono una per una, per id. Se da una parte si cambia quella montata e dall'altra si scrive
+   il prezzo di quella di prima, il prezzo resta alla sua */
+function mergeAlternative(b, m, u){
+  const posto = f => f && { id:f.id, x:f.x, y:f.y, rot:f.rot }, lista = f => f && alternative(f);
+  const out = mergeCampi(posto(b), posto(m), posto(u), 'furniture'), cb = b && cidDi(b);
+  return componi(out, mergeList(lista(b), lista(m), lista(u), 'alt'), cidDi(m) !== cb ? cidDi(m) : cidDi(u));
 }
 /** @param {(b: any, m: any, u: any) => any} [unisci] */
 function mergeList(base, mine, pub, tipo, unisci){

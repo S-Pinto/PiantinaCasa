@@ -22,6 +22,7 @@ import { hoverSys, initImpianti, updSysSprites } from './impianti.js';
 import { initPwa } from './pwa.js';
 import { aggiorna, tastiStoria } from './pannello.js';
 import { initAree } from './aree.js';
+import { postoFrame, tornaDovEri } from './posto.js';
 import { arredaFrame } from './arreda.js';
 import { muriDavanti } from './vista3.js';
 import { porteFrame } from './porte.js';
@@ -129,6 +130,7 @@ function frame(time){
   spesaFrame();
   stileFrame();
   indietroFrame();
+  postoFrame();
   /* Piano vicino della camera: da lontano (prospettiva, pianta) lo allontano insieme alla camera.
      La precisione della profondità dipende da lui: con 20 cm fisso, a 60 m di distanza due facce a 1 mm
      non si distinguevano più e sul telefono mobili e muri «farfallavano». In passeggiata resta vicino. */
@@ -226,6 +228,7 @@ function start(){
   initStorage();
   initIndietro();
   initAree();
+  tornaDovEri();
   aggiorna();
   initArtifact();
   if (!st.ospite) initPwa();

@@ -5,6 +5,7 @@ import { camera, canvas } from './scene.js';
 import { FURN } from './furniture.js';
 import { copiaFinitura } from './cucina.js';
 import { continua, isH, normalize, snapWallEnds, uid, wallJoin, wallT } from './model.js';
+import { alternative, cidDi, componi, famiglia, firma } from './alternative.js';
 import { labelWpx, rebuild } from './build.js';
 import { controls, hintEl, setEditLow, setHint, setMode, updateLow } from './views.js';
 import { refreshProps } from './props.js';
@@ -396,7 +397,11 @@ function undo(){ const p = storia.annulla(JSON.stringify(st.plan)); if (p){ st.p
 function redo(){ const p = storia.ripeti(JSON.stringify(st.plan)); if (p){ st.plan = p; afterHistory(); } }
 function mutate(fn){
   const before = JSON.stringify(st.plan);
+  /* pezzi uguali con più alternative (sei sedie a confronto): quello che cambia in quello scelto cambia in tutti */
+  const s = selItem(), f = s && s.type === 'furn' && firma(s.obj) ? s.obj : null, altri = f ? famiglia(st.plan.furniture, f).filter(o => o !== f) : [];
+  const come = o => JSON.stringify([alternative(o), cidDi(o)]), era = altri.length && come(f);
   fn();
+  if (altri.length && st.plan.furniture.includes(f) && come(f) !== era) altri.forEach(o => { tieniSchienale(o, f.d); componi(o, alternative(f), cidDi(f)); });
   if (JSON.stringify(st.plan) === before) return;
   pushUndo(before); rebuild(); validateSel(); st.overlayDirty = true; refreshProps();
 }
@@ -418,7 +423,7 @@ function giaMio(list, si){ mutate(() => list.forEach(f => { f.own = si ? 1 : und
 function cambiaTipo(f, tipo){
   const n = FURN[tipo]; if (!n || tipo === f.type) return;
   mutate(() => {
-    if (WALLBACK.has(f.type) && WALLBACK.has(tipo)){ const t = f.rot * Math.PI / 180, q = (n.d - f.d) / S / 2; f.x -= Math.sin(t) * q; f.y += Math.cos(t) * q; }
+    if (f.alt || WALLBACK.has(tipo)) tieniSchienale(f, n.d);
     const prima = Object.assign({}, f), d = FURN[f.type];
     Object.assign(f, { type:tipo, w:n.w, d:n.d, h:n.h, col:undefined, col2:undefined, col3:undefined, o:undefined });
     Object.keys(d.fin || {}).forEach(p => copiaFinitura(prima, d, f, n, p));      /* un altro mobile di cucina tiene materiali e colori */
@@ -433,13 +438,18 @@ function attorno(f){
   return clearances(f.x - h[0], f.x + h[0], f.y - h[1], f.y + h[1], F);
 }
 const spazioAttorno = f => rightAngle(f.rot) ? clearTxt(attorno(f)) : '';
-/* cambia una misura di un arredo; la profondità cresce verso la stanza, lo schienale resta dov'è */
+/* la profondità cresce verso la stanza, lo schienale resta dov'è. Con più alternative decide la prima per tutte: scambiandole e
+   tornando indietro il posto deve restare lo stesso */
+const schienale = f => WALLBACK.has((f.alt ? alternative(f)[0] : f).type);
+function tieniSchienale(f, d, era = f.d){
+  if (!schienale(f) || d === era) return;
+  const t = f.rot * Math.PI / 180, q = (d - era) / S / 2;
+  f.x -= Math.sin(t) * q; f.y += Math.cos(t) * q;
+}
+/* cambia una misura di un arredo */
 function misuraArredo(f, k, v){
   mutate(() => {
-    if (k === 'd' && WALLBACK.has(f.type)){
-      const t = f.rot * Math.PI / 180, q = (v - f.d) / S / 2;
-      f.x -= Math.sin(t) * q; f.y += Math.cos(t) * q;
-    }
+    if (k === 'd') tieniSchienale(f, v);
     f[k] = v;
   });
   controllaPosto();
@@ -490,7 +500,7 @@ function duplicateSel(){
   let nid = null;
   mutate(() => {
     const key = { wall:'walls', column:'columns', floor:'floors', rail:'rails', label:'labels', furn:'furniture', sys:'sys', run:'runs' }[it.type];
-    const c = clone(it.obj); c.id = uid(); nid = c.id;
+    const c = clone(it.obj); c.id = uid(); nid = c.id; if (it.type === 'floor') delete c.bud;
     if (it.type === 'sys' && SYS[c.t].m === 'w'){ const v = c.rot === 90 || c.rot === 270; shiftItem('sys', c, v ? 0 : 5, v ? 5 : 0); }
     else if (it.type === 'furn' && postoLibero(st.plan, it.obj)){
       /* l'altro comodino va dall'altro lato del letto, la sedia al posto libero più vicino */
@@ -1225,4 +1235,4 @@ function setEditing(on){
   updateLow(); st.overlayDirty = true; refreshProps(); aggiorna(); histBtns();
 }
 
-export { GRID, annullaPosa, attorno, giraAnteprima, posaAnteprima, scegliTipo, cambiaTipo, giaMio, spazioAttorno, LEVEL_TIPS, TIPS, buildDock, clearTxt, clearances, controllaPosto, deleteSel, duplicateSel, ditoSposta, editorDown, editorMove, editorUp, flash, fmtLen, furnHalf, getHandles, ground, histBtns, hitTest, hitTol, misuraArredo, mutate, nuovaApertura, obstacleFaces, opGaps, opt, pushUndo, revealSel, rightAngle, selItem, selectStacked, setEditing, setLevel, setSel, setTool, snapLines, splitRail, tolPx, validateSel, wallGaps };
+export { GRID, annullaPosa, attorno, giraAnteprima, posaAnteprima, scegliTipo, cambiaTipo, giaMio, spazioAttorno, LEVEL_TIPS, TIPS, buildDock, clearTxt, clearances, controllaPosto, deleteSel, duplicateSel, ditoSposta, editorDown, editorMove, editorUp, flash, fmtLen, furnHalf, getHandles, ground, histBtns, hitTest, hitTol, misuraArredo, mutate, nuovaApertura, obstacleFaces, opGaps, opt, pushUndo, revealSel, rightAngle, selItem, selectStacked, setEditing, setLevel, setSel, setTool, snapLines, splitRail, tieniSchienale, tolPx, validateSel, wallGaps };

@@ -618,7 +618,8 @@ $('ghForget').addEventListener('click', () => {
 /* una copia senza prezzi, negozi e link, da dare a chi non deve vederli */
 function senzaPrezzi(p){
   const q = JSON.parse(JSON.stringify(p));
-  [q.furniture].concat(q.variants.map(v => v.furniture || [])).forEach(l => l.forEach(f => { delete f.pr; delete f.shop; delete f.url; }));
+  [q.furniture].concat(q.variants.map(v => v.furniture || [])).forEach(l => l.forEach(f => [f].concat(f.alt || []).forEach(a => { delete a.pr; delete a.shop; delete a.url; })));
+  q.floors.forEach(f => { delete f.bud; });
   return q;
 }
 async function downloadHtml(){
