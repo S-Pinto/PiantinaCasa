@@ -16,7 +16,8 @@ import { RUNK, SYS } from './catalogo-impianti.js';
 import { buildRunCatalog, buildSysCatalog, runKind, setCatLayer, sysProps, sysType } from './impianti.js';
 import { buildGroupPanel, comeLaStanza, indietroPareti, nomiLati, trattiCard, wallGroupLinks } from './gruppi.js';
 import { spesaSum } from './spesa.js';
-import { eur } from './elenchi.js';
+import { eur, nomeArredo } from './elenchi.js';
+import { confrontoCard } from './confronto.js';
 import { figuraGrande, miniTipo } from './miniature.js';
 import { aggiorna, altezza, narrowUI } from './pannello.js';
 
@@ -365,7 +366,7 @@ function refreshProps(){
     if (r.pts.length > 2) acts.append(btn('Separa i tratti', splitRail));
     acts.append(btn('Duplica', duplicateSel), btn('Elimina', deleteSel, 'danger'));
   } else if (it.type === 'furn'){
-    const f = it.obj; title.textContent = FURN[f.type].n;
+    const f = it.obj; title.textContent = nomeArredo(f);
     stackPicker(f);
     const nonSta = scontri(st.plan, f);
     if (nonSta.length) title.dataset.nonsta = '1';      /* con la scheda ridotta (telefono) resta scritto nel titolo */
@@ -377,7 +378,8 @@ function refreshProps(){
     const attorno = spazioAttorno(f);
     if (attorno) add(note('Spazio attorno: ' + attorno.replace(/ {3}/g, ', ') + '.'));
     const d = FURN[f.type];
-    if (d.fin) finitureCucina(f, d, add);
+    if (d.fin){ const i = propsEl.childElementCount; finitureCucina(f, d, add); if (propsEl.children[i]) propsEl.children[i].id = 'pcolore'; }
+    confrontoCard(f, add);
     buyFields(f, add);
     /* rotazione: i quattro versi con un tocco; gli angoli storti (dal cerchio) si correggono a mano */
     add(section('Rotazione'));
@@ -388,18 +390,22 @@ function refreshProps(){
     });
     add(rs);
     if (!rightAngle(f.rot)) add(fld('Angolo (°)', numIn(f.rot, 5, 0, v => mutate(() => { f.rot = ((v % 360) + 360) % 360; }))));
-    add(section('Tipo'));
-    const simili = Object.keys(FURN).filter(k => k === f.type || FURN[k].cat === d.cat && !SOLO_CERCA.has(k)).sort((a, b) => FURN[a].n.localeCompare(FURN[b].n, 'it'));
-    const tipo = selIn(simili.map(k => [k, FURN[k].n]), f.type, v => cambiaTipo(f, v)); tipo.setAttribute('aria-label', 'Cambia tipo di arredo'); add(tipo);
+    add(titolo('ptipo', 'Tipo'));
+    const simili = Object.keys(FURN).filter(k => k === f.type || FURN[k].cat === d.cat && !SOLO_CERCA.has(k)).sort((a, b) => (b === f.type ? 1 : 0) - (a === f.type ? 1 : 0) || FURN[a].n.localeCompare(FURN[b].n, 'it'));
+    add(tipi(f, simili));
     furnOptFields(f, d, add);
     if (!d.fin){
-      add(section(d.n1 ? 'Colore ' + d.n1 : 'Colore'));
+      add(titolo('pcolore', d.n1 ? 'Colore ' + d.n1 : 'Colore'));
       add(colorRow(f.col, v => mutate(() => { f.col = v || undefined; }), true));
     }
     if (d.c2 && !d.fin){
       add(section('Colore ' + d.n2));
       add(colorRow(f.col2, v => mutate(() => { f.col2 = v || undefined; }), true));
     }
+    /* sul telefono la scheda si apre bassa: le tre cose che si cambiano di più stanno già lì, e portano al punto giusto */
+    const presto = el('div', 'acts presto');
+    presto.append(btn('Sostituisci', () => { tuttiTipi = f.id; refreshProps(); vaiA('ptipo'); }), btn('Colore', () => vaiA('pcolore')), btn('Prezzo', () => vaiA('pprezzo', true)));
+    actsEl.append(presto);
     acts.append(btn('Ruota 90°', () => { mutate(() => { f.rot = (f.rot + 90) % 360; }); controllaPosto(); }), btn('Duplica', duplicateSel), btn('Elimina', deleteSel, 'danger'));
   } else if (it.type === 'sys' || it.type === 'run'){
     sysProps(it, add, acts, title);
@@ -410,6 +416,28 @@ function refreshProps(){
     acts.append(btn('Duplica', duplicateSel), btn('Elimina', deleteSel, 'danger'));
   }
   actsEl.appendChild(acts);
+}
+const titolo = (id, t) => { const s = section(t); s.id = id; return s; };
+/* apre la scheda con quella parte in cima; per il prezzo tutta aperta, perché sotto arriva la tastiera */
+function vaiA(id, scrivi){
+  const e = $(id); if (!e) return;
+  altezza(scrivi ? 'pieno' : 'meta');
+  propsEl.scrollTop += e.getBoundingClientRect().top - propsEl.getBoundingClientRect().top - 4;
+  if (scrivi){ const i = e.nextElementSibling && e.nextElementSibling.querySelector('input'); if (i) i.focus({ preventScroll:true }); }
+}
+/* i tipi simili con la figura, come nel catalogo: i primi, e tutti con un tocco */
+let tuttiTipi = '';
+const POCHI = 6;
+function tipi(f, simili){
+  const box = el('div'), g = el('div', 'griglia'), tutti = tuttiTipi === f.id || simili.length <= POCHI + 1;
+  g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Cambia tipo di arredo');
+  (tutti ? simili : simili.slice(0, POCHI)).forEach(k => {
+    const b = el('button', 'cat'); b.type = 'button'; b.append(miniTipo(k), el('span', null, FURN[k].n)); b.setAttribute('aria-pressed', String(k === f.type));
+    b.addEventListener('click', () => cambiaTipo(f, k)); g.append(b);
+  });
+  box.append(g);
+  if (!tutti){ const b = btn('Mostra tutti (' + simili.length + ')', () => { tuttiTipi = f.id; box.replaceWith(tipi(f, simili)); }, 'largo'); b.style.marginTop = '8px'; box.append(b); }
+  return box;
 }
 /* un gruppo di pulsanti di cui uno è premuto */
 function scelta(voci, val, fn){
@@ -501,11 +529,13 @@ function finitureCucina(f, d, add){
 }
 /* Acquisto: prezzo, negozio e link del prodotto, per la lista della spesa di ogni versione */
 function buyFields(f, add){
-  add(section('Acquisto'));
+  add(titolo('pprezzo', 'Acquisto'));
   const pr = document.createElement('input'), scritto = () => f.pr > 0 ? f.pr.toLocaleString('it-IT', { useGrouping:'always', maximumFractionDigits:2 }) : ''; numerico(pr);
   pr.placeholder = 'da trovare'; pr.value = scritto();
   pr.addEventListener('change', () => { const v = prezzo(pr.value); if (pr.value.trim() && !isFinite(v)){ pr.value = scritto(); return; } mutate(() => { f.pr = isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : undefined; }); });
   add(fld('Prezzo (€)', pr));
+  const nm = txtIn(f.nome || '', v => mutate(() => { f.nome = v || undefined; })); nm.placeholder = 'es. Kivik';
+  add(fld('Nome del prodotto', nm));
   const sh = txtIn(f.shop || '', v => mutate(() => { f.shop = v || undefined; }));
   sh.placeholder = 'es. IKEA, Maisons du Monde…';
   add(fld('Negozio', sh));
@@ -539,7 +569,7 @@ function stackPicker(f){
   stackEl.appendChild(el('span', 'sl0', 'Uno sull’altro:'));
   ids.forEach(id => {
     const o = st.plan.furniture.find(q => q.id === id);
-    const b = el('button', 'chip', FURN[o.type].n); b.type = 'button'; b.setAttribute('aria-pressed', String(id === f.id));
+    const b = el('button', 'chip', nomeArredo(o)); b.type = 'button'; b.setAttribute('aria-pressed', String(id === f.id));
     b.addEventListener('click', () => { if (id !== f.id) selectStacked(id); });
     stackEl.appendChild(b);
   });

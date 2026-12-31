@@ -162,6 +162,10 @@ const STATI = [
     await p.evaluate(async () => { const m = await import('./src/core.js'); const f = m.st.plan.furniture.find(x => x.type === 'divano') || m.st.plan.furniture[0];
       const ed = await import('./src/editor.js'); ed.setSel({ type:'furn', id:f.id }); });
     await p.waitForTimeout(600); }],
+  ['confronto-mobili', async p => { await area(p, 'arreda'); await ferma(p, 400);
+    await p.evaluate(async () => { const st = window.__piantina, ed = await import('./src/editor.js'), f = st.plan.furniture.find(x => x.type === 'divano') || st.plan.furniture[0]; ed.setSel({ type:'furn', id:f.id });
+      ed.mutate(() => { f.pr = 1299; f.nome = 'Divano componibile con chaise longue'; f.shop = 'Maisons du Monde'; }); }); await pieno(p);
+    for (let i = 0; i < 2; i++){ await p.evaluate(() => [...document.querySelectorAll('#props button')].find(b => /Confronta con|Aggiungi un altro/.test(b.textContent)).click()); await p.waitForTimeout(300); } }],
   ['arreda-3d-scelto', async p => { await scheda(p); await clic(p, '#rcarreda'); await ferma(p, 600);
     await p.evaluate(async () => { const { st } = await import('./src/core.js'), { furnIn } = await import('./src/casa.js'), ed = await import('./src/editor.js'); ed.setSel({ type:'furn', id:furnIn(st.plan.floors.find(q => q.id === st.stanza))[0].id }); });
     await p.waitForTimeout(600); }],

@@ -52,7 +52,9 @@ export interface Muro {
 export interface Colonna { id: string; x0: number; x1: number; y0: number; y1: number; col?: string; tx?: string }
 
 /** stanza o zona di pavimento: poligono in px */
-export interface Pavimento { id: string; name: string; m: string; col?: string; pts: [number, number][] }
+export interface Pavimento { id: string; name: string; m: string; col?: string; pts: [number, number][];
+  /** quanto si vuole spendere per arredarla, in euro: vale per tutte le versioni */
+  bud?: number }
 
 export interface Parapetto {
   id: string; kind: 'rail' | 'glazed' | 'fence'; pts: [number, number][];
@@ -76,7 +78,13 @@ export interface Arredo {
   o?: Record<string, string>;
   /** lista della spesa: prezzo in euro, negozio, link, già comprato */
   pr?: number; shop?: string; url?: string; own?: 1;
+  /** nome del prodotto, se diverso da quello del catalogo */
+  nome?: string;
+  /** più candidati per lo stesso posto (alternative.js): quale è montato (assente = '0', quello di partenza) e gli altri */
+  cid?: string; alt?: Alternativa[];
 }
+/** un candidato non montato: tutto quello che cambia, tranne la posizione */
+export type Alternativa = Omit<Arredo, 'x' | 'y' | 'rot' | 'cid' | 'alt'>;
 
 /** punto degli impianti (presa, interruttore, scarico, sensore…), chiave del catalogo SYS */
 export interface PuntoImpianto { id: string; t: string; x: number; y: number; z: number; rot: number; circ?: string }

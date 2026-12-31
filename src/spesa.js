@@ -17,10 +17,27 @@ import { registra } from './pannello.js';
 
 function varFurn(v){ return v.id === st.plan.active ? st.plan.furniture : (v.furniture || []); }
 /* stanza di un arredo: il pavimento più piccolo che lo contiene, col nome che si legge in pianta */
-function spesaRoom(x, y){
+function pavimentoDi(x, y){
   let best = null, ba = Infinity;
   st.plan.floors.forEach(f => { if (f.name && pointInPoly(x, y, f.pts)){ const a = polyArea(f.pts); if (a < ba){ ba = a; best = f; } } });
-  return best ? nomeDi(best) : 'Fuori casa';
+  return best;
+}
+/* ---------- budget di una stanza ----------
+   Sta nel pavimento della stanza (bud), quindi vale per tutte le versioni: si confrontano con lo stesso metro. */
+const speso = f => daComprare(st.plan.furniture.filter(o => pavimentoDi(o.x, o.y) === f));
+function budgetTxt(f){
+  if (!(f.bud > 0)) return '';
+  const s = speso(f), r = f.bud - s;
+  return eur(s) + ' su ' + eur(f.bud) + (r >= 0 ? ', restano ' + eur(r) : ', ' + eur(-r) + ' in più');
+}
+function rigaBudget(f){
+  const d = el('label', 'budget'), i = document.createElement('input'), t = el('span'), barra = el('i'), scritto = () => f.bud > 0 ? f.bud.toLocaleString('it-IT', { useGrouping:'always' }) : '';
+  numerico(i); i.placeholder = 'Budget'; i.value = scritto(); i.setAttribute('aria-label', 'Budget per ' + nomeDi(f));
+  const dillo = () => { const s = speso(f); t.textContent = budgetTxt(f) || 'Quanto vuoi spendere qui?'; d.dataset.oltre = f.bud > 0 && s > f.bud ? '1' : '0'; barra.hidden = !(f.bud > 0); barra.style.setProperty('--q', String(f.bud > 0 ? Math.min(1, s / f.bud) : 0)); };
+  i.addEventListener('change', () => { const v = prezzo(i.value); if (i.value.trim() && !(v >= 0)){ i.value = scritto(); return; }
+    const id = f.id, pulita = visto === st.rev; mutate(() => { st.plan.floors.find(q => q.id === id).bud = v > 0 ? Math.round(v) : undefined; }); i.value = scritto(); if (pulita) visto = st.rev; totali(); });
+  const w = el('span', 'pz'); w.append(i, el('span', null, '€')); d.append(t, w, barra); dillo(); parti.budget.push(dillo);
+  return d;
 }
 /* riepilogo di una versione: totale da comprare, arredi senza prezzo, già presenti */
 function spesaSum(v){
@@ -30,13 +47,13 @@ function spesaSum(v){
   return { tot, priced, buy, own, n:list.length };
 }
 function spesaRows(v){
-  const rooms = {};
+  const rooms = {}, piani = {};
   varFurn(v).forEach(f => {
-    const r = spesaRoom(f.x, f.y);
+    const p = pavimentoDi(f.x, f.y), r = p ? nomeDi(p) : 'Fuori casa'; if (p) piani[r] = p;
     (rooms[r] || (rooms[r] = [])).push(f);
   });
   return Object.keys(rooms).sort((a, b) => a === 'Fuori casa' ? 1 : b === 'Fuori casa' ? -1 : a.localeCompare(b, 'it'))
-    .map(r => ({ room:r, items:rooms[r] }));
+    .map(r => ({ room:r, items:rooms[r], piano:piani[r] }));
 }
 function shopTotals(v){
   const m = {};
@@ -76,7 +93,7 @@ function rigaSpesa(g){
     let testo = scritto(f.pr);
     numerico(i); i.placeholder = 'Prezzo'; i.value = testo; i.dataset.k = k; i.enterKeyHint = 'next';
     /* Invio: al prezzo della riga dopo */
-    i.addEventListener('keydown', e => { if (e.key !== 'Enter') return; const l = [...$('spesabody').querySelectorAll('.pz input')], p = /** @type {HTMLElement} */ (l[l.indexOf(i) + 1]); if (p) p.focus(); });
+    i.addEventListener('keydown', e => { if (e.key !== 'Enter') return; const l = [...$('spesabody').querySelectorAll('.pz input[data-k]')], p = /** @type {HTMLElement} */ (l[l.indexOf(i) + 1]); if (p) p.focus(); });
     i.setAttribute('aria-label', 'Prezzo di ' + itemName(f) + (g.length > 1 ? ', al pezzo' : ''));
     i.addEventListener('change', () => {
       const v = prezzo(i.value); if (i.value.trim() && !(v >= 0)){ i.value = testo; return; }
@@ -111,6 +128,7 @@ function totali(){
   const vars = st.plan.variants, v = versione(), s = spesaSum(v);
   $('spesat').textContent = s.tot ? eur(s.tot) : 'Spesa';
   $('spesasub').textContent = (vars.length > 1 ? 'Versione «' + v.name + '», ' : '') + (s.n ? sumTxt(s) : 'nessun arredo');
+  parti.budget.forEach(fn => fn());
   parti.versioni.forEach(([id, e]) => { const q = spesaSum(vars.find(x => x.id === id)); e.textContent = q.tot ? eur(q.tot) : 'Senza prezzi'; });
   parti.stanze.forEach(([ids, e]) => {
     const l = st.plan.furniture.filter(f => ids.has(f.id)), sub = daComprare(l); e.textContent = sub ? eur(sub) : quanti(l.length); });
@@ -124,7 +142,7 @@ function renderSpesa(){
   const body = $('spesabody'), scroll = body.parentElement.scrollTop, fuoco = document.activeElement instanceof HTMLInputElement && body.contains(document.activeElement) ? document.activeElement.dataset.k : '';
   body.textContent = '';
   const vars = st.plan.variants, v = versione(), rank = g => ordine.has(g[0].id) ? ordine.get(g[0].id) : 1e6;
-  parti = { versioni:[], stanze:[], negozi:el('div') };
+  parti = { versioni:[], stanze:[], budget:[], negozi:el('div') };
   /* le versioni con il loro costo: un tocco cambia quella attiva, qui e in tutta l'app */
   if (vars.length > 1){
     const r = el('div', 'rcvars');
@@ -137,7 +155,8 @@ function renderSpesa(){
   spesaRows(v).forEach(g => {
     const h = el('h3', 'spst'), e = el('b'); h.append(el('span', null, g.room), e); parti.stanze.push([new Set(g.items.map(f => f.id)), e]);
     const ul = el('ul', 'righe'); gruppi(g.items).map((x, i) => ({ x, i })).sort((a, b) => rank(a.x) - rank(b.x) || a.i - b.i).forEach(({ x }) => ul.append(rigaSpesa(x)));
-    body.append(h, ul);
+    body.append(h); if (g.piano && !st.viewOnlyFile) body.append(rigaBudget(g.piano));
+    body.append(ul);
   });
   body.append(parti.negozi);
   totali();
@@ -186,4 +205,4 @@ $('spesacsv').addEventListener('click', () => {
   document.body.appendChild(a); a.click(); a.remove();
 });
 
-export { spesaFrame, spesaSum };
+export { budgetTxt, spesaFrame, spesaSum };

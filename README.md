@@ -5,11 +5,11 @@ Piantina 3D dell’appartamento di Via Verona: vista in prospettiva, pianta dall
 ## Le quattro aree
 
 - **Casa**: si guarda. Vista in 3D, pianta o passeggiata; l'elenco delle stanze, e per ognuna una scheda con gli arredi di ogni versione. Accanto alla vista: **Luce** (ora, stagione, mappa del sole), **Misure**, **Mostra** (nomi, arredi, pareti basse, tetto, quartiere, modellino bianco, impianti, immagine da salvare).
-- **Arreda**: si scelgono e si spostano i mobili, stanza per stanza, con il catalogo a miniature 3D. Scelta una stanza si lavora **in 3D** (o **Dall’alto**): i muri verso chi guarda si abbassano, il mobile nuovo si vede prima di posarlo e si aggancia a quello con cui sta (comodino e letto, sedia e tavolo, tavolino e divano, TV in asse con il divano, lampadario sul tavolo). **Aggancio** o il tasto Alt lo staccano. Nella scheda di un mobile di cucina si scelgono materiale e colore di ante, piano e lavello, con maniglie o gola, zoccolo e rubinetto, e con un tocco si portano su tutti i pensili o su tutta la cucina. La scheda di un arredo dice se ci sta (muri, pilastri, porte da aprire, altri mobili) e quanto spazio resta attorno. **Foglio per il negozio** fa una pagina da stampare con la stanza quotata e le misure degli arredi.
-- **Spesa**: gli arredi da comprare, con il prezzo da scrivere nella riga e il totale di ogni versione.
+- **Arreda**: si scelgono e si spostano i mobili, stanza per stanza, con il catalogo a miniature 3D. Scelta una stanza si lavora **in 3D** (o **Dall’alto**): i muri verso chi guarda si abbassano, il mobile nuovo si vede prima di posarlo e si aggancia a quello con cui sta (comodino e letto, sedia e tavolo, tavolino e divano, TV in asse con il divano, lampadario sul tavolo). **Aggancio** o il tasto Alt lo staccano. Nella scheda di un mobile di cucina si scelgono materiale e colore di ante, piano e lavello, con maniglie o gola, zoccolo e rubinetto, e con un tocco si portano su tutti i pensili o su tutta la cucina. Con **Confronta con un altro** si provano fino a sei mobili nello stesso punto, ognuno con tipo, misure, nome e prezzo suoi, e si passa dall'uno all'altro con un tocco (i pezzi uguali, come sei sedie, cambiano insieme). La scheda di un arredo dice se ci sta (muri, pilastri, porte da aprire, altri mobili) e quanto spazio resta attorno. **Foglio per il negozio** fa una pagina da stampare con la stanza quotata e le misure degli arredi.
+- **Spesa**: gli arredi da comprare, con il prezzo da scrivere nella riga, il totale di ogni versione e un budget per ogni stanza, uguale per tutte le versioni.
 - **Progetta**: muri, porte e finestre, pavimenti, impianti. Un muro che passa da un ambiente all'altro (dal corridoio al balcone) si modifica un tratto alla volta: nella sua scheda, **Tratti del muro**; con **Dividi** lo si taglia dove si vuole. **Colora pareti** (anche da **Pareti** nella scheda di una stanza) cambia insieme tutte le pareti della stanza, in 3D; toccandone una cambia solo quella, e con **Aggiungi o togli pareti** si decide quali ne fanno parte.
 
-In alto: annulla e ripeti, stato del salvataggio, versione di arredo (con il confronto affiancato) e **Impostazioni** (dispositivi collegati, file da inviare, copie, e in *Avanzate* qualità grafica, nord e prova di velocità). Il pannello è uno solo: a destra sul computer, un foglio che si tira su dal basso sul telefono.
+In alto: annulla e ripeti, stato del salvataggio, versione di arredo (con il confronto affiancato) e **Impostazioni** (dispositivi collegati, file da inviare, copie, **Torna a com'era** con i salvataggi precedenti, e in *Avanzate* qualità grafica, nord e prova di velocità). Il pannello è uno solo: a destra sul computer, un foglio che si tira su dal basso sul telefono.
 
 ## Come aprirla
 
@@ -92,6 +92,7 @@ index.html          la pagina: interfaccia (dentro un <template>) e mappa degli 
 manifest.webmanifest, sw.js, icons/   app installabile: nome, icone, copia offline
 css/style.css       lo stile
 data/plan.json      il modello della casa (muri, aperture, pavimenti, parapetti, nomi, arredi, versioni, impianti)
+data/modifiche.json le modifiche salvate dall'app, rispetto a plan.json
 src/                il codice, in moduli ES (JavaScript controllato da TypeScript)
 test/               test veloci della logica (Vitest)
 tools/              prova e collaudo nel browser, preparazione delle texture (texture.py)
@@ -113,6 +114,7 @@ tsconfig.json       controllo dei tipi
 | `colori.js` | colori pronti e il loro nome |
 | `foglio.js` | foglio per il negozio: una stanza quotata, da stampare |
 | `model.js` | il modello dati: normalizzazione, versioni di arredo, formato di `plan.json` |
+| `delta.js` | le sole modifiche da salvare online, e la casa che ne viene fuori |
 | `build.js` | costruzione della scena 3D dal modello, collisioni |
 | `views.js` | tema, camera, modalità Prospettiva / Pianta / Passeggiata |
 | `walk.js` | passeggiata: joystick, tastiera, tocco per andare in un punto, minimappa |
@@ -127,6 +129,10 @@ tsconfig.json       controllo dei tipi
 | `casa.js` | elenco delle stanze, scheda di una stanza, bussola |
 | `arreda.js` | arredi della stanza scelta |
 | `vista3.js` | Arreda in 3D: vista della stanza, muri davanti bassi, cosa c’è sotto il puntatore |
+| `alternative.js` | più mobili candidati per lo stesso posto: i dati e lo scambio (geometria e interfaccia no, `test/alternative.test.js`) |
+| `confronto.js` | il confronto nella scheda di un arredo |
+| `posto.js` | riaprendo si torna nell'area e nella stanza dov'eri |
+| `ripristina.js` | «Torna a com'era»: l'elenco dei salvataggi precedenti |
 | `agganci.js` | i posti che un mobile offre a un altro (geometria pura, `test/agganci.test.js`) |
 | `porte.js` | porte, finestre e porte-finestre: telaio, ante, maniglie, vetri, tapparelle e persiane; come si aprono e la figura della scheda |
 | `quote.js` | contorno, distanze e anteprima del mobile su cui si lavora |
@@ -189,16 +195,25 @@ Ogni dispositivo legge da solo la piantina più recente direttamente da GitHub: 
 
 Per **salvare** da un dispositivo serve collegarlo, una volta sola: **Impostazioni → Collega questo dispositivo**, poi una chiave di GitHub (il link apre la pagina già compilata: basta scegliere il progetto *PiantinaCasa* e premere *Generate token*). Da lì in poi ogni modifica si salva da sola per tutti, qualche secondo dopo che hai smesso di modificare; se nel frattempo è cambiata altrove, le due versioni si uniscono. Gli altri dispositivi si collegano con **Collega un altro dispositivo**, che mostra un codice QR da inquadrare col telefono: niente chiave da ricopiare. Il codice contiene la chiave, quindi non va mostrato ad altri.
 
-Ogni salvataggio è un commit di `data/plan.json` su `main` (la prova automatica non riparte per questi). In locale la sincronizzazione automatica si accende con `localStorage.setItem('piantina-sync', '1')`.
+A ogni salvataggio parte **solo quello che è cambiato**, non tutta la casa (`src/delta.js`):
+
+- `data/plan.json` è la casa intera; `data/modifiche.json` contiene i pezzi diversi, con il codice git del `plan.json` da cui partono. La casa di adesso è la somma dei due.
+- Quando le modifiche superano 16.000 caratteri, chi salva riscrive prima `plan.json` con la casa com'è già online e poi manda le sue. Se si ferma a metà non cambia niente per nessuno.
+- Se `plan.json` viene cambiato dal progetto, le modifiche salvate prima si uniscono da sole; sullo stesso campo vale `plan.json`.
+- L'invio che parte mentre l'app si chiude può pesare al massimo 64 KB: contano solo le modifiche, non quanto è grande la casa.
+
+**Prima di cambiare `data/plan.json` a mano o dal codice**: `npm run piantina` ci porta dentro le modifiche salvate dall'app e svuota `modifiche.json`. Se poi `modifiche.json` va in conflitto con `main`, si tiene quello di `main` e si rilancia il comando.
+
+Ogni salvataggio è un commit su `main` (la prova automatica non riparte per questi). In locale la sincronizzazione automatica si accende con `localStorage.setItem('piantina-sync', '1')`.
 
 ### Far vedere la casa a chi non la modifica
 
 **Impostazioni → Crea un link da mandare**: chi lo riceve lo apre col telefono e guarda, senza collegare niente e senza poter cambiare nulla. Il link non contiene mai la chiave di GitHub.
 
 - Se quello che vedi è già sul sito (dispositivo collegato), il link è corto (`#guarda`) e mostra sempre la casa aggiornata: chi guarda controlla le novità ogni cinque minuti.
-- Se le modifiche sono solo su questo dispositivo, la casa com'è in quel momento viaggia dentro il link (`#guarda&casa=…`): solo le righe diverse da `data/plan.json`, compresse, con il codice git del file da cui partono. Vedi `src/link.js`.
+- Se le modifiche sono solo su questo dispositivo, la casa com'è in quel momento viaggia dentro il link (`#guarda&casa=…`): solo i pezzi diversi dalla casa online, compressi, con il codice git da cui ritrovarla. Vedi `src/link.js`.
 
-Prezzi e negozi non si vedono, a meno di spuntare la casella. Nel link con la casa dentro vengono proprio tolti; quelli salvati in `data/plan.json` restano comunque leggibili nel progetto, che è pubblico.
+Prezzi e negozi non si vedono, a meno di spuntare la casella. Nel link con la casa dentro vengono proprio tolti; quelli salvati in `data/plan.json` e `data/modifiche.json` restano comunque leggibili nel progetto, che è pubblico.
 
 ### Lista della spesa
 
@@ -206,7 +221,7 @@ Ogni arredo ha, nella sua riga in **Spesa** e nella scheda in **Arreda**, prezzo
 
 ### Il modello della casa
 
-`data/plan.json` è quello che vede chi apre il sito. Le modifiche fatte nell’editor restano salvate nel browser e, sui dispositivi collegati, finiscono da sole in `data/plan.json` (vedi sopra). In alternativa **Impostazioni → Scarica una copia** crea il file da mettere al posto di `data/plan.json`. Il formato è lo stesso, con un elemento per riga, così le differenze in git sono leggibili.
+`data/plan.json`, più le modifiche in `data/modifiche.json`, è quello che vede chi apre il sito. Le modifiche fatte nell’editor restano salvate nel browser e, sui dispositivi collegati, finiscono da sole in `data/modifiche.json` (vedi sopra). In alternativa **Impostazioni → Scarica una copia** crea il file da mettere al posto di `data/plan.json`; in quel caso `data/modifiche.json` torna a `{"v":1,"b":"","r":[]}`. Il formato è lo stesso, con un elemento per riga, così le differenze in git sono leggibili.
 
 Coordinate in pixel della piantina originale: x verso destra (est), y verso il basso (sud), 1 px = 4 cm.
 

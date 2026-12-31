@@ -2,7 +2,7 @@
 //
 // Due uscite dalla stessa sorgente:
 // - il sito (dist/): pagina, codice unito e ridotto in pochi file con l'impronta nel nome, three.js preso da npm.
-//   Accanto, così come sono: data/plan.json (la piantina che l'app salva su GitHub), icone, manifest e sw.js
+//   Accanto, così come sono: data/plan.json e data/modifiche.json (la piantina e le modifiche che l'app salva su GitHub), icone, manifest e sw.js
 //   con l'elenco dei file da tenere offline scritto qui.
 // - il file unico (dist/file/index.html, con --mode file): tutto dentro un solo HTML, three.js compreso, senza
 //   la piantina. «Scarica il file HTML» lo prende e ci mette dentro la piantina (vedi buildHtml in src/storage.js).
@@ -18,7 +18,7 @@ import crypto from 'node:crypto';
 import { defineConfig } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
-const STATICI = ['data/plan.json', 'manifest.webmanifest', 'icons', 'textures'];
+const STATICI = ['data/plan.json', 'data/modifiche.json', 'manifest.webmanifest', 'icons', 'textures'];
 
 /* toglie la mappa degli import (three.js e il QR dalla CDN): nel sito costruito sono già nel codice */
 const senzaImportmap = () => ({
@@ -42,7 +42,7 @@ const fileStatici = () => {
       for (const f of STATICI) fs.cpSync(f, path.join(out, f), { recursive:true });
       const costruiti = Object.keys(bundle).filter(f => !f.endsWith('.map'));
       const icone = fs.readdirSync('icons').map(f => 'icons/' + f);
-      const shell = ['./', ...costruiti.filter(f => f !== 'index.html'), 'data/plan.json', 'manifest.webmanifest', ...icone];
+      const shell = ['./', ...costruiti.filter(f => f !== 'index.html'), 'data/plan.json', 'data/modifiche.json', 'manifest.webmanifest', ...icone];
       /* il nome della copia cambia quando cambia il codice (non quando cambia solo la piantina):
          così il service worker nuovo butta via i file vecchi con l'impronta superata */
       const impronta = crypto.createHash('sha1').update(costruiti.sort().join('|')).digest('hex').slice(0, 10);

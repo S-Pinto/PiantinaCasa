@@ -197,6 +197,8 @@ button.riga:hover b{ color:var(--persiana); }
 .swb[aria-pressed="true"]{ outline:3px solid var(--persiana); outline-offset:2px; }
 .swb.custom{ background:conic-gradient(#e33,#ec3,#3c5,#3ce,#33e,#c3e,#e33); }
 .swb.custom input{ position:absolute; inset:-6px; width:56px; height:56px; opacity:0; cursor:pointer; }
+.alt .riga{ gap:8px; } .alt .mini{ width:52px; height:39px; } .lettera{ flex:none; width:16px; font-style:normal; font-weight:600; color:var(--tinta2); } .male{ color:var(--minio); font-weight:600; }
+.alt .rt b{ overflow-wrap:anywhere; } .presto{ display:none; }
 .tex,.griglia{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .tx{ position:relative; min-height:64px; border:1px solid var(--filo); border-radius:4px; background-size:cover; background-position:center; overflow:hidden; }
 .tx span{ position:absolute; left:0; right:0; bottom:0; padding:3px 4px; font-size:12px; font-weight:600; color:#fff; background:#16201bcc; text-align:center; line-height:1.15; }
@@ -234,6 +236,9 @@ body[data-dragging="1"] .hint{ opacity:0; }
 .pz{ display:flex; align-items:center; gap:6px; color:var(--tinta2); white-space:nowrap; }
 .pz input{ width:88px !important; text-align:right; font-weight:600; color:var(--tinta); }
 .pz.gia{ font-weight:500; color:var(--persiana); }
+.budget{ display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px 10px; margin:-4px 0 10px; font-size:13px; color:var(--tinta2); }
+.budget > i{ grid-column:1/-1; height:4px; border-radius:2px; background:linear-gradient(var(--persiana),var(--persiana)) no-repeat 0/calc(var(--q)*100%) 100% var(--filo); }
+.budget[data-oltre="1"] > span:first-child{ color:var(--minio); font-weight:600; } .budget[data-oltre="1"] > i{ background:var(--minio); }
 .sp.own .riga b{ font-weight:500; color:var(--tinta2); }
 
 /* ---------- luce, mostra, misure, versioni ---------- */
@@ -373,6 +378,8 @@ body[data-dragging="1"] .hint{ opacity:0; }
   .rcard .prec .spacer,.rcard .torna span{ display:none; } .rcard .torna .largo{ display:none; } .rcard .torna .foglio{ display:block; width:22px; height:22px; } .rcard .torna{ width:44px; margin:0; padding:0; color:var(--tinta); justify-content:center; order:3; }
   .rcard .prec{ flex:none; }
   :is(#sheet,#arreda) .ptesta:has(> .prec:not([hidden])){ flex-direction:row; align-items:center; gap:0; } :is(#sheet,#arreda) .prec{ margin:0; } :is(#sheet,#arreda) .torna{ width:36px; padding:0; } :is(#sheet,#arreda) .torna span{ display:none; }
+  .pannello[data-h="basso"] .presto{ display:flex; } .pannello[data-h="basso"] .presto .btn{ background:var(--persiana-c); border-color:transparent; color:var(--persiana); font-weight:600; }
+  .pannello[data-h="basso"] #sacts .acts .btn{ flex:1 1 0; padding-left:6px; padding-right:6px; white-space:nowrap; }
   .pannello[data-h="basso"] #sacts{ border-top:0; padding-top:0; }
   .vista{ left:10px; right:10px; bottom:calc(var(--foglio) + 10px); max-width:none; justify-content:space-between; gap:6px; z-index:4; }
   .vista .seg button{ padding:0 9px; }

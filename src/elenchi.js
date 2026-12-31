@@ -5,7 +5,7 @@ import { miniatura } from './miniature.js';
 /* Le righe degli elenchi (stanze, arredi, spesa): miniatura, nome, dettaglio e valore a destra, tutte uguali. */
 
 const eur = v => v.toLocaleString('it-IT', { style:'currency', currency:'EUR', useGrouping:'always', maximumFractionDigits:v % 1 ? 2 : 0 });
-const nomeArredo = f => (FURN[f.type] && FURN[f.type].n) || f.type;
+const nomeArredo = f => f.nome || (FURN[f.type] && FURN[f.type].n) || f.type;
 const quanti = n => n === 0 ? 'nessun arredo' : n === 1 ? '1 arredo' : n + ' arredi';
 const cm = v => Math.round(v * 100);
 const misureTxt = f => cm(f.w) + ' × ' + cm(f.d) + ' cm';
@@ -16,7 +16,7 @@ const daComprare = list => list.reduce((a, f) => a + (!f.own && f.pr > 0 ? f.pr 
 /** arredi uguali (stesso modello, misure, colori e dati di acquisto) su una riga sola */
 function gruppi(list){
   const m = new Map();
-  list.forEach(f => { const k = JSON.stringify([f.type, f.w, f.d, f.h, f.col, f.col2, f.col3, f.o, f.pr, f.shop, f.url, f.own]); if (m.has(k)) m.get(k).push(f); else m.set(k, [f]); });
+  list.forEach(f => { const k = JSON.stringify([f.type, f.w, f.d, f.h, f.col, f.col2, f.col3, f.o, f.pr, f.shop, f.url, f.own, f.nome, f.cid, f.alt]); if (m.has(k)) m.get(k).push(f); else m.set(k, [f]); });
   return [...m.values()].sort((a, b) => (a[0].own ? 1 : 0) - (b[0].own ? 1 : 0) || daComprare(b) - daComprare(a) || nomeArredo(a[0]).localeCompare(nomeArredo(b[0]), 'it'));
 }
 /** una riga che si preme: { mini, nome, sotto, valore, nota, freccia, fn } */
