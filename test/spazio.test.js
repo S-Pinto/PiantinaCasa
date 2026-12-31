@@ -61,8 +61,8 @@ describe('misure e nomi della casa vera', () => {
   beforeAll(() => { st.plan = vera(); });
   test('dove il muro si interrompe non è muro, e non si pittura', () => {
     const rw = roomWalls(st.plan.floors.find(f => f.name === 'Soggiorno')), b = rw.walls.find(w => w.vuoto > 1);
-    expect(b.len).toBeCloseTo(5.88, 1); expect(b.vuoto).toBeCloseTo(2.2, 1); expect(b.buchi).toHaveLength(1); expect(b.muro + b.vuoto).toBeCloseTo(b.len, 5);
-    expect(rw.paint).toBeGreaterThan(50); expect(rw.paint).toBeLessThan(62);
+    expect(b.len).toBeCloseTo(6.24, 1); expect(b.vuoto).toBeCloseTo(2.39, 1); expect(b.buchi).toHaveLength(1); expect(b.muro + b.vuoto).toBeCloseTo(b.len, 5);
+    expect(rw.paint).toBeGreaterThan(50); expect(rw.paint).toBeLessThan(66);
   });
   test('le tre camere hanno tre nomi, le abbreviazioni diventano parole', () => {
     const nomi = st.plan.labels.filter(l => !l.g).map(l => nomeStanza(l, st.plan.floors.find(f => l.x >= Math.min(...f.pts.map(p => p[0])) && l.x <= Math.max(...f.pts.map(p => p[0])) && l.y >= Math.min(...f.pts.map(p => p[1])) && l.y <= Math.max(...f.pts.map(p => p[1])))));

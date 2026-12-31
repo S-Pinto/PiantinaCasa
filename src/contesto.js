@@ -462,28 +462,29 @@ function streetName(text, x, z, rot, k){
 }
 
 function buildContext(){
-  /* piantina: x 62–675 px, y 38–352 px (balcone a sud fino a 352) */
-  const west = X(62), east = X(675), north = Z(97), south = Z(352), mid = Z(300);
+  /* sagoma della casa in px della piantina, da data/plan.json: assi dei muri est e ovest, filo esterno a nord, parapetto a sud.
+     Se si corregge la piantina vanno aggiornati anche qui (e in WELL, core.js) */
+  const west = X(52.9), east = X(679.3), north = Z(87.2), south = Z(357.2), mid = Z(300);
   /* la stecca è lunga circa 73 m (Google Earth): finisce prima dell’asilo e della curva di Via Mantova */
   const xW = west - 24, xE = east + 24;
   /* la stecca: 7 piani sotto l’attico, balconi continui su Via Mantova */
   const gap = [X(WELL.x0) - 0.1, X(WELL.x1) + 0.1];
   /* sul retro la facciata segue la casa (Google Earth): a filo sotto la veranda della cucina,
      rientra davanti alla stanza a ovest della veranda, poi torna avanti */
-  const nx0 = X(58), nx1 = X(132.5), nz = Z(136);
+  const nx0 = X(48.9), nx1 = X(121.1), nz = Z(130.2);
   block(xW, nx0, north, south, GROUND_Y, -0.42, { roof:false, north:true, loggia:true, casa:true, ends:[true, false] });
   block(nx0, nx1, nz, south, GROUND_Y, -0.42, { roof:false, north:true, loggia:true, casa:true });
   /* il balcone della camera sta in una rientranza (Google Earth): sotto di lui la facciata è a filo del parapetto,
      a est il corpo vicino sporge verso nord, a ovest l’ala sul retro sporge e poi si allarga verso est */
-  const bx0 = X(504), bx1 = X(671), bz = Z(99), pz = north - 1.6;
+  const bx0 = X(510.3), bx1 = X(667.4), bz = Z(92.6), pz = north - 1.6;
   block(nx1, bx0, north, south, GROUND_Y, -0.42, { roof:false, north:true, loggia:true, casa:true, gapN:gap });
   block(bx0, bx1, bz, south, GROUND_Y, -0.42, { roof:false, north:true, loggia:true, casa:true });
   block(bx1, xE, pz, south, GROUND_Y, -0.42, { roof:false, north:true, loggia:true, casa:true, ends:[false, true] });
-  block(X(297), X(396), Z(38), north, GROUND_Y, -0.42, { roof:false, south:false, gapS:gap });
+  block(X(293.8), X(403), Z(38), north, GROUND_Y, -0.42, { roof:false, south:false, gapS:gap });
   /* ala sul retro, perpendicolare, in asse con il vano scala (come da Google Earth): il suo tetto
      arriva al piano dell’attico, così dietro la casa non resta nessuna fessura */
   /* parte dal lato ovest del vano scala e va verso est: la vetrata della cucina guarda nel vuoto */
-  const wx0 = X(297) - 0.2, wx1 = X(504), wz0 = north - 30;     /* accanto al balcone finisce dove comincia il balcone */
+  const wx0 = X(293.8) - 0.2, wx1 = X(510.3), wz0 = north - 30;     /* accanto al balcone finisce dove comincia il balcone */
   const wjx = wx1 + 2.4, wjz = bz - 2.0;                           /* più a nord si allarga verso est */
   block(wx0, wx1, wz0, north, GROUND_Y, -0.04, { south:false, roof:false, gapS:gap });
   block(wx1 - 0.01, wjx, wz0, wjz, GROUND_Y, -0.04, { south:false, roof:false });
@@ -502,7 +503,7 @@ function buildContext(){
   });
   /* copertura attorno all’attico: tetto piano a quadrotti, muretto e volumi tecnici, nessun altro appartamento */
   /* solaio dell’ultimo piano (con il vano scala), bucato dove scende la scala condominiale */
-  ctxG.add(holedSlab([[xW, north], [nx0, north], [nx0, nz], [nx1, nz], [nx1, north], [X(297), north], [X(297), Z(38)], [X(396), Z(38)], [X(396), north], [bx0, north], [bx0, bz], [bx1, bz], [bx1, pz], [xE, pz], [xE, south + 0.1], [xW, south + 0.1]],
+  ctxG.add(holedSlab([[xW, north], [nx0, north], [nx0, nz], [nx1, nz], [nx1, north], [X(293.8), north], [X(293.8), Z(38)], [X(403), Z(38)], [X(403), north], [bx0, north], [bx0, bz], [bx1, bz], [bx1, pz], [xE, pz], [xE, south + 0.1], [xW, south + 0.1]],
     -0.44, -0.04, new THREE.MeshStandardMaterial({ color:'#d9d7d2', roughness:.9 })));
   /* quadrotti su tutta la copertura, anche sulla striscia dietro la casa */
   {

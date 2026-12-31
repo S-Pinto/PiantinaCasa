@@ -60,10 +60,11 @@ function buildRoof(){
     roofBoxAt(X(x0), X(x1), Z(y0), Z(y1), H, H + SLAB + PARAPET, ceilMat);
   });
   /* il vano scala e l’ascensore salgono oltre il tetto */
-  roofBoxAt(X(297.5), X(395.5), Z(38), Z(168), H, H + SLAB + 2.4, ceilMat);
-  const cw = (395.5 - 297.5) * S + 0.3, cd = (168 - 38) * S + 0.3;
+  const vx0 = 294.3, vx1 = 402.5, vy0 = 38, vy1 = 167.1;      /* px della piantina, come il pavimento «Vano scale» */
+  roofBoxAt(X(vx0), X(vx1), Z(vy0), Z(vy1), H, H + SLAB + 2.4, ceilMat);
+  const cw = (vx1 - vx0) * S + 0.3, cd = (vy1 - vy0) * S + 0.3;
   const cap = new THREE.Mesh(new THREE.PlaneGeometry(cw, cd), roofMatFor(cw, cd));
-  cap.rotation.x = -Math.PI / 2; cap.position.set(X((297.5 + 395.5) / 2), H + SLAB + 2.41, Z((38 + 168) / 2));
+  cap.rotation.x = -Math.PI / 2; cap.position.set(X((vx0 + vx1) / 2), H + SLAB + 2.41, Z((vy0 + vy1) / 2));
   roofG.add(cap);
   mergeStatic(roofG);
   st.shadowDirty = true;
