@@ -19,8 +19,8 @@ const corpo = (a, f) => a.c.isMaterial ? a.c : shade(a.base, f);
 
 /* ---- forme ---- */
 const rett = (w, d, r, s = 3) => contorno([[-w/2,-d/2,r],[w/2,-d/2,r],[w/2,d/2,r],[-w/2,d/2,r]], s);
-/* blocco imbottito con gli spigoli tondi: in pianta r, in basso r0, in alto r1 */
-const blocco = (g, m, w, d, h, x, y, z, r, r1 = r, r0 = .02, bomba = 0) => pezzo(g, giro(rett(w, d, r), stondo(0, h, r0, r1, 2), bomba ? { bomba } : {}), m, x, y, z);
+/* blocco imbottito con gli spigoli tondi: in pianta r, in basso r0, in alto r1. Il raggio in pianta deve superare il rientro in alto, o gli angoli si rivoltano */
+const blocco = (g, m, w, d, h, x, y, z, r, r1 = r, r0 = .02, bomba = 0) => pezzo(g, giro(rett(w, d, Math.max(r, r1 + .012)), stondo(0, h, r0, r1, 2), bomba ? { bomba } : {}), m, x, y, z);
 /* cuscino in piedi, gonfio davanti, appoggiato indietro di inc */
 const schienale = (g, m, w, h, t, x, y, z, inc, r = .1, bomba = .02) => { const q = pezzo(g, giro(rett(w, h, r), stondo(-t/2, t/2, t*.3, t*.4, 2), { bomba }).rotateX(INC).translate(0, h/2, 0), m, x, y, z); q.rotation.x = -inc; return q; };
 /* profilo disegnato di fianco ([z, y, raggio]) e portato in larghezza */
@@ -91,7 +91,7 @@ const SEDUTE = {
     blocco(g, m, W, D, H * .56, 0, .06, 0, .05, .02);
     /* sopra, cuscinetti trapuntati uno accanto all'altro */
     const n = Math.max(2, Math.round(W/.28)), k = Math.max(1, Math.round(D/.36)), a = W/n, b = D/k;
-    for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) pezzo(g, giro(rett(a - .003, b - .003, .035, 2), stondo(H*.56 + .05, H - .018, .008, .035, 2), { bomba:.018 }), m, -W/2 + a*(i+.5), 0, -D/2 + b*(j+.5)); } },
+    for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) pezzo(g, giro(rett(a - .003, b - .003, .046, 2), stondo(H*.56 + .05, H - .018, .008, .035, 2), { bomba:.018 }), m, -W/2 + a*(i+.5), 0, -D/2 + b*(j+.5)); } },
   sedia:{ n:'Sedia', cat:'Divani e sedute', w:.45, d:.45, h:.9, c:'#575c62', n1:'seduta', c2:'#1d1d1f', n2:'gambe', draw:(g,W,D,H,C,C2) => {
     /* seduta gonfia, schienale curvo un po' inclinato, gambe sottili aperte */
     const m = tessuto(C); gambe(g, W, D, .43, .011, .08, .03, C2); [-1, 1].forEach(s => rod(g, .009, [s*(W/2-.08),.425,-D/2+.08], [s*(W/2-.08),.425,D/2-.08], C2));
@@ -152,7 +152,7 @@ function biancheria(g, W, D, y, H, z, C, n, bianco = '#f4f0e8'){
   pezzo(g, giro(rett(W - .06, D - .08, .06), stondo(y, H, .03, .05, 2)), li, 0, 0, z);
   /* piumino: gonfio, con il bordo tondo che scende sui lati */
   pezzo(g, giro(rett(W + .03, L, .09, 4), [[.012,y+.05],[0,y+.06],[0,H-.03],[.02,H+.015],[.06,H+.034]], { bomba:.022 }), m, 0, 0, zc);
-  pezzo(g, giro(rett(W + .042, .27, .05), [[.01,H-.12],[0,H-.11],[0,H-.02],[.02,H+.03],[.05,H+.054]], { bomba:.006 }), li, 0, 0, zc - L/2 + .1);
+  pezzo(g, giro(rett(W + .042, .27, .065), [[.01,H-.12],[0,H-.11],[0,H-.02],[.02,H+.03],[.05,H+.054]], { bomba:.006 }), li, 0, 0, zc - L/2 + .1);
   const w = n > 1 ? (W - .12)/2 : Math.min(.68, W - .14), z0 = z - D/2;
   for (let i = 0; i < n; i++){ const x = n > 1 ? (i ? 1 : -1)*(w/2 + .02) : 0; pezzo(g, guanciale(w, .42, .17, 6), li, x, H + .15, z0 + .22).rotation.x = -1.02; }
 }
@@ -181,7 +181,7 @@ const LETTI = {
     pezzo(g, giro(rett(W - .07, L - .04, .07), stondo(.33, H + .02, .02, .05, 2)), li, 0, 0, zc);
     pezzo(g, giro(rett(W - .02, L * .7, .09, 4), [[.012,.36],[0,.37],[0,H],[.02,H+.05],[.06,H+.07]], { bomba:.018 }), li, 0, 0, D/2 - L*.35 - .008);
     /* plaid ai piedi, che scende sui due lati */
-    pezzo(g, giro(rett(W + .012, L * .33, .03, 2), [[.004,.33],[0,.34],[0,H+.005],[.022,H+.066],[.07,H+.084]], { bomba:.012 }), tessuto(C2), 0, 0, D/2 - L*.27);
+    pezzo(g, giro(rett(W + .012, L * .33, .03, 2), [[.004,.33],[0,.34],[0,H+.03],[.012,H+.078],[.026,H+.09]], { bomba:.016 }), tessuto(C2), 0, 0, D/2 - L*.27);
     const Ht = 1.05;
     if (o.tes === 'can') pezzo(g, giro(cannelli(W + .04, .16, Math.max(4, Math.round(W/.14)), .04), stondo(0, Ht, .004, .04, 2)), m, 0, 0, z + .08);
     else { pezzo(g, giro(rett(W + .04, .09, .04), stondo(0, Ht, .01, .035, 2)), m, 0, 0, z + .045);

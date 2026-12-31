@@ -72,6 +72,7 @@ const WALLBACK = new Set(['divano','mobiletv','libreria','vetrina','cucina','pen
   'tvparete','colonnaforno','mobilealto','cassettone','scaffale','lavabososp','specchio','postazionepc','listelli','mensoleled','gradinigatto','tende',
   'quadri','armadiospecchi','paretetv','mobileled','pensilevetro','pensilegiorno','barbecue','scaffalescala','ledparete',
   'divanoang','panca','madia','scarpiera','consolle','tvpiedistallo','asciugatrice','colonnabucato','lavastoviglie','frigoamericano','robot','aspirapolvere',
+  'divanocomp','divanoletto','lettobald','lettocastello','scorrevole','cabina','credenzapaglia','toeletta','ingresso','camino',
   'dispensa','baseangolo','mensolacucina','cucinagas','cappa','soprafrigo','colonnaforni','basecassetti','baselavello','basecottura','frigoincasso','cantinetta','split','unitaesterna','termoarredo','radiatoreart','applique','mobilebagno','divanoesterno','docciaesterna','lavatoio','specchioterra','orologio','lettiera']);
 
 /* ---------- puntatore sulla pianta ---------- */

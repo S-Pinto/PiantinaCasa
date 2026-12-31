@@ -91,7 +91,7 @@ export const ARREDI_CUCINA = {
   mensolacucina:{ n:'Mensole da cucina', cat:'Cucina', w:1.2, d:.25, h:.62, z:1.45, c:'#7d5234', n1:'mensole', parti:{ str:'col' }, con:{ primo:'rovere' },
     opts:{ staffe:{ n:'Sostegni', v:[['nas','Nascosti'],['nere','Staffe nere'],['ott','Staffe in ottone']] }, led:LED },
     luci:(W,D,H,o) => o.led === '1' ? [{ x:0, y:-.01, z:0, len:W-.06, dir:[0,-1,0], lm:400 * W }] : [], draw:(g,W,D,H,C,C2,o) => {
-    const a = finAnte(C,o.ma), n = Math.max(1,Math.round(H/.45)), t = .035, dy = (H-.24-t)/Math.max(1,n-1 || 1), f = o.staffe === 'ott' ? '#b8935a' : NERO, fo = o.staffe === 'ott' ? INOX : OPACO, q = Math.max(2,n);
+    const a = finAnte(C,o.ma), n = Math.max(1,Math.round(H/.45)), t = .035, dy = Math.max(.16,(H-.24-t)/Math.max(1,n-1)), f = o.staffe === 'ott' ? '#b8935a' : NERO, fo = o.staffe === 'ott' ? INOX : OPACO, q = Math.max(2,n);
     for (let k=0;k<q;k++){ const y = k*dy; fbox(g,W,t,D-.004,0,y,0,a.c,a.c.isMaterial ? { lungo:1 } : a.o); stoviglie(g,0,y+t,0,W-.1,k === q-1 ? .24 : dy-t,k*2);
       if (o.staffe !== 'nas') [-1,1].forEach(s => { const x = s*(W/2-.12); fbox(g,.025,.006,D-.01,x,y-.007,0,f,fo); fbox(g,.025,.13,.006,x,y+t-.004,-D/2+.004,f,fo); fbox(g,.025,.03,.006,x,y,D/2+.001,f,fo); }); }
     if (o.led === '1') ledCucina(g,W-.06,0,-.012,0,o);

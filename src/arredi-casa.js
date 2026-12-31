@@ -79,7 +79,7 @@ function giro(P, prof, o = {}){
 }
 /* venatura: UV in metri faccia per faccia, in verticale sui fianchi; lungo: sul piano corre per la larghezza */
 function venato(geo, lungo){
-  const g = geo.toNonIndexed(), p = g.attributes.position, uv = g.attributes.uv, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); geo.dispose();
+  const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position, uv = g.attributes.uv, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); if (g !== geo) geo.dispose();
   for (let i = 0; i < p.count; i += 3){
     a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1).sub(a); c.fromBufferAttribute(p, i + 2).sub(a); b.cross(c);
     const x = Math.abs(b.x), y = Math.abs(b.y), z = Math.abs(b.z);

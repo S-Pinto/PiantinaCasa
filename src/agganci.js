@@ -7,14 +7,14 @@ import { scontri } from './spazio.js';
    Un posto è { x, y, rot, testo, raggio }: raggio dice da quanto lontano il mobile ci scatta. */
 
 const insieme = (...t) => new Set(t);
-const LETTI = insieme('letto2', 'letto1', 'lettopiazza', 'lettoimb'),
-  TAVOLI = insieme('tavolo', 'tavolomarmo', 'tavoloesterno'),
+const LETTI = insieme('letto2', 'letto1', 'lettopiazza', 'lettoimb', 'lettobald'),
+  TAVOLI = insieme('tavolo', 'tavolomarmo', 'tavoloesterno', 'tavolocroce'),
   SCRIVANIE = insieme('scrivania', 'postazionepc'),
   PENISOLE = insieme('penisola', 'penisolamarmo', 'isola'),
-  DIVANI = insieme('divano', 'divanoesterno'),
-  SEDIE = insieme('sedia', 'sediaimb', 'sediaesterna'),
+  DIVANI = insieme('divano', 'divanoesterno', 'divanoletto', 'divanocomp'),
+  SEDIE = insieme('sedia', 'sediaimb', 'sediaesterna', 'sedialegno', 'sediapaglia'),
   SGABELLI = insieme('sgabellobar', 'sgabelloimb', 'sgabello'),
-  TAVOLINI = insieme('tavolino', 'tavolinomarmo', 'pouf'),
+  TAVOLINI = insieme('tavolino', 'tavolinomarmo', 'pouf', 'tavolinidue'),
   TELE = insieme('mobiletv', 'tvparete', 'paretetv', 'tvpiedistallo'),
   LAMPADARI = insieme('nuvola', 'campana', 'globo', 'lampadageo');
 
