@@ -22,7 +22,7 @@ const doorMat = mat('#b99d7b', {roughness:.7});
 const doorCols = {};
 const doorColorMat = c => doorCols[c] || (doorCols[c] = mat(c, { roughness:.6 }));
 /* essenze per porte e infissi: la stessa venatura, tinta in modo diverso (le UV sono in metri, vedi maglia() in porte.js) */
-const LEGNI = { rovere:{ n:'Rovere', c:'#cfa56f' }, frassino:{ n:'Frassino', c:'#e6d6b8' }, ciliegio:{ n:'Ciliegio', c:'#a65c37' }, noce:{ n:'Noce', c:'#7d5234' }, wenge:{ n:'Wengé', c:'#4b3830' } };
+const LEGNI = { rovere:{ n:'Rovere', c:'#cfa56f' }, frassino:{ n:'Frassino', c:'#e6d6b8' }, ciliegio:{ n:'Ciliegio', c:'#a65c37' }, noce:{ n:'Noce', c:'#7d5234' }, wenge:{ n:'Wengé', c:'#4b3830' }, fume:{ n:'Rovere fumé', c:'#6b5140' } };
 const legnoCache = {}; let vena = null;
 function legnoMat(k){
   if (!vena) vena = tiled(toTex(makeVena()), .8, 1.6);

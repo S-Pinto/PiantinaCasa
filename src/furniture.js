@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { ARREDI_CASA } from './arredi-casa.js';
+import { ARREDI_SERVIZIO } from './arredi-servizio.js';
 import { H, clamp } from './core.js';
 import { MANIGLIE, conFiniture, finAnte, finLavello, finPiano, finRubinetto, finZoccolo, trama } from './cucina.js';
 
@@ -271,10 +273,10 @@ const FURN = {
     sbox(g,W,H-.07,D,0,.06,0,C,{ roughness:.95 }); sbox(g,W-.04,.03,D-.04,0,H-.04,0,shade(C,1.12),{ roughness:.95 });
     for (let k=1;k<4;k++) fbox(g,.012,.012,D-.08,-W/2+k*W/4,H-.012,0,shade(C,.7));
     LEGS4.forEach(p => fbox(g,.04,.06,.04,p[0]*(W/2-.08),0,p[1]*(D/2-.08),'#b8bcc0',INOX)); } },
-  tvparete: { n:'TV a parete e mobile sospeso', cat:'TV e multimedia', w:2, d:.4, h:.42, c:'#f2f0eb', draw:(g,W,D,H,C) => {
+  tvparete: { n:'TV a parete e mobile sospeso', cat:'TV e multimedia', w:2, d:.4, h:.42, c:'#f2f0eb', opts:{ tv:{ n:'Schermo', v:[['55','55 pollici'],['65','65 pollici'],['75','75 pollici']] } }, draw:(g,W,D,H,C,C2,o) => {
     fbox(g,W,H-.14,D,0,.14,0,C,{ roughness:.35 });
     fbox(g,.008,H-.18,.01,-W/6,.16,D/2+.003,shade(C,.82)); fbox(g,.008,H-.18,.01,W/6,.16,D/2+.003,shade(C,.82));
-    const tw = 1.23, th = .72;
+    const [tw, th] = { 65:[1.45,.84], 75:[1.67,.96] }[o.tv] || [1.23,.72];
     fbox(g,tw,th,.045,0,1.02,-D/2+.035,'#141416',{ roughness:.25, metalness:.2 });
     fbox(g,tw-.03,th-.03,.004,0,1.035,-D/2+.059,'#06080b',{ roughness:.08, metalness:.4 });
     fcyl(g,.17,.06,W*.18,H,.02,'#c9a46a'); fcyl(g,.06,.08,-W*.3,H,0,'#dcd6cc'); } },
@@ -333,8 +335,31 @@ const FURN = {
     const b = new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,32), fm('#dfe5e8',{ roughness:.15 }));
     b.scale.set(W*.33, .01, D*.34); b.position.set(0,.85,.03); g.add(b);
     rod(g,.012,[0,.85,-D/2+.06],[0,.98,-D/2+.06],'#d0d3d6',INOX); rod(g,.01,[0,.97,-D/2+.06],[0,.97,-D/2+.15],'#d0d3d6',INOX); } },
-  specchio: { n:'Specchio', cat:'Bagno', w:.8, d:.03, h:.75, z:1.05, c:'#c4c8cc', draw:(g,W,D,H,C) => {
-    fbox(g,W,H,D*.6,0,0,-D*.2,C,INOX); fbox(g,W-.03,H-.03,.004,0,.015,D*.12,'#dfe7ea',{ metalness:.95, roughness:.04 }); } },
+  specchio: { n:'Specchio', cat:'Bagno', w:.8, d:.03, h:.75, z:1.05, c:'#c4c8cc',
+    opts:{ forma:{ n:'Forma', v:[['rett','Rettangolare'],['tondo','Tondo'],['pillola','A pillola']] }, luce:{ n:'Luce dietro', v:[['0','No'],['1','Alone caldo']] } }, draw:(g,W,D,H,C,C2,o) => {
+    const tondo = o.forma === 'tondo', r = o.forma === 'pillola' ? Math.min(W,H)/2 : 0, luce = o.luce === '1', vetro = { metalness:.95, roughness:.04 };
+    /* il contorno, allargato (o stretto) di e: angoli tondi di raggio r, oppure un ovale */
+    const giro = e => { const p = [], w = W/2+e, h = H/2+e, q = Math.max(.0001,r+e);
+      if (tondo) for (let i=0;i<64;i++){ const a = i*Math.PI/32; p.push([Math.cos(a)*w,Math.sin(a)*h]); }
+      else [[1,1],[-1,1],[-1,-1],[1,-1]].forEach(([sx, sy], k) => { for (let i=0;i<=12;i++){ const a = (k+i/12)*Math.PI/2; p.push([sx*(w-q)+Math.cos(a)*q,sy*(h-q)+Math.sin(a)*q]); } });
+      return p; };
+    const lastra = (e, t, z, c, m) => { const k = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(giro(e).map(p => new THREE.Vector2(p[0],p[1]))),{ depth:t, bevelEnabled:false }), c.isMaterial ? c : fm(c,m));
+      k.position.set(0,H/2,z); k.castShadow = k.receiveShadow = !c.isMaterial; g.add(k); };
+    if (!tondo && !r && !luce){ fbox(g,W,H,D*.6,0,0,-D*.2,C,INOX); fbox(g,W-.03,H-.03,.004,0,.015,D*.12,'#dfe7ea',vetro); }
+    else { const z0 = luce ? -D*.2 : -D/2; lastra(0,D*.3-z0,z0,C,INOX); lastra(tondo || r ? -.008 : -.015,.003,D*.3+.001,'#dfe7ea',vetro); }
+    if (luce){
+      /* striscia LED nascosta dietro il bordo, e attorno l'alone che sfuma: una corona che somma solo luce, spenta non si vede.
+         Sta poco dietro il vetro e non sul muro: così si vede anche se lo specchio è un po' affondato nella parete */
+      lastra(-.012,D*.26,-D*.47,gm('#fff0d8','#ffcf8f',1.6,true));
+      const m = gm('#000000','#ffb870',.75,true);
+      if (!m.alphaMap){ const n = 64, d = new Uint8Array(n*4); for (let i=0;i<n;i++){ const v = Math.round(255*Math.pow(1-i/(n-1),2)); d.set([v,v,v,255],i*4); }
+        const t = new THREE.DataTexture(d,1,n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+        Object.assign(m,{ alphaMap:t, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, roughness:1 }); }
+      const pos = [], uv = [], idx = [], a = giro(-.012), b = giro(.13), n = a.length;
+      for (let i=0;i<n;i++){ pos.push(a[i][0],a[i][1],0, b[i][0],b[i][1],0); uv.push(.5,0,.5,1); const j = (i+1)%n; idx.push(2*i,2*i+1,2*j+1, 2*i,2*j+1,2*j); }
+      const k = new THREE.BufferGeometry(); k.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); k.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); k.setIndex(idx); k.computeVertexNormals();
+      const al = new THREE.Mesh(k,m); al.position.set(0,H/2,D*.2); g.add(al);
+    } } },
   postazionepc:{ n:'Postazione PC', cat:'Tavoli e scrivanie', w:1.6, d:.75, h:.75, c:'#1d1e21', n1:'piano', c2:'#2a2b2e', n2:'struttura',
     opts:{ mon:{ n:'Schermi', v:[['misto','Uno piccolo e uno grande'],['2','Due monitor uguali'],['1','Un monitor'],['curvo','Monitor curvo'],['laptop','Portatile e monitor']] },
       pc:{ n:'Computer', v:[['torre','PC fisso'],['0','Senza PC fisso']] },
@@ -424,8 +449,8 @@ const FURN = {
     fbox(g,W,H,.012,0,0,-D/2+.006,'#18181a');
     const n = Math.max(2, Math.round(W/.055));
     for (let k=0;k<n;k++) fbox(g,.028,H,D-.012,-W/2+(k+.5)*W/n,0,.006,shade(C, k%3 ? 1 : .9)); } },
-  mensoleled:{ n:'Mensole con LED', cat:'Decorazioni e tessili', w:1.6, d:.22, h:.38, z:2.2, c:'#f4f4f2', draw:(g,W,D,H,C) => {
-    const led = gm('#efe6ff','#a45cff',1.4,false), cols = ['#2c3e8f','#d8443a','#f1c232','#3a3a3c','#1f8f6a'];
+  mensoleled:{ n:'Mensole con LED', cat:'Decorazioni e tessili', w:1.6, d:.22, h:.38, z:2.2, c:'#f4f4f2', opts:{ led:{ n:'Luce', v:[['viola','Viola'],['caldo','Bianco caldo']] } }, draw:(g,W,D,H,C,C2,o) => {
+    const caldo = o.led === 'caldo', led = caldo ? gm('#fff0d8','#ffcf8f',1.4,false) : gm('#efe6ff','#a45cff',1.4,false), cols = caldo ? ['#5f675a','#d8cebd','#3a3a3c','#8a907b','#a9886a'] : ['#2c3e8f','#d8443a','#f1c232','#3a3a3c','#1f8f6a'];
     [0, H-.035].forEach((y, i) => {
       fbox(g,W,.035,D,0,y,0,C); gbox(g,W-.04,.02,.01,0,y-.015,D/2-.003,led);      /* a filo del bordo (2 mm fuori) e dentro la mensola di 5 mm: niente fessure più sottili di un pixel, che in passeggiata tremolano */
       for (let k=0;k<6;k++) fbox(g,.1,.16,.08,-W/2+.15+k*(W-.3)/5,y+.035,-.02,cols[(k+i*2)%cols.length]); }); } },
@@ -1290,13 +1315,13 @@ const FURN2 = {
   ciotole:  { n:'Ciotole', cat:'Animali', w:.35, d:.18, h:.07, c:'#c9ccd0', draw:(g,W,D,H,C) => {
     fbox(g,W,.015,D,0,0,0,'#e86a5a'); [-1,1].forEach(s => { const b = new THREE.Mesh(new THREE.CylinderGeometry(.07,.055,H-.015,18), fm(C,INOX)); b.position.set(s*W/4,(H-.015)/2+.015,0); g.add(b); fcyl(g,.055,.005,s*W/4,H-.02,0,s<0 ? '#7a5638' : '#a8d4e6'); }); } }
 };
-Object.assign(FURN, FURN2);
+Object.assign(FURN, FURN2, ARREDI_CASA, ARREDI_SERVIZIO);
 /* mobili di cucina di cui si scelgono i materiali: le parti, e in che campo sta il colore di ognuna */
-const BASI = { maniglie:true, zoccolo:true }, SCHIENALE = { n:'Schienale', v:[['0','Senza'],['piano','Come il piano'],['rovere','Rovere'],['noce','Noce'],['marmo','Marmo bianco'],['acc','Acciaio']] };
+const BASI = { maniglie:true, zoccolo:true }, SCHIENALE = { n:'Schienale', v:[['0','Senza'],['piano','Come il piano'],['rovere','Rovere'],['noce','Noce'],['fume','Rovere fumé'],['marmo','Marmo bianco'],['acc','Acciaio']] };
 ['cucina','basecassetti','baselavello','basecottura'].forEach(k => { FURN[k].opts.sch = SCHIENALE; });
 ['basecassetti','basecottura'].forEach(k => conFiniture(FURN[k], { ante:'col', piano:'col2' }, BASI));
 ['cucina','penisola','baselavello'].forEach(k => conFiniture(FURN[k], { ante:'col', piano:'col2', lav:'col3' }, BASI));
-conFiniture(FURN.frigoincasso, { ante:'col' }, BASI); ['pensile','colonnaforno'].forEach(k => conFiniture(FURN[k], { ante:'col' }, { maniglie:true }));
+['frigoincasso','colonnaforni'].forEach(k => { if (FURN[k]) conFiniture(FURN[k], { ante:'col' }, BASI); }); if (FURN.soprafrigo) conFiniture(FURN.soprafrigo, { ante:'col' }); ['pensile','colonnaforno'].forEach(k => conFiniture(FURN[k], { ante:'col' }, { maniglie:true }));
 conFiniture(FURN.pensilevetro, { ante:'col' }); conFiniture(FURN.pensilegiorno, { str:'col' }, { primo:'noce' }); conFiniture(FURN.penisolamarmo, { piano:'col' });
 /* ordine delle categorie nel catalogo (per tipo di arredo, non per stanza) */
 const CATS = ['Divani e sedute','Tavoli e scrivanie','Letti','Armadi e contenitori','TV e multimedia','Cucina','Elettrodomestici','Clima',
@@ -1320,4 +1345,4 @@ function separateFaces(g){
   return g;
 }
 
-export { CATS, FURN, GLOW, fbox, fcyl, furnOptions, separateFaces };
+export { CATS, FURN, GLOW, GLS, INOX, LEGS4, blade, bed, ceilH, counter, drawers, fbox, fcyl, fdisc, fm, fronte, fsph, furnOptions, gbox, gm, leaf, maniglia, pot, rod, sbox, separateFaces, shade };
