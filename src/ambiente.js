@@ -158,7 +158,7 @@ function rifaiFinestre(){
 let roomLightsRev = -1, roomLightsQ = '';
 const WARM = new THREE.Color('#ffd3a1');   /* circa 2700 K, luce calda da casa */
 /* lampadari a soffitto: altezza della luce rispetto alla base della lampada (le campane illuminano da sotto il paralume) */
-const LAMPADARI = { nuvola:.2, campana:-.16, globo:.16, lampadageo:.3, plafoniera:-.05 };
+const LAMPADARI = { nuvola:.2, campana:-.16, globo:.16, lampadageo:.3, plafoniera:-.05, cupola:-.1, disco:-.35 };
 function buildRoomLights(){
   roomLightsRev = st.rev; roomLightsQ = amb.quality; nearKey = ''; daRifare.clear();
   roomLights.children.slice().forEach((/** @type {any} */ l) => { roomLights.remove(l); if (l.shadow && l.shadow.map) l.shadow.map.dispose(); if (l.dispose) l.dispose(); });

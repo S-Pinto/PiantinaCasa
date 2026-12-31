@@ -9,8 +9,8 @@ import { nomeColore } from './colori.js';
 
 const INOX = { metalness:.6, roughness:.32 };
 const legni = ks => Object.fromEntries(ks.map(k => [k, { n:LEGNI[k].n }]));
-const ANTE = { '':{ n:'Opaco', t:1 }, luc:{ n:'Lucido', t:1 }, ges:{ n:'Gessato', t:1 }, ...legni(['rovere', 'frassino', 'ciliegio', 'noce', 'wenge']), cem:{ n:'Cemento' }, acc:{ n:'Acciaio' } };
-const PIANI = { '':{ n:'Tinta unita', t:1 }, gra:{ n:'Granito', t:1 }, ges:{ n:'Gessato', t:1 }, marmo:{ n:'Marmo bianco' }, nero:{ n:'Marmo nero' }, cem:{ n:'Cemento' }, acc:{ n:'Acciaio' }, ...legni(['rovere', 'noce', 'wenge']) };
+const ANTE = { '':{ n:'Opaco', t:1 }, luc:{ n:'Lucido', t:1 }, ges:{ n:'Gessato', t:1 }, ...legni(['rovere', 'frassino', 'ciliegio', 'noce', 'wenge', 'fume']), cem:{ n:'Cemento' }, acc:{ n:'Acciaio' } };
+const PIANI = { '':{ n:'Tinta unita', t:1 }, gra:{ n:'Granito', t:1 }, ges:{ n:'Gessato', t:1 }, marmo:{ n:'Marmo bianco' }, nero:{ n:'Marmo nero' }, cem:{ n:'Cemento' }, acc:{ n:'Acciaio' }, ...legni(['rovere', 'noce', 'wenge', 'fume']) };
 /* c: colore del bordo (e quello di partenza, dove si sceglie) */
 const LAVELLI = { '':{ n:'Acciaio', c:'#c9ccd0' }, fuc:{ n:'Acciaio scuro', c:'#5a5d62' }, ram:{ n:'Rame', c:'#c07a52' }, gra:{ n:'Granito', t:1, c:'#2e3033' }, cer:{ n:'Ceramica', t:1, c:'#f6f5f1' } };
 const MANIGLIE = { '':{ n:'Acciaio' }, nera:{ n:'Nera', c:'#1b1c1e', o:{ roughness:.45 } }, ottone:{ n:'Ottone', c:'#b8935a', o:INOX }, bianca:{ n:'Bianca', c:'#f4f4f2', o:{ roughness:.4 } },

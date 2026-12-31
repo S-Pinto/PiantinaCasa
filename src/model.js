@@ -488,13 +488,17 @@ function mergePlans(baseP, mineP, pubP){
   return normalize(out);
 }
 
-/* Testo JSON leggibile e adatto a git: un elemento per riga dentro ogni elenco */
-function planToJson(p){
+/* Testo JSON leggibile e adatto a git: un elemento per riga dentro ogni elenco. Il giro a zero non lo scrivo (normFurn lo
+   rimette): meno il file pesa, più è facile che l'ultimo salvataggio parta mentre la pagina si chiude (vedi ghFetch) */
+const corto = f => { if (f.rot !== 0) return f; const { rot, ...q } = f; return q; };
+function planToJson(p0){
+  const p = Object.assign({}, p0, p0.furniture && { furniture:p0.furniture.map(corto) },
+    p0.variants && { variants:p0.variants.map(v => v.furniture ? Object.assign({}, v, { furniture:v.furniture.map(corto) }) : v) });
   const keys = Object.keys(p), out = ['{'];
   keys.forEach((k, i) => {
     const v = p[k], comma = i < keys.length - 1 ? ',' : '';
     if (Array.isArray(v) && v.length && v[0] && typeof v[0] === 'object')
-      out.push('  ' + JSON.stringify(k) + ': [\n' + v.map(o => '    ' + JSON.stringify(o)).join(',\n') + '\n  ]' + comma);
+      out.push('  ' + JSON.stringify(k) + ': [\n' + v.map(o => JSON.stringify(o)).join(',\n') + '\n  ]' + comma);
     else out.push('  ' + JSON.stringify(k) + ': ' + JSON.stringify(v) + comma);
   });
   out.push('}');

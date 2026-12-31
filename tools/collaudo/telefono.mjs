@@ -146,7 +146,7 @@ async function aspetti({ page, ok }){
   const scegli = async q => { await vedi(async q => { (await import('./src/editor.js')).setSel({ type:'op', id:q.id, i:q.i }); (await import('./src/pannello.js')).altezza('pieno'); }, q); await attendi(500); };
   const f = await trova('win'); await scegli(f);
   const figura = () => page.locator('#props .provino').getAttribute('src'); await page.waitForFunction(() => { const i = document.querySelector('#props .provino'); return i && i.getAttribute('src'); }, null, { timeout:15000 }).catch(() => ok(false, 'nella scheda manca la figura della finestra'));
-  const prima = await figura(); await page.locator('#props .tx', { hasText:'Rovere' }).click(); ok((await op(f)).fn === 'rovere', 'il legno non viene preso');
+  const prima = await figura(); await page.locator('#props .tx', { hasText:/^\s*Rovere\s*$/ }).click(); ok((await op(f)).fn === 'rovere', 'il legno non viene preso');
   await page.waitForFunction(p => { const i = document.querySelector('#props .provino'); return i && i.getAttribute('src') && i.getAttribute('src') !== p; }, prima, { timeout:15000 }).catch(() => ok(false, 'la figura non segue le scelte'));
   await page.getByRole('button', { name:'Tapparella', exact:true }).click(); await page.getByRole('button', { name:'Giù', exact:true }).click(); const o = await op(f); ok(o.os === 'tap' && o.oa === 100, 'la tapparella non si abbassa');
   await page.getByRole('button', { name:/per tutti gli infissi/ }).click(); await attendi(400);
