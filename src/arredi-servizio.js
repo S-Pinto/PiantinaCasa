@@ -244,6 +244,35 @@ export const ARREDI_SERVIZIO = {
     posa(g,a,C); posa(g,b,shade(C,1.15)); posa(g,gb,shade(C,.9));
   } },
 
+  palma:    { n:'Palma Kentia', cat:'Piante', w:.9, d:.9, h:1.8, c:'#3f7a3c', draw:(g,W,D,H,C) => {
+    /* fronde lunghe che salgono dritte e poi ricadono ad arco, con le foglioline appaiate lungo il gambo */
+    const m = Math.min(W,D), hv = Math.min(.36,H*.24), r = caso(311), a = chioma(), b = chioma(), n = 11; pot(g,m*.24,m*.18,hv,'#e9e5de');
+    for (let i=0;i<n;i++){
+      const q = i/n, az = i*2.4 + r()*.4, X = Math.cos(az), Z = Math.sin(az), giu = q < .4, alto = (H - hv)*(giu ? .62 + r()*.14 : .82 + r()*.14), fuori = m*(giu ? .46 : .24 + r()*.16), k = i%2 ? a : b;
+      const cur = new THREE.QuadraticBezierCurve3(V(X*.02,hv-.03,Z*.02), V(X*fuori*.22,hv+alto*1.12,Z*fuori*.22), V(X*fuori*.86,hv+alto*(giu ? .6 : .8),Z*fuori*.86));
+      const st = new THREE.TubeGeometry(cur,10,.006,4,false); pezzo(g,st,'#5d7a3a',{ roughness:.7 });
+      for (let j=0;j<13;j++){ const t = .4 + .6*j/12, p = cur.getPoint(t), d = cur.getTangent(t), lato = V(-Z,0,X), len = m*.27*(1 - .5*Math.abs(t-.62)/.38);
+        [-1,1].forEach(s => foglia(k,p,d.clone().multiplyScalar(.75).addScaledVector(lato,s),V(0,1,0),len,.03,.45)); }
+    }
+    /* dentro l'ingombro */
+    const tutti = a.p.concat(b.p); let mx = 0, my = 0; for (let i=0;i<tutti.length;i+=3){ mx = Math.max(mx,Math.abs(tutti[i]),Math.abs(tutti[i+2])); my = Math.max(my,tutti[i+1]); }
+    const f = Math.min(1,m/2/mx), fy = Math.min(1,H/my); g.children.slice(3).concat([]).forEach(o => o.geometry.scale(f,fy,f)); [a,b].forEach(q => { for (let i=0;i<q.p.length;i+=3){ q.p[i] *= f; q.p[i+1] *= fy; q.p[i+2] *= f; } });
+    posa(g,a,C); posa(g,b,shade(C,1.15));
+  } },
+  olivo:    { n:'Ulivo in vaso', cat:'Piante', w:.9, d:.9, h:2, c:'#7f8f62', draw:(g,W,D,H,C) => {
+    /* tronco storto che si divide in tre, chioma leggera di foglie strette: il verde sopra, l'argento sotto */
+    const m = Math.min(W,D), hv = Math.min(.5,H*.25), r = caso(907), a = chioma(), b = chioma(), co = '#75675a', k0 = V(0,hv-.03,0), k1 = V(m*.07,H*.42,m*.03), rami = []; pot(g,m*.31,m*.24,hv,'#b9a88f');
+    const tubo = (P, r0) => pezzo(g,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P),8,r0,7,false),co,{ roughness:1 });
+    tubo([k0,V(-m*.05,(hv+H*.42)/2,-m*.02),k1],m*.05);
+    for (let i=0;i<4;i++){ const az = i*1.57 + .5, e = V(Math.cos(az)*m*.24,H*(.66 + .07*(i%2)),Math.sin(az)*m*.24); tubo([k1.clone().add(V(0,-.02,0)),k1.clone().lerp(e,.5).add(V(0,H*.02,0)),e],m*.022); rami.push(e); }
+    rami.push(V(m*.03,H*.76,0));
+    rami.forEach((c, i) => { const R = m*(i === 4 ? .27 : .25);
+      for (let j=0;j<46;j++){ const u = r()*2 - 1, az = r()*6.283, q = Math.sqrt(1-u*u), n = V(q*Math.cos(az),u*.85,q*Math.sin(az)), p = c.clone().addScaledVector(n,R*(.2 + .7*r())), d = n.clone().add(V(r()-.5,r()*.9-.1,r()-.5)).normalize();
+        /* un rametto con le foglie appaiate */
+        const lat = V(-d.z,0,d.x).normalize(); for (let z=0;z<4;z++) [-1,1].forEach(s => foglia((j+z)%3 ? a : b,p.clone().addScaledVector(d,z*.034),d.clone().multiplyScalar(.8).addScaledVector(lat,s),V(0,1,0),.09,.028,.1)); } });
+    posa(g,a,C); posa(g,b,shade(C,1.3));
+  } },
+
   graticcio:{ n:'Graticcio con rampicante', cat:'Esterno', w:1.6, d:.35, h:1.7, c:'#4f6f45', n1:'foglie', c2:'#cfc8bb', n2:'cassetta e telaio', draw:(g,W,D,H,C,C2) => {
     const hc = Math.min(.42,H*.4), le = { roughness:.8 }, t = .025, r = caso(4242);
     /* cassetta a doghe su due piedini, con la terra dentro */

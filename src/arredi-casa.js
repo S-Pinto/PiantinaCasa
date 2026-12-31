@@ -258,7 +258,7 @@ export const ARREDI_CASA = {
     pezzo(g, su(giro(P, [[.015,-D/2],[.0015,-D/2],[0,-D/2+.002],[0,D/2-.002],[.0015,D/2],[.0135,D/2],[.015,D/2-.002]], { anello:true })), fm(C, { metalness:.65, roughness:.35 }));
     /* lastra piana davvero: con il bordo smussato il riflesso si spezzava lungo la cornice */
     const e = 1 - .026 / W, q = new THREE.ShapeGeometry(new THREE.Shape(P.map(v => new THREE.Vector2(v[0] * e, .013 - v[1] * (1 - .026 / H)))));
-    pezzo(g, q, fm('#dfe7ea', { metalness:.95, roughness:.04 }), 0, 0, D/2 - .012).castShadow = false; } },
+    pezzo(g, q, fm('#c9cdc6', { metalness:.55, roughness:.12, envMapIntensity:.45 }), 0, 0, D/2 - .012).castShadow = false; } },
 
   madiacurva:{ n:'Madia curva cannettata', cat:'Armadi e contenitori', w:1.6, d:.4, h:.8, c:'#ece5d9', n1:'laccato', opts:{ ess:ESS }, draw:(g,W,D,H,C,C2,o) => {
     const m = essenza(o.ess, C), P = pillola(W, D, 14);

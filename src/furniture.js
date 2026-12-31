@@ -317,9 +317,9 @@ const FURN = {
     for (let k=1;k<3;k++) fbox(g,W-.02,.006,.008,0,.02+k*(H-.02)/3,D/2+.002,shade(C,.78));
     for (let k=0;k<3;k++) [-1,1].forEach(s => fbox(g,.14,.012,.01,s*W/4,.02+(k+.82)*(H-.02)/3,D/2+.006,'#3a3a3c'));
     fcyl(g,.05,.22,-W*.3,H,-.05,'#e9e3d6'); } },
-  scaffale: { n:'Scaffale metallico', cat:'Armadi e contenitori', w:.9, d:.4, h:1.9, c:'#2a2c30', draw:(g,W,D,H,C) => {
+  scaffale: { n:'Scaffale metallico', cat:'Armadi e contenitori', w:.9, d:.4, h:1.9, c:'#2a2c30', opts:{ sca:{ n:'Scatole', v:[['mix','Colorate'],['tinta','Tinte naturali']] } }, draw:(g,W,D,H,C,C2,o) => {
     LEGS4.forEach(p => fbox(g,.03,H,.03,p[0]*(W/2-.015),0,p[1]*(D/2-.015),C,{ metalness:.4, roughness:.5 }));
-    const cols = ['#c85a3c','#e9e2d3','#3d6fb4','#d9b24c','#7c8a5a','#b8bcc0'];
+    const cols = o.sca === 'tinta' ? ['#d8cebd','#b7bcab','#e9e2d3','#8f8670','#cbbfab','#9a9f8b'] : ['#c85a3c','#e9e2d3','#3d6fb4','#d9b24c','#7c8a5a','#b8bcc0'];
     for (let k=0;k<5;k++){
       const y = .1 + k*(H-.12)/4; fbox(g,W,.02,D,0,y,0,C,{ metalness:.4, roughness:.5 });
       if (k < 4) for (let j=0;j<3;j++){ const bw = .18 + ((k*3+j)%3)*.04, bh = .14 + ((k+j)%3)*.06;
@@ -346,7 +346,7 @@ const FURN = {
     const lastra = (e, t, z, c, m) => { const k = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(giro(e).map(p => new THREE.Vector2(p[0],p[1]))),{ depth:t, bevelEnabled:false }), c.isMaterial ? c : fm(c,m));
       k.position.set(0,H/2,z); k.castShadow = k.receiveShadow = !c.isMaterial; g.add(k); };
     if (!tondo && !r && !luce){ fbox(g,W,H,D*.6,0,0,-D*.2,C,INOX); fbox(g,W-.03,H-.03,.004,0,.015,D*.12,'#dfe7ea',vetro); }
-    else { const z0 = luce ? -D*.2 : -D/2; lastra(0,D*.3-z0,z0,C,INOX); lastra(tondo || r ? -.008 : -.015,.003,D*.3+.001,'#dfe7ea',vetro); }
+    else { const z0 = luce ? -D*.2 : -D/2; lastra(0,D*.3-z0,z0,C,INOX); lastra(tondo || r ? -.008 : -.015,.003,D*.3+.001,'#c9cdc6',{ metalness:.55, roughness:.12, envMapIntensity:.45 }); }
     if (luce){
       /* striscia LED nascosta dietro il bordo, e attorno l'alone che sfuma: una corona che somma solo luce, spenta non si vede.
          Sta poco dietro il vetro e non sul muro: così si vede anche se lo specchio è un po' affondato nella parete */
@@ -482,7 +482,8 @@ const FURN = {
       rod(g,.007,[0,H*.24,0],tip,'#3d6b2f');
       blade(g,tip,a,.15 + .35*(1-f),W*(.36 + .12*((i*71)%10)/10),W*(.32 + .1*f),'cuore',.32,i%3 ? C : shade(C,1.3)); } } },
   /* ---------- versione rinnovata (immagini AI) ---------- */
-  quadri:   { n:'Quadri', cat:'Decorazioni e tessili', w:1.6, d:.03, h:.8, z:1.15, c:'#e8dcc6', draw:(g,W,D,H,C) => {
+  quadri:   { n:'Quadri', cat:'Decorazioni e tessili', w:1.6, d:.03, h:.8, z:1.15, c:'#e8dcc6', opts:{ tema:{ n:'Soggetto', v:[['geo','Composizione di cinque'],['botanica','Tre stampe botaniche'],['tela','Una tela: colline e sole'],['archi','Una tela: due archi']] } }, draw:(g,W,D,H,C,C2,o) => {
+    if (o.tema && o.tema !== 'geo'){ stampe(g,W,D,H,o.tema); return; }
     const fr = [[-.36,.18,.2,.46],[.02,.33,.34,.3],[.42,.12,.4,.56],[-.02,-.02,.14,.2],[.17,-.02,.16,.2]];
     fr.forEach((f, i) => { const fw = f[2]*W/1.6*2, fh = f[3]*H/.8, x = f[0]*W/1.6*1.1, y = f[1]*H/.8 + (H - fh)/2 - .1;
       fbox(g,fw,fh,D,x,y,0,'#f3eee4',{ roughness:.8 });
@@ -628,6 +629,32 @@ const FURN = {
 };
 
 /* ---------- catalogo ampliato ---------- */
+/* quadri: tre stampe con una fronda ciascuna, o una tela sola a campiture morbide. Cornice nera sottile, passepartout, disegno */
+function stampe(g, W, D, H, tema){
+  /* spesso 3 cm, contro il muro, qualunque sia la profondità scritta nella scheda */
+  const T = Math.min(D,.03), F = T - D/2, fr = '#2a2826', piano = (forma, x, y, z, c) => { const m = new THREE.Mesh(new THREE.ShapeGeometry(forma, 10), fm(c, { roughness:.9 })); m.receiveShadow = true; m.position.set(x, y, z); g.add(m); };
+  if (tema === 'tela' || tema === 'archi'){
+    fbox(g,W,H,T-.004,0,0,F-.004-(T-.004)/2,fr); fbox(g,W-.03,H-.03,.005,0,.015,F-.0025,'#ece5d9',{ roughness:.95 });
+    if (tema === 'archi'){
+      /* due archi pieni che si toccano, uno più alto dell'altro */
+      [['#9a9f8b',-.13,.72,.34],['#c2a878',.19,.5,.26]].forEach(q => { const [c, x, h, l] = /** @type {[string,number,number,number]} */ (q), r = W*l/2, s = new THREE.Shape(), a = Math.max(.01, H*h - r); s.moveTo(-r,0); s.lineTo(-r,a); s.absarc(0,a,r,Math.PI,0,true); s.lineTo(r,0); piano(s, W*x, .025, F+(x > 0 ? .0075 : .0035), c); });
+      return;
+    }
+    /* colline una dietro l'altra, sempre più scure, e un sole pallido */
+    const w = W - .05, h = H - .05, sole = new THREE.Shape(); sole.absarc(0, 0, Math.min(W,H)*.13, 0, Math.PI*2, false); piano(sole, W*.2, H*.69, F+.0035, '#cdb48a');
+    [{ c:'#c9c9b8', q:.56, a:.07, f:.4 },{ c:'#9a9f8b', q:.4, a:.09, f:2.3 },{ c:'#5f675a', q:.22, a:.06, f:4.4 }].forEach(({ c, q, a, f }, k) => { const s = new THREE.Shape(); s.moveTo(-w/2,0);
+      for (let i=0;i<=24;i++) s.lineTo(-w/2 + w*i/24, h*(q + a*Math.sin(f + i/24*4.2)) ); s.lineTo(w/2,0); piano(s, 0, .025, F+.007+k*.0035, c); });
+    return;
+  }
+  const n = 3, fw = (W - .06*(n-1))/n, verdi = ['#6f7a5c','#8a907b','#5f675a'];
+  for (let k=0;k<n;k++){ const x = -W/2 + fw/2 + k*(fw+.06), z = F;
+    fbox(g,fw,H,T-.004,x,0,F-.004-(T-.004)/2,fr); fbox(g,fw-.024,H-.024,.005,x,.012,z-.0025,'#f3eee4',{ roughness:.95 });
+    /* un ramo appena curvo con le foglie ai due lati */
+    const L = H*.66, y0 = H*.17, curva = (k-1)*.12 || .05, gambo = new THREE.Shape(); gambo.moveTo(-.004,0); gambo.quadraticCurveTo(-.004, L*.5, curva*L, L); gambo.quadraticCurveTo(.004, L*.5, .004, 0); piano(gambo, x, y0, z+.0035, verdi[k]);
+    const m = k === 1 ? 5 : 7; for (let i=1;i<=m;i++) [-1,1].forEach(s => { const t = i/(m+.4), len = fw*(k === 1 ? .3 : .26)*(1.05-.5*t), lar = len*(k === 1 ? .32 : .2), a = Math.PI/2 - s*(1.05-.35*t), f = new THREE.Shape(), c = Math.cos(a), q = Math.sin(a), P = (u, v) => new THREE.Vector2(u*c - v*q, u*q + v*c), A = P(len*.5,lar), B = P(len,0), E = P(len*.5,-lar);
+      f.moveTo(0,0); f.quadraticCurveTo(A.x, A.y, B.x, B.y); f.quadraticCurveTo(E.x, E.y, 0, 0); piano(f, x + curva*L*t*t, y0 + L*t, z+.0035, verdi[k]); });
+  }
+}
 /* disco verticale che guarda il fronte (+z): oblò, griglie, manopole */
 function fdisc(g, r, t, x, y, z, c, o){
   const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, t, 24), fm(c, o));
@@ -1179,22 +1206,11 @@ const FURN2 = {
     fbox(g,W,H,D,0,0,0,C,{ roughness:.5, metalness:.3 }); fbox(g,W-.14,.35,.01,0,.35,D/2+.002,'#141416',{ roughness:.1 });
     gbox(g,W-.22,.12,.008,0,.38,D/2-.01,gm('#ffb060','#ff7a22',2.2,true)); fbox(g,W,.03,D,0,H-.03,0,'#3c3c3f'); } },
   /* piante */
-  olivo:    { n:'Ulivo in vaso', cat:'Piante', w:.9, d:.9, h:2, c:'#7f8f62', draw:(g,W,D,H,C) => {
-    pot(g,W*.33,W*.26,.5,'#b9a88f'); rod(g,.05,[0,.48,0],[.05,H*.55,.02],'#6b5a48'); rod(g,.03,[.05,H*.5,.02],[-.15,H*.68,.05],'#6b5a48');
-    for (let i=0;i<14;i++){ const a = i*2.4, r = W*(.12+.25*((i*37)%10)/10), y = H*(.62+.3*((i*53)%10)/10);
-      const s = new THREE.Mesh(new THREE.IcosahedronGeometry(.17+.05*(i%3),0), fm(i%2 ? C : shade(C,1.15),{ roughness:.9 }));
-      s.scale.y = .7; s.position.set(Math.cos(a)*r, y, Math.sin(a)*r); s.castShadow = true; g.add(s); } } },
   limone:   { n:'Limone in vaso', cat:'Piante', w:.7, d:.7, h:1.5, c:'#3d6e32', draw:(g,W,D,H,C) => {
     pot(g,W*.34,W*.28,.42,'#b2633e'); rod(g,.035,[0,.4,0],[0,H*.5,0],'#5c4a3a');
     for (let i=0;i<10;i++){ const a = i*2.4, r = W*(.08+.22*((i*37)%10)/10), y = H*(.58+.3*((i*53)%10)/10);
       const s = new THREE.Mesh(new THREE.IcosahedronGeometry(.13,0), fm(shade(C,i%2 ? 1 : 1.12),{ roughness:.7 })); s.position.set(Math.cos(a)*r, y, Math.sin(a)*r); s.castShadow = true; g.add(s); }
     for (let i=0;i<7;i++){ const a = i*1.9+.4; fsph(g,.04,Math.cos(a)*W*.3,H*(.58+.06*(i%4)),Math.sin(a)*W*.3,'#f2c62b'); } } },
-  palma:    { n:'Palma Kentia', cat:'Piante', w:.9, d:.9, h:1.8, c:'#3f7a3c', draw:(g,W,D,H,C) => {
-    pot(g,.2,.16,.4,'#e9e5de');
-    for (let i=0;i<9;i++){ const a = i*2.4, t = .55 + .4*((i*37)%10)/10, L = H*t - .4;
-      const tip = [Math.cos(a)*W*.45*t, .4+L, Math.sin(a)*W*.45*t]; rod(g,.008,[0,.4,0],tip,'#4d6b2c');
-      for (let k=1;k<6;k++){ const f = k/6, x = tip[0]*f, y = .4+L*f-(f*f*.15), z = tip[2]*f;
-        [-1,1].forEach(s => leaf(g,x,y,z,.025,.17,.01,s*.9,-a,i%2 ? C : shade(C,1.15))); } } } },
   cactus:   { n:'Cactus', cat:'Piante', w:.35, d:.35, h:1, c:'#4c7d4a', draw:(g,W,D,H,C) => {
     pot(g,.15,.12,.25,'#c9b49a'); const m = { roughness:.8 };
     fcyl(g,.07,H-.4,0,.25,0,C,m); fsph(g,.07,0,H-.15,0,C);
