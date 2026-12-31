@@ -176,7 +176,7 @@ const LETTI = {
   lettopiazza:letto('Letto a una piazza e mezza', 1.2, 2.05, '#6f8a7a', '#d9d2c6', 1),
   lettoimb:{ n:'Letto imbottito', cat:'Letti', w:1.7, d:2.15, h:.5, c:'#e8e0d4', n1:'struttura', c2:'#3f6b5a', n2:'plaid', opts:{ tes:{ n:'Testata', v:[['','Due cuscini'],['can','A cannelli'],['bot','Trapuntata']] } }, draw:(g,W,D,H,C,C2,o) => {
     const m = tessuto(C), li = tessuto('#f1ece3'), z = -D/2, L = D - .16, zc = z + .16 + L/2;
-    pezzo(g, giro(rett(W - .06, D - .12, .04), [[0,0],[0,.05]]), fm(NERO), 0, 0, .02);
+    pezzo(g, giro(rett(W - .06, D - .2, .04), [[0,0],[0,.07]]), fm(NERO), 0, 0, .066);
     pezzo(g, giro(rett(W, D - .1, .05), stondo(.045, .34, .02, .03, 2)), m, 0, 0, .05);
     pezzo(g, giro(rett(W - .07, L - .04, .07), stondo(.33, H + .02, .02, .05, 2)), li, 0, 0, zc);
     pezzo(g, giro(rett(W - .02, L * .7, .09, 4), [[.012,.36],[0,.37],[0,H],[.02,H+.05],[.06,H+.07]], { bomba:.018 }), li, 0, 0, D/2 - L*.35 - .008);
@@ -267,7 +267,7 @@ const FRIGO = {
       /* quattro porte senza maniglie: si aprono dalle gole scure in mezzo */
       dietro(.5); const h0 = H*.46, w = W/2 - .006;
       [-1, 1].forEach(s => { porta(g, w, h0 - .04, t, s*(W/4 + .002), .04, z, m, .008); porta(g, w, H - h0 - .022, t, s*(W/4 + .002), h0 + .022, z, m, .008); });
-      gbox(g, .09, .035, .002, -W/4, h0 + (H - h0)*.5, D/2 + .001, gm('#20262c','#8fb8d8',.35,false)); return;
+      gbox(g, .09, .035, .03, -W/4, h0 + (H - h0)*.5, D/2 - .002, gm('#20262c','#8fb8d8',.35,false)); return;
     }
     if (o.por === 'ret'){
       /* scocca bombata, una porta sola, maniglia a leva e fascia cromata */
@@ -277,13 +277,13 @@ const FRIGO = {
     }
     dietro(); const y = H*.66, c = '#5b5f64'; porta(g, W, y - .045, t, 0, .04, z, m); porta(g, W, H - y - .005, t, 0, y + .004, z, m);
     barra(g, W/2 - .07, y + .06, Math.min(.42, H - y - .14), D/2, c); barra(g, W/2 - .07, y - .66, .6, D/2, c);
-    gbox(g, .1, .022, .002, 0, H - .07, D/2 + .001, gm('#20262c','#8fb8d8',.35,false)); } },
+    gbox(g, .1, .022, .03, 0, H - .07, D/2 - .002, gm('#20262c','#8fb8d8',.35,false)); } },
   frigoamericano:{ n:'Frigo side by side', cat:'Elettrodomestici', w:.92, d:.72, h:1.78, c:'#9fa4a9', draw:(g,W,D,H,C) => {
     const m = fm(C, LAMIERA), t = .06, z = D/2 - t, a = W*.42, b = W - a, x = -W/2 + a; fbox(g, W - .004, H - .04, D - t - .008, 0, .035, -t/2 - .004, shade(C,.6), LAMIERA); fbox(g, W - .06, .035, D - .12, 0, 0, -.02, NERO);
     porta(g, a - .004, H - .045, t, -W/2 + a/2, .04, z, m); porta(g, b - .004, H - .045, t, W/2 - b/2, .04, z, m); [-1, 1].forEach(s => barra(g, x + s*.05, H*.32, H*.5, D/2, '#5b5f64'));
     /* erogatore: cornice lucida, nicchia scura, griglia e tasti luminosi */
     const e = -W/2 + a*.44; fbox(g, .2, .36, .006, e, H*.5, D/2 + .003, '#111316', { roughness:.15 }); fbox(g, .15, .2, .003, e, H*.5 + .03, D/2 + .008, '#2b2e32'); fbox(g, .13, .012, .03, e, H*.5 + .03, D/2 + .018, '#c9ccd0', INOX); rod(g, .012, [e,H*.5+.23,D/2+.014], [e,H*.5+.19,D/2+.014], '#c9ccd0', INOX);
-    gbox(g, .12, .03, .002, e, H*.5 + .29, D/2 + .008, gm('#20262c','#8fb8d8',.35,false)); } }
+    gbox(g, .12, .03, .02, e, H*.5 + .29, D/2 + .005, gm('#20262c','#8fb8d8',.35,false)); } }
 };
 
 /* ---- bagno ---- */

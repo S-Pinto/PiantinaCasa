@@ -58,9 +58,9 @@ export const ARREDI_CUCINA = {
     opts:{ verso:{ n:'Lato aperto', v:[['dx','A destra'],['sx','A sinistra']] } }, draw:(g,W,D,H,C,C2,o) => {
     /* a L: un braccio lungo il muro di fondo, uno lungo il muro di lato; nell'angolo interno due ante a libro */
     const s = o.verso === 'sx' ? -1 : 1, p = Math.min(.6,W-.2,D-.2), a = finAnte(C,o.ma), zo = finZoccolo(o,a), pi = finPiano(C2,o.mp,{ roughness:.35 }), in_ = shade(a.base,.8);
-    const L = (e, k = 0) => contorno([[-s*W/2,-D/2,0],[s*W/2,-D/2,0],[s*W/2,-D/2+p-e,0],[-s*W/2+s*(p-e),-D/2+p-e,k],[-s*W/2+s*(p-e),D/2,0],[-s*W/2,D/2,0]]);
+    const L = (e, k = 0, f = 0) => contorno([[-s*W/2,-D/2,0],[s*(W/2-f),-D/2,0],[s*(W/2-f),-D/2+p-e,0],[-s*W/2+s*(p-e),-D/2+p-e,k],[-s*W/2+s*(p-e),D/2-f,0],[-s*W/2,D/2-f,0]]);
     const spigoli = geo => { const n = geo.toNonIndexed(); geo.dispose(); n.computeVertexNormals(); return n; }, solido = (P, y0, y1, m) => pezzo(g, spigoli(giro(P, [[0,y0],[0,y1]])), m);
-    solido(L(.06),0,.1,fm(zo.c,zo.c.isMaterial ? undefined : zo.o)); solido(L(.024),.1,H-.045,fm(in_));
+    solido(L(.06,0,.012),0,.1,fm(zo.c,zo.c.isMaterial ? undefined : zo.o)); solido(L(.036,0,.012),.1,H-.045,fm(in_));
     const lx = W-p, lz = D-p, xi = -s*W/2+s*(p-.01), zi = -D/2+p-.01;
     fronte(g,lx-.006,H-.15,lx*.6,xi+s*(lx/2+.012),.1,zi-.002,H-.1,a,o,1);
     const q = new THREE.Group(); q.position.set(xi-s*.002,0,zi+lz/2+.012); q.rotation.y = s*Math.PI/2; g.add(q); fronte(q,lz-.006,H-.15,lz*.6,0,.1,0,H-.1,a,o,1);
