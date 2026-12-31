@@ -53,7 +53,7 @@ describe('tratti di un muro', () => {
   });
   test('nella casa vera: il muro fra corridoio e balcone', () => {
     const p = casa(), l = tratti(p, muro(p, 'i7pbn'));
-    expect(l.map(t => t.a.name)).toEqual(['Disimpegno', 'Balcone']); expect(l[0].hi).toBe(252.5);
+    expect(l.map(t => t.a.name)).toEqual(['Disimpegno', 'Balcone']); expect(l[0].hi).toBe(muro(p, 'i6x8d').y1);
   });
 });
 

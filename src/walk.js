@@ -134,7 +134,7 @@ window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; j
 /* Mappa */
 const mm = $('mm'), mctx = mm.getContext('2d');
 const whereEl = $('where');
-const MB = { x0:36, y0:30, x1:696, y1:360 };
+const MB = { x0:30, y0:30, x1:702, y1:365 };
 function mmScale(){ return Math.min(mm.width/(MB.x1-MB.x0), mm.height/(MB.y1-MB.y0)); }
 /* stanze e muri non cambiano mentre si cammina: li disegno una volta su un canvas a parte. Prima la mappa si ridisegnava
    tutta, rileggendo anche i colori della pagina, a ogni fotogramma */

@@ -63,7 +63,7 @@ const FLOORS = {
   cemento:   { name:'Cemento',               mk:() => pbr(mat('#c3c6ca', { roughness:.9 }), 'cemento', { col:true, rilievo:.7 }) },
   balcone:   { name:'Gres da esterno',       mk:() => pbr(mat('#b7a595', { roughness:.9 }), 'esterno', { col:true, rilievo:.8 }), top:.02 },
   cotto:     { name:'Cotto da terrazzo',     mk:() => pbr(mat('#ffffff', { map:tiled(toTex(makeTerracotta()),1.2,1.2), roughness:.8 }), 'cotto', { col:true, ruvido:1 }), top:.02 },
-  ascensore: { name:'Ascensore',             mk:() => mat('#ffffff', { map:tiled(liftBase, 38*S, 28*S, -X(297)/(38*S), Z(168)/(28*S)), roughness:.6 }), top:.07 }
+  ascensore: { name:'Ascensore',             mk:() => mat('#ffffff', { map:tiled(liftBase, 39.4*S, 32.9*S, -X(293.8)/(39.4*S), Z(167.1)/(32.9*S)), roughness:.6 }), top:.07 }
 };
 const floorMatCache = {}, flatCache = {};
 function flatMat(c, r){ return flatCache[c] || (flatCache[c] = mat(c, { roughness:r || .8 })); }

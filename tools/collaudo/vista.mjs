@@ -74,7 +74,10 @@ function stanze(){
     let c = null, d = Infinity;
     for (let i = 1; i < 20; i++) for (let j = 1; j < 20; j++){ const x = x0 + (x1 - x0) * i / 20, y = y0 + (y1 - y0) * j / 20, q = Math.hypot(x - (x0 + x1) / 2, y - (y0 + y1) / 2);
       if (q < d && pointInPoly(x, y, f.pts)){ d = q; c = [x, y]; } }
-    return { nome:f.name, x:X(c[0]), z:Z(c[1]) };
+    /* mai quasi sul filo della faccia di una parete: vista così di taglio è larga un pixel o meno, e solo da quel punto. Se succede mi scosto di 5 cm */
+    const scosta = (v, a, b) => { for (const w of st.plan.walls) if (w[a + 1] === w[a + 2]) for (const l of [-1, 1]){
+      const d = (v - (w[a + 1] + l * (w.k === 'e' ? 4 : 2))) * S; if (Math.abs(d) < .06 && (c[b] < Math.min(w[(b ? 'y' : 'x') + 1], w[(b ? 'y' : 'x') + 2]) || c[b] > Math.max(w[(b ? 'y' : 'x') + 1], w[(b ? 'y' : 'x') + 2]))) return d < 0 ? -.05 : .05; } return 0; };
+    return { nome:f.name, x:X(c[0]) + scosta(c[0], 'x', 1), z:Z(c[1]) + scosta(c[1], 'y', 0) };
   });
 }
 function sfarfallio({ x, z, salto }){
