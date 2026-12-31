@@ -78,7 +78,7 @@ async function walkthrough(label, opts){
     /* le miniature sono immagini vere, non riquadri vuoti */
     await page.waitForFunction(() => [...document.querySelectorAll('#props img')].filter((/** @type {any} */ i) => i.naturalWidth > 0).length > 2, null, { timeout:60000 }); });
   await step('7-spesa', async () => { await click(page, '[data-area=spesa]'); await settle(page, 800);
-    const campi = page.locator('#spesabody input'); if ((await campi.count()) < 5) throw new Error('la spesa non elenca gli arredi');
+    const campi = page.locator('#spesabody input[data-k]'); if ((await campi.count()) < 5) throw new Error('la spesa non elenca gli arredi');
     /* un prezzo scritto nella riga entra nel totale, e Annulla lo toglie */
     await campi.first().fill('123'); await campi.first().blur(); await page.waitForTimeout(400);
     if (!/123/.test(await page.locator('#spesat').textContent())) throw new Error('il prezzo non entra nel totale');
