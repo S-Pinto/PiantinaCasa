@@ -16,7 +16,6 @@ più textures/indice.json con la misura reale di ogni immagine (in metri), letta
 «tinta»:  sposta la tonalità della foto (per esempio il rovere chiaro diventa ciliegio come il parquet vero).
 «posa»:   non usa la foto com'è: ne ritaglia i listelli e li posa come il gres vero della cucina (vedi gres()).
 «disegno»: niente foto da scaricare: materiale della casa disegnato qui sotto guardando le sue foto (vedi DISEGNI).
-«pietra»: la foto prende i toni della pietra a blocchi del bagno, dal grigio al rosato (vedi pietra_bagno()).
 «media»:  colore medio voluto (RGB 0-255): la foto viene schiarita o scurita canale per canale fino a quello.
 """
 import io, json, os, sys, urllib.request
@@ -37,7 +36,7 @@ MATERIALI = {
     'mattoni':  { 'asset': 'brick_wall_13', 'neutro': .75 },
     'mosaico':  { 'disegno': 'zoccolo' },
     'spacco':   { 'disegno': 'spacco' },
-    'blocchi':  { 'asset': 'rough_block_wall', 'pietra': True },
+    'blocchi':  { 'disegno': 'blocchi' },
     'tessuto':  { 'asset': 'rough_linen', 'neutro': .85, 'contrasto': .6 },
 }
 MAPPE = { 'col': ('Diffuse', 1024, 78), 'nrm': ('nor_gl', 512, 82), 'rgh': ('Rough', 256, 80) }
@@ -216,33 +215,61 @@ def zoccolo():
 
 
 def spacco():
-    """pietra a spacco: listelle sottili accostate senza fuga, dal grigio al tortora con qualche pezzo più chiaro, spaccate a mano"""
-    N, M = 1024, 1.0; caso = np.random.default_rng(21); mm = M * 1000 / N; H = 32; rett = []
-    for b in range(N // H):
-        x, fine = 0, N; via = int(caso.integers(N))
-        while x < fine:
-            w = int(caso.integers(50, 165)); w = fine - x if fine - x - w < 50 else w
-            rett.append((x + via, b * H, w, H)); x += w
+    """rivestimento a listelle del W.C., della cucina e dei pilastri: pezzetti sottili accostati senza fuga scura, tono su tono dal
+    grigio al tortora, con qualche listella chiara e qualcuna scura sparse; appena visibile il giunto fra una mattonella e l'altra (30 × 60)"""
+    N, M = 1024, 1.2; caso = np.random.default_rng(21); mm = M * 1000 / N; rett = []; q = N // 4
+    for b in range(4):
+        for a in range(2):      # ogni mattonella (30 × 60) ha file di altezze sue, così non si leggono corsi continui
+            alt = [18, 34, 26, 22, 38, 28, 20, 32, 38]; caso.shuffle(alt); y = b * q
+            for h in alt:
+                x, fine = 2 * a * q, 2 * (a + 1) * q
+                while x < fine:
+                    w = int(caso.integers(38, 125)); w = fine - x if fine - x - w < 38 else w
+                    rett.append((x, y, w, h)); x += w
+                y += h
     n = len(rett); chi, d = tessere(N, rett, mm)
-    toni = np.array([(174, 167, 158), (156, 150, 144), (188, 178, 165), (168, 157, 146), (207, 201, 192), (143, 138, 133), (182, 166, 154)]) / 255
-    base = toni[caso.choice(7, n, p=[.24, .2, .17, .14, .1, .09, .06])] * (1 + caso.normal(0, .035, (n, 1)))
-    vene = rumore(caso, N, 1.3, 8); macchie = rumore(caso, N, 5, 11); grana = rumore(caso, N, .8, 1.2)
-    v = 1 + .035 * vene + .07 * macchie + .02 * grana - .26 * np.exp(-(d / 1.6) ** 2)
-    alt = (caso.random(n) * 3.2)[chi] + .55 * macchie + .35 * vene + .05 * grana - 1.6 * np.exp(-(d / 2.4) ** 2)
-    return M, base[chi] * v[..., None], normale(alt, .24), .8 - .04 * vene
+    cx = np.array([(int(r[1] + r[3] / 2) % N, int(r[0] + r[2] / 2) % N) for r in rett])
+    zona = np.clip(rumore(caso, N, 90, 110)[cx[:, 0], cx[:, 1]] * .35 + .5, 0, 1)[:, None]
+    base = np.array([158, 153, 150]) / 255 * (1 - zona) + np.array([168, 153, 138]) / 255 * zona
+    u = caso.random(n); tono = caso.normal(0, .045, n); tono[u < .2] += .2; tono[u > .87] -= .17
+    base = base * (1 + tono[:, None]) * (1 + caso.normal(0, .005, (n, 3)))
+    macchie = rumore(caso, N, 4, 9); grana = rumore(caso, N, 1.5, 3)
+    v = 1 + .05 * macchie + .025 * grana - .09 * np.exp(-(d / 1.4) ** 2)
+    _, dm = tessere(N, [(a * N // 2, b * q, N // 2, q) for a in range(2) for b in range(4)], mm); f = np.clip(1.6 - dm, 0, 1)[..., None] * .55
+    col = base[chi] * v[..., None] * (1 - f) + np.array([186, 180, 172]) / 255 * f
+    alt = (caso.random(n) * 1.3)[chi] + .3 * macchie - .5 * np.exp(-(d / 2) ** 2)
+    return M, col, normale(alt, .22), .66 + .04 * macchie
 
 
-DISEGNI = { 'terrazzo': terrazzo, 'zoccolo': zoccolo, 'spacco': spacco }
+def blocchi():
+    """mattonelle del bagno con la doccia: finta pietra a blocchi squadrati e piatti, incastrati (interi, spezzati in due, stretti),
+    ognuno del suo colore: grigio, malva, tortora, rosato, ocra; fuga grigia incavata"""
+    N, M = 1024, 1.5; caso = np.random.default_rng(12); mm = M * 1000 / N; rett = []; y = 0
+    fasce = [150, 112, 172, 124, 160, 138]; fasce.append(N - sum(fasce))
+    for h in fasce:
+        x, via = 0, int(caso.integers(N))
+        while x < N:
+            w = int(caso.integers(76, 185)); w = N - x if N - x - w < 76 else w; c = caso.random()
+            if w > 230: c = 0
+            if c < .42: rett.append((x + via, y, w, h))
+            elif c < .88: k = int(h * caso.uniform(.36, .64)); rett += [(x + via, y, w, k), (x + via, y + k, w, h - k)]
+            else: k = int(w * .5); rett += [(x + via, y, k, h), (x + via + k, y, w - k, h)]
+            x += w
+        y += h
+    n = len(rett); chi, d = tessere(N, rett, mm)
+    toni = np.array([(160, 154, 149), (154, 145, 144), (168, 156, 143), (176, 151, 137), (184, 161, 139), (134, 128, 125)]) / 255
+    base = toni[caso.choice(6, n, p=[.33, .21, .21, .14, .05, .06])] * (1 + caso.normal(0, .05, (n, 1)))
+    nubi = rumore(caso, N, 14, 26); macchie = rumore(caso, N, 3, 6); grana = rumore(caso, N, 1.3, 1.5)
+    sporco = np.clip(rumore(caso, N, 9, 16) - 1.1, 0, 1.6)
+    v = 1 + .06 * nubi + .05 * macchie + .025 * grana - .13 * sporco - .1 * np.exp(-((d - 3) / 5) ** 2)
+    f = np.clip((3.2 - d) / 1.8 + .5, 0, 1)
+    col = base[chi] * v[..., None]; col += (np.array([176, 150, 128]) / 255 - col) * np.clip(nubi - .9, 0, 1)[..., None] * .35
+    col = col * (1 - f[..., None]) + np.array([140, 133, 127]) / 255 * f[..., None]
+    alt = -3.2 * np.clip((8 - d) / 6, 0, 1) + .75 * macchie + .8 * nubi + .16 * grana
+    return M, col, normale(alt, .4), .6 + .05 * macchie + .25 * f
 
 
-def pietra_bagno(img):
-    """la foto di un muro a blocchi squadrati con i toni del bagno: contrasto più basso, grigio che va a zone verso il rosa e l'ocra"""
-    a = np.asarray(img.convert('RGB'), dtype=np.float64) / 255; N = a.shape[0]; caso = np.random.default_rng(5)
-    lum = a @ [.2126, .7152, .0722]; lum = lum - .55 * (sfoca(lum, (60, 60)) - lum.mean()); lum = np.clip(lum / lum.mean(), 0, 1.75)
-    croma = a / (a.mean(-1, keepdims=True) + 1e-6)
-    v = lum ** .5; v /= v.mean(); z = np.clip(rumore(caso, N, 45, 60) * .5 + .35, 0, 1)[..., None]
-    tinta = np.array([172, 167, 163]) / 255 * (1 - z) + np.array([190, 171, 158]) / 255 * z
-    return np.clip(tinta * v[..., None] * (1 + (croma - croma.mean((0, 1))) * .35), 0, 1)
+DISEGNI = { 'terrazzo': terrazzo, 'zoccolo': zoccolo, 'spacco': spacco, 'blocchi': blocchi }
 
 
 def salva(nome, suff, a, q, lato=None):
@@ -258,21 +285,8 @@ def prepara_disegno(nome, cfg, indice):
     print(nome, '← disegno', cfg['disegno'], m, 'm')
 
 
-def prepara_pietra(nome, cfg, indice):
-    info = json.loads(scarica('https://api.polyhaven.com/files/' + cfg['asset']))
-    foto = lambda k: Image.open(io.BytesIO(scarica(info[k]['1k']['jpg']['url'])))
-    salva(nome, 'col', pietra_bagno(foto('Diffuse')), 72)
-    salva(nome, 'nrm', np.asarray(foto('nor_gl').convert('RGB')) / 255, 72, 768); salva(nome, 'rgh', np.asarray(foto('Rough').convert('L')) / 255, 60, 256)
-    indice[nome] = { 'asset': cfg['asset'], 'm': PIETRA_M }
-    print(nome, '←', cfg['asset'], PIETRA_M, 'm')
-
-
-PIETRA_M = 1.3      # più piccola del vero, così i blocchi sono alti 6-20 cm come nel bagno
-
-
 def prepara(nome, cfg, indice):
     if 'disegno' in cfg: return prepara_disegno(nome, cfg, indice)
-    if cfg.get('pietra'): return prepara_pietra(nome, cfg, indice)
     if cfg.get('posa'): return prepara_gres(nome, cfg, indice)
     info = json.loads(scarica('https://api.polyhaven.com/files/' + cfg['asset']))
     dims = json.loads(scarica('https://api.polyhaven.com/info/' + cfg['asset'])).get('dimensions', [1000, 1000])

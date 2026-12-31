@@ -86,7 +86,7 @@ function finishMat(col, tx){
 /* trame dei muri che hanno una foto: chiave in textures/indice.json, se usare anche il colore della foto */
 const PBR_TX = {
   stucco:  { key:'intonaco', col:false, rilievo:.35 },
-  pietra:  { key:'blocchi',  col:true, rilievo:.5 },
+  pietra:  { key:'blocchi',  col:true },
   spacco:  { key:'spacco',   col:true },
   mattoni: { key:'mattoni',  col:true },
   mosaico: { key:'mosaico',  col:true }
