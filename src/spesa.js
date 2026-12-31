@@ -93,7 +93,7 @@ function rigaSpesa(g){
     let testo = scritto(f.pr);
     numerico(i); i.placeholder = 'Prezzo'; i.value = testo; i.dataset.k = k; i.enterKeyHint = 'next';
     /* Invio: al prezzo della riga dopo */
-    i.addEventListener('keydown', e => { if (e.key !== 'Enter') return; const l = [...$('spesabody').querySelectorAll('.pz input')], p = /** @type {HTMLElement} */ (l[l.indexOf(i) + 1]); if (p) p.focus(); });
+    i.addEventListener('keydown', e => { if (e.key !== 'Enter') return; const l = [...$('spesabody').querySelectorAll('.pz input[data-k]')], p = /** @type {HTMLElement} */ (l[l.indexOf(i) + 1]); if (p) p.focus(); });
     i.setAttribute('aria-label', 'Prezzo di ' + itemName(f) + (g.length > 1 ? ', al pezzo' : ''));
     i.addEventListener('change', () => {
       const v = prezzo(i.value); if (i.value.trim() && !(v >= 0)){ i.value = testo; return; }

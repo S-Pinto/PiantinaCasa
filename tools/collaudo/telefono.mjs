@@ -237,13 +237,13 @@ export async function controlloTelefono(env, soglie, solo){
       const t = await page.locator('#stanze h2').boundingBox(); await d.tocca([t.x + 40, t.y + 10]); await attendi(400);
       ok(await vedi(() => document.getElementById('pannello').dataset.h === 'meta' && window.__piantina.area === 'casa' && !window.__piantina.cardOpen), 'alzando il foglio si preme qualcos’altro');
       await premi(page, '[data-area=spesa]'); await attendi(600);
-      const campi = page.locator('#spesabody input'), prima = await vedi(() => [...document.querySelectorAll('#spesabody input')].map(i => i.dataset.k).join('|'));
+      const campi = page.locator('#spesabody input[data-k]'), prima = await vedi(() => [...document.querySelectorAll('#spesabody input[data-k]')].map(i => i.dataset.k).join('|'));
       await campi.nth(0).focus(); await attendi(80); await page.keyboard.type('1.200'); await page.keyboard.press('Enter'); await attendi(300);
-      ok(await vedi(() => document.activeElement === document.querySelectorAll('#spesabody input')[1]), 'dopo un prezzo Invio non porta al successivo');
+      ok(await vedi(() => document.activeElement === document.querySelectorAll('#spesabody input[data-k]')[1]), 'dopo un prezzo Invio non porta al successivo');
       const n = await campi.nth(0).getAttribute('data-k').then(k => k.split(',').length);
       await page.keyboard.type('50'); await page.keyboard.press('Enter'); await attendi(300);
       ok(await vedi(() => window.__piantina.plan.furniture.filter(f => f.pr === 1200).length) === n, '«1.200» non vale milleduecento');
-      ok(prima === await vedi(() => [...document.querySelectorAll('#spesabody input')].map(i => i.dataset.k).join('|')), 'le righe cambiano ordine mentre si scrive');
+      ok(prima === await vedi(() => [...document.querySelectorAll('#spesabody input[data-k]')].map(i => i.dataset.k).join('|')), 'le righe cambiano ordine mentre si scrive');
       /* Annulla si vede e funziona anche in Casa */
       await premi(page, '[data-area=casa]'); await attendi(500); ok(await page.locator('#undo').isVisible(), 'in Casa manca Annulla');
       await page.keyboard.press('Control+z'); await page.keyboard.press('Control+z'); await attendi(300);
@@ -279,7 +279,7 @@ export async function controlloTelefono(env, soglie, solo){
       ok(c.type === a.type && c.pr === 900 && Math.hypot(c.x - a.x, c.y - a.y) < .01, 'tornando al primo mobile cambiano prezzo o posto');
       await premi(page, '#undo'); await attendi(300); ok((await f()).type === 'divanoang', 'Annulla non torna all’alternativa di prima');
       /* sei sedie uguali: un confronto solo */
-      await vedi(async () => { const s = window.__piantina; (await import('./src/editor.js')).setSel({ type:'furn', id:s.plan.furniture.find(f => f.type === 'sedia').id }); }); await attendi(300);
+      await vedi(async () => { const s = window.__piantina; (await import('./src/editor.js')).setSel({ type:'furn', id:s.plan.furniture.find(f => f.type === 'sedia').id }); (await import('./src/pannello.js')).altezza('pieno'); }); await attendi(300);
       await premiT('Confronta con un altro'); await attendi(300); await prezzo('80');
       const s = await vedi(() => { const l = window.__piantina.plan.furniture.filter(f => f.type === 'sedia'); return [l.length, l.filter(f => f.pr === 80 && f.alt).length]; }); ok(s[1] > 1, `il confronto vale per una sedia sola (${s})`);
       const st0 = await vedi(() => window.__piantina.stanza); await attendi(700); await page.reload(); await pronta(page, 300);
