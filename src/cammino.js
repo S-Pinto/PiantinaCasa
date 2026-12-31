@@ -13,7 +13,7 @@ const raggio = b => b.r === undefined ? R_MURO : b.r;
 
 /* Cose leggere, che in casa si spostano con una mano o si attraversano: in passeggiata non fermano.
    Le tende stanno davanti alle porte-finestre e chiudevano l'uscita sui balconi. */
-const LEGGERI = new Set(['sedia', 'sediaimb', 'sediaufficio', 'sediaesterna', 'sgabello', 'sgabellobar', 'sgabelloimb', 'pouf', 'tende', 'pianta',
+const LEGGERI = new Set(['sedia', 'sediaimb', 'sediaufficio', 'sediaesterna', 'sedialegno', 'sediapaglia', 'sgabello', 'sgabellobar', 'sgabelloimb', 'pouf', 'tende', 'pianta',
   'cesto', 'cuscinoterra', 'cuccia', 'ciotole', 'robot', 'aspirapolvere', 'vasodeco', 'stendino', 'ventilatore', 'cassettieraufficio', 'ombrellone', 'pergola', 'ledparete', 'tuboled', 'treppiede', 'lanterna', 'paletto', 'ledzoccolo']);
 const raggioArredo = (tipo, h) => LEGGERI.has(tipo) ? 0 : h < BASSO ? R_BASSO : R_MURO;
 

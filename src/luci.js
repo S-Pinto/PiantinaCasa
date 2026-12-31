@@ -73,6 +73,7 @@ const NEI_MOBILI = {
   tavoloesterno:(W,D,H) => punto(H + .12, 25),
   ventsoffitto:() => punto(-.05, 1200),
   stufapellet:(W,D,H) => [{ x:0, y:.44, z:D/2 + .05, lm:140, dir:AVANTI, n:1, col:'#ff8a3a' }],
+  camino:(W,D,H,o) => o.fuo === '0' ? [] : [{ x:0, y:Math.min(.36, H*.32) + .15, z:D/2 + .06, len:W * .5, asse:'x', lm:350, dir:AVANTI, n:1, col:'#ff9a4a' }],
   cantinetta:(W,D,H) => [{ x:0, y:H * .6, z:D/2 + .05, lm:70 }]
 };
 
@@ -91,7 +92,7 @@ function conLuci(FURN){
     if (d.fissa) d.luce.fissa = true;
     d.opts = { ...(d.opts || {}) };
     if (l) d.opts.acc = { n:'Interruttore', v:V_ACC };
-    if (k !== 'mensoleled' && k !== 'stufapellet') d.opts.lk = { n:'Tono della luce', v:V_TONI };
+    if (k !== 'mensoleled' && k !== 'stufapellet' && k !== 'camino') d.opts.lk = { n:'Tono della luce', v:V_TONI };
     if (l) d.opts.lm = { n:'Potenza', v:V_POT };
     const disegna = d.draw;
     d.draw = (g, W, D, H, C, C2, o = {}) => {
@@ -112,7 +113,7 @@ function coloreLuce(f, d, o, s){
 const lumen = (f, d, o) => forza(o) * d.luce.s(f.w, f.d, f.h, o).reduce((t, s) => t + s.lm, 0);
 /** la lampadina in parole: quanti lumen, quanti watt LED e a quale vecchia lampadina corrisponde */
 function dilloLuce(f, d, o){
-  if (!d.luce) return '';
+  if (!d.luce || !d.luce.lampada && !d.opts.lk) return '';      /* fiamme e luci decorative: niente lampadina da comprare */
   if (o.acc === '0') return 'Spenta: non illumina in nessuna atmosfera.';
   const lm = lumen(f, d, o); if (lm < 1) return '';
   const l = lm < 100 ? Math.round(lm / 5) * 5 : Math.round(lm / 50) * 50, w = Math.max(1, Math.round(lm / 100));

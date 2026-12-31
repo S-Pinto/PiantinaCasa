@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { INOX, LEGS4, counter, fbox, fcyl, fdisc, fm, fronte, gbox, gm, maniglia, pot, rod, sbox, shade } from './furniture.js';
+import { INOX, LEGS4, anta, counter, fbox, fcyl, fdisc, fm, fronte, gbox, gm, maniglia, pot, rod, sbox, shade } from './furniture.js';
 import { finAnte, finZoccolo } from './cucina.js';
 import { legnoMat } from './materials.js';
 
@@ -179,7 +179,7 @@ export const ARREDI_SERVIZIO = {
     tazza(g,mx,yb+.041*s,zm+.09*s,'#efe8dc'); tazza(g,W*.22,yb,D/2-.17,'#efe8dc'); barattolo(g,W*.27,yb,D/2-.3,.045,.17*s,'#858770');
     /* anta in alto: con la gola si apre dal bordo sotto */
     const go = o.man === 'gola' || o.man === 'golac', yy = Y(1.8); if (go) fbox(g,W-.004,.03,.012,0,yy,z-.006,o.man === 'gola' ? '#17181a' : '#c3c7cb',go && o.man === 'golac' ? INOX : OPACO);
-    fbox(g,W-.006,H-yy-.004-(go ? .022 : 0),.02,0,yy+(go ? .022 : 0),z,a.c,a.o); maniglia(g,W*.5,.012,.02,0,yy+.04,z+.02,o);
+    anta(g,W-.006,H-yy-.004-(go ? .022 : 0),0,yy+(go ? .022 : 0),z,a,o); maniglia(g,W*.5,.012,.02,0,yy+.04,z+.02,o);
   } },
 
   soprafrigo:{ n:'Pensile sopra il frigo', cat:'Cucina', w:.8, d:.6, h:.56, z:1.84, c:'#d8d2c6', n1:'ante', draw:(g,W,D,H,C,C2,o) => {
@@ -187,7 +187,7 @@ export const ARREDI_SERVIZIO = {
     const a = finAnte(C,o.ma), dw = W/2;
     fbox(g,W,H,D-.024,0,0,-.012,a.c.isMaterial ? a.c : shade(a.base,.85),a.c.isMaterial ? undefined : a.o);
     fbox(g,W-.006,.03,.01,0,.002,D/2-.02,'#17181a',OPACO);
-    [-1,1].forEach(s => fbox(g,dw-.006,H-.026,.022,s*dw/2,.023,D/2-.011,a.c,a.o));
+    [-1,1].forEach(s => anta(g,dw-.006,H-.026,s*dw/2,.023,D/2-.01,a,o));
   } },
 
   lavabocannettato:{ n:'Lavabo su mobile cannettato', cat:'Bagno', w:.85, d:.46, h:.85, c:'#5a4032', n1:'mobile', c2:'#ece6da', n2:'piano e bacinella',
