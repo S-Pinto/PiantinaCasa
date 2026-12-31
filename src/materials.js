@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { S, X, Z } from './core.js';
 import { pbr } from './pbr.js';
-import { TEXDEF, baseTex, cherryBase, gresBase, liftBase, makeHerringbone, makeMosaicParquet, makeTerracotta, makeVena, normalFromCanvas, toTex } from './textures.js';
+import { TEXDEF, baseTex, cherryBase, gresBase, liftBase, makeHerringbone, makeMosaicParquet, makeTerracotta, makeVena, normalFromCanvas, pietraPav, toTex } from './textures.js';
 
 /* ------------------------- Materiali ------------------------- */
 const mat = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color:c, roughness:.9, metalness:0 }, o||{}));
@@ -54,15 +54,15 @@ const varnishedWood = (cv, tile, rough) => {
 };
 const FLOORS = {
   parquet:   { name:'Parquet ciliegio',      mk:() => varnishedWood(cherryBase.image, 1, .5) },
-  gres:      { name:'Gres effetto legno',    mk:() => pbr(mat('#ffffff', { map:tiled(gresBase,1.2,1), roughness:.42 }), 'gres', { col:true, rilievo:.6, ruvido:.6 }) },
-  pietra:    { name:'Piastrelle di pietra',  mk:() => pbr(mat('#ffffff', { map:tiled(baseTex('pietra'),.8,.8), roughness:.75 }), 'pietra', { col:true }) },
+  gres:      { name:'Gres effetto legno',    mk:() => pbr(mat('#ffffff', { map:tiled(gresBase,1.8,1.8), roughness:.42 }), 'gres', { col:true, rilievo:.7, ruvido:.7 }) },
+  pietra:    { name:'Piastrelle di pietra',  mk:() => pbr(mat('#ffffff', { map:tiled(pietraPav(),.8,.8), roughness:.75 }), 'pietra', { col:true }) },
   marmo:     { name:'Marmo',                 mk:() => mat('#ffffff', { map:tiled(baseTex('marmo'),1.6,1.6), roughness:.2 }) },
   parquet2:  { name:'Parquet a mosaico',     mk:() => varnishedWood(makeMosaicParquet(), 1, .5) },
   /* il ciliegio a spina come quello di casa (disegnato su misura in textures.js), verniciato lucido */
-  spina:     { name:'Parquet a spina di pesce', mk:() => varnishedWood(makeHerringbone(), 0.48, .45) },
+  spina:     { name:'Parquet a spina di pesce', mk:() => varnishedWood(makeHerringbone(), 0.96, .45) },
   cemento:   { name:'Cemento',               mk:() => pbr(mat('#c3c6ca', { roughness:.9 }), 'cemento', { col:true, rilievo:.7 }) },
   balcone:   { name:'Gres da esterno',       mk:() => pbr(mat('#b7a595', { roughness:.9 }), 'esterno', { col:true, rilievo:.8 }), top:.02 },
-  cotto:     { name:'Cotto da terrazzo',     mk:() => pbr(mat('#ffffff', { map:tiled(toTex(makeTerracotta()),1.2,1.2), roughness:.8 }), 'cotto', { col:true }), top:.02 },
+  cotto:     { name:'Cotto da terrazzo',     mk:() => pbr(mat('#ffffff', { map:tiled(toTex(makeTerracotta()),1.2,1.2), roughness:.8 }), 'cotto', { col:true, ruvido:1 }), top:.02 },
   ascensore: { name:'Ascensore',             mk:() => mat('#ffffff', { map:tiled(liftBase, 38*S, 28*S, -X(297)/(38*S), Z(168)/(28*S)), roughness:.6 }), top:.07 }
 };
 const floorMatCache = {}, flatCache = {};
@@ -86,7 +86,8 @@ function finishMat(col, tx){
 /* trame dei muri che hanno una foto: chiave in textures/indice.json, se usare anche il colore della foto */
 const PBR_TX = {
   stucco:  { key:'intonaco', col:false, rilievo:.35 },
-  pietra:  { key:'pietra',   col:true },
+  pietra:  { key:'blocchi',  col:true },
+  spacco:  { key:'spacco',   col:true },
   mattoni: { key:'mattoni',  col:true },
   mosaico: { key:'mosaico',  col:true }
 };

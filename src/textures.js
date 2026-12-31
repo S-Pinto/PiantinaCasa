@@ -87,30 +87,33 @@ function makeCherry(){
   }
   return cv;
 }
+/* Il gres effetto legno della cucina com'è nelle foto della casa: listelli 15 × 60 cm lungo il mobile (nord-sud), sfalsati,
+   grigio-marrone, ognuno col suo tono, qualche nodo, fughe sottili. La tela vale 1,8 m; la posa (SFALSO_GRES) è la stessa
+   della foto preparata da tools/texture.py, così quando la foto arriva le fughe restano dove sono. */
+const SFALSO_GRES = [0, .42, .78, .2, .6, .95, .33, .7, .1, .5, .85, .27];
 function makeGres(){
-  const CW = 600, CH = 500, cv = document.createElement('canvas'); cv.width = CW; cv.height = CH;
+  const W = 768, w = W / 12, h = W / 3, cv = document.createElement('canvas'); cv.width = cv.height = W;
   const g = cv.getContext('2d'), r = rng(23);
-  const rows = 5, rh = CH/rows;
-  for (let i=0; i<rows; i++){
-    const off = Math.floor(r()*CW);
-    const col = 'hsl(' + (26 + r()*10) + ',' + (7 + r()*7) + '%,' + (36 + r()*10) + '%)';
-    for (const dx of [0, -CW]){
-      g.fillStyle = col; g.fillRect(off+dx, i*rh, CW, rh);
-      for (let n=0; n<26; n++){
-        const yy = i*rh + r()*rh;
-        g.strokeStyle = r() < .6 ? 'rgba(30,24,20,' + (.05+r()*.1) + ')' : 'rgba(230,220,210,' + (.04+r()*.07) + ')';
-        g.lineWidth = .6 + r()*1.8;
-        g.beginPath(); g.moveTo(off+dx, yy);
-        g.bezierCurveTo(off+dx+CW*.3, yy+(r()-.5)*6, off+dx+CW*.65, yy+(r()-.5)*6, off+dx+CW, yy+(r()-.5)*3);
-        g.stroke();
+  SFALSO_GRES.forEach((sf, c) => { for (let k = 0; k < 3; k++){
+    const seme = Math.floor(r() * 1e6) + 1, col = 'hsl(' + (23 + r()*8) + ',' + (11 + r()*5) + '%,' + (45 + r()*10) + '%)';
+    /* il listello a cavallo del bordo si ridisegna uguale dall'altra parte */
+    for (const dy of [0, -W]){
+      const q = rng(seme), x = c * w, y = (k + sf) * h + dy;
+      g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+      g.fillStyle = col; g.fillRect(x, y, w, h);
+      for (let n = 0; n < 5; n++){ const a = x + q()*w, b = y + q()*h; g.fillStyle = 'rgba(40,28,22,' + (.03 + q()*.05) + ')';
+        g.beginPath(); g.ellipse(a, b, 5 + q()*9, 30 + q()*50, 0, 0, 6.3); g.fill(); }
+      for (let n = 0; n < 30; n++){
+        const a = x + q()*w, s = (q() - .5) * 7;
+        g.strokeStyle = q() < .65 ? 'rgba(45,32,25,' + (.07 + q()*.13) + ')' : 'rgba(235,220,205,' + (.05 + q()*.08) + ')'; g.lineWidth = .5 + q()*1.2;
+        g.beginPath(); g.moveTo(a, y); g.bezierCurveTo(a + s, y + h*.3, a - s, y + h*.65, a + s*.4, y + h); g.stroke();
       }
-      for (let n=0; n<120; n++){
-        g.fillStyle = 'rgba(' + (r()<.5?'20,16,12':'235,225,215') + ',' + (.02+r()*.04) + ')';
-        g.fillRect(off+dx + r()*CW, i*rh + r()*rh, 6+r()*40, 2+r()*8);
-      }
-      g.fillStyle = 'rgba(28,24,22,.7)'; g.fillRect(off+dx, i*rh, 2.2, rh); g.fillRect(off+dx, i*rh, CW, 2.2);
+      if (q() < .45){ const a = x + w*(.25 + q()*.5), b = y + h*(.15 + q()*.7);
+        for (const e of [7, 4.5, 2.2]){ g.fillStyle = 'rgba(48,32,24,.2)'; g.beginPath(); g.ellipse(a, b, e*.6, e*1.3, .2, 0, 6.3); g.fill(); } }
+      g.restore();
+      g.fillStyle = 'rgba(70,58,50,.9)'; g.fillRect(x, y, 1, h); g.fillRect(x, y, w, 1);
     }
-  }
+  } });
   return cv;
 }
 function makeLiftX(){
@@ -156,6 +159,26 @@ function makeSlats(){
       g.lineWidth = .6 + r()*1.2;
       g.beginPath(); g.moveTo(xx, 0); g.bezierCurveTo(xx + (r()-.5)*4, N*.3, xx + (r()-.5)*4, N*.7, xx + (r()-.5)*2, N); g.stroke();
     }
+  }
+  return cv;
+}
+/* pietra a blocchi squadrati del bagno (al posto della foto, finché non arriva): corsi di altezze diverse, grigio e rosato */
+function makeBlocks(){
+  const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const g = cv.getContext('2d'), r = rng(61);
+  g.fillStyle = '#968c84'; g.fillRect(0,0,N,N);
+  let y = 0;
+  for (const h of [72, 44, 88, 52, 68, 40, 84, 64]){
+    let x = 0;
+    while (x < N){
+      let w = 50 + Math.floor(r()*70); if (N - x < w + 45) w = N - x;
+      g.fillStyle = 'hsl(' + (16 + r()*16) + ',' + (4 + r()*14) + '%,' + (50 + r()*14) + '%)'; g.fillRect(x + 2, y + 2, w - 4, h - 4);
+      for (let k=0; k<70; k++){ g.fillStyle = r() < .5 ? 'rgba(45,38,34,' + (.04 + r()*.09) + ')' : 'rgba(255,246,236,' + (.04 + r()*.1) + ')';
+        g.fillRect(x + 3 + r()*(w-14), y + 3 + r()*(h-12), 2 + r()*8, 1 + r()*6); }
+      g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(x + 2, y + h - 5, w - 4, 3);
+      x += w;
+    }
+    y += h;
   }
   return cv;
 }
@@ -252,21 +275,28 @@ function makeTerracotta(){
   }
   return cv;
 }
-/* Parquet a spina di pesce (listelli sfalsati a 90°): periodo di 8x8 celle, listelli di 4x1 celle.
-   Disegnato a 1024 px: le venature restano nitide anche da vicino, nella passeggiata */
+/* Parquet a spina di pesce come quello di casa: listelli larghi e corti (8 × 24 cm, lunghi tre volte la larghezza), quasi tutti
+   dello stesso rosso mogano, qualcuno arancio o più scuro, giunti appena visibili. La tela vale 96 cm (12 celle): il disegno
+   si ripete ogni 6 celle, ma i toni ogni 12, così non si nota la ripetizione. */
+function spinaCol(r){
+  const t = r(), u = r();
+  if (u > .87) return [17 + t * 4, 56 + r() * 8, 37 + r() * 5];      /* arancio */
+  if (u < .16) return [7 + t * 4, 54 + r() * 8, 22 + r() * 3];       /* scuro */
+  return [10 + t * 5, 55 + r() * 8, 28 + r() * 6];
+}
 function makeHerringbone(){
-  const N = 1024, C = N / 8, cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const N = 1152, C = N / 12, cv = document.createElement('canvas'); cv.width = cv.height = N;
   const g = cv.getContext('2d'), r = rng(211);
-  g.fillStyle = '#1a0804'; g.fillRect(0,0,N,N);
+  g.fillStyle = '#35120a'; g.fillRect(0,0,N,N);
   const strip = (cx, cy, w, h) => {
-    const col = cherryCol(r), seed = Math.floor(r() * 1e6) + 1;
-    for (const dx of [-8, 0, 8]) for (const dy of [-8, 0, 8]){
+    const col = spinaCol(r), seed = Math.floor(r() * 1e6) + 1;
+    for (const dx of [-12, 0, 12]) for (const dy of [-12, 0, 12]){
       const x = (cx + dx) * C, y = (cy + dy) * C;
       if (x > N || y > N || x + w*C < 0 || y + h*C < 0) continue;
-      woodStrip(g, x + 1, y + 1, w*C - 2, h*C - 2, col, rng(seed));      /* stesso seme: le copie ai bordi combaciano */
+      woodStrip(g, x + .5, y + .5, w*C - 1, h*C - 1, col, rng(seed));      /* stesso seme: le copie ai bordi combaciano */
     }
   };
-  for (let n=0; n<8; n++){ strip(n, n, 4, 1); strip(n + 4, n - 3, 1, 4); }
+  for (const a of [0, 6]) for (const b of [0, 6]) for (let n=0; n<6; n++){ strip(a + n, b + n, 3, 1); strip(a + n + 3, b + n - 2, 1, 3); }
   return cv;
 }
 function makeStackedStone(){
@@ -275,11 +305,11 @@ function makeStackedStone(){
   g.fillStyle = '#6f675d'; g.fillRect(0,0,N,N);
   let y = 0;
   while (y < N){
-    let h = 26 + Math.floor(r()*18); if (N - y < h + 20) h = N - y;
+    let h = 20 + Math.floor(r()*10); if (N - y < h + 16) h = N - y;
     let x = 0;
     while (x < N){
-      let w = 70 + Math.floor(r()*120); if (N - x < w + 40) w = N - x;
-      g.fillStyle = 'hsl(' + (24 + r()*22) + ',' + (8 + r()*18) + '%,' + (46 + r()*24) + '%)';
+      let w = 40 + Math.floor(r()*80); if (N - x < w + 30) w = N - x;
+      g.fillStyle = 'hsl(' + (20 + r()*16) + ',' + (5 + r()*9) + '%,' + (43 + r()*20) + '%)';
       g.fillRect(x + 1.5, y + 1.5, w - 3, h - 3);
       for (let k=0; k<26; k++){
         g.fillStyle = r() < .5 ? 'rgba(40,32,24,' + (.05 + r()*.09) + ')' : 'rgba(255,250,240,' + (.05 + r()*.1) + ')';
@@ -320,7 +350,7 @@ function makeVena(){
 const TEXDEF = {
   stucco:  { name:'Stucco',               tile:1.0, rough:.95, mk:makeStucco },
   listelli:{ name:'Listelli di legno',    tile:0.8, rough:.6,  mk:makeSlats },
-  pietra:  { name:'Piastrelle di pietra', tile:0.8, rough:.8,  mk:makeStoneTiles },
+  pietra:  { name:'Pietra a blocchi',     tile:1.0, rough:.85, mk:makeBlocks },
   marmo:   { name:'Marmo',                tile:1.6, rough:.22, mk:makeMarble },
   mattoni: { name:'Mattoni',              tile:1.0, rough:.9,  mk:makeBricks },
   spacco:  { name:'Pietra a spacco',      tile:0.8, rough:.85, mk:makeStackedStone },
@@ -328,6 +358,9 @@ const TEXDEF = {
 };
 const texCv = {}, texBaseCache = {};
 function texCanvas(k){ return texCv[k] || (texCv[k] = TEXDEF[k].mk()); }
+/* piastrelle di pietra da pavimento */
+let pavPietra = null;
+const pietraPav = () => pavPietra || (pavPietra = toTex(makeStoneTiles()));
 function baseTex(k){ return texBaseCache[k] || (texBaseCache[k] = toTex(texCanvas(k))); }
 
-export { TEXDEF, baseTex, cherryBase, gresBase, liftBase, makeHerringbone, makeMosaicParquet, makeTerracotta, makeVena, normalFromCanvas, texCanvas, toTex };
+export { TEXDEF, baseTex, cherryBase, gresBase, liftBase, makeHerringbone, makeMosaicParquet, makeTerracotta, makeVena, normalFromCanvas, pietraPav, texCanvas, toTex };

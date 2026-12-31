@@ -2,7 +2,7 @@ import { $, S, clamp, pointInPoly, sopraAp, sottoAp, st } from './core.js';
 import { btn, el, fld, note, numIn, numerico, numero, prezzo, section, selIn, txtIn } from './dom.js';
 import { PALETTE, nomeColore } from './colori.js';
 import { fotoUrl } from './pbr.js';
-import { TEXDEF, cherryBase, gresBase, makeHerringbone, makeMosaicParquet, makeTerracotta, texCanvas } from './textures.js';
+import { TEXDEF, cherryBase, gresBase, makeHerringbone, makeMosaicParquet, makeTerracotta, pietraPav, texCanvas } from './textures.js';
 import { FLOORS, LEGNI, legnoMat } from './materials.js';
 import { CATS, FURN, furnOptions } from './furniture.js';
 import { CON, PARTI, campione, colParte, copiaFinitura, metti } from './cucina.js';
@@ -30,7 +30,7 @@ let sheetKey = '';
 
 const thumbCache = {};
 /* materiali che nella scena usano la foto (pbr.js): la miniatura è la stessa foto */
-const THUMB_FOTO = { 'f:gres':'gres', 'f:pietra':'pietra', 'f:cotto':'cotto', 't:pietra':'pietra', 't:mattoni':'mattoni', 't:mosaico':'mosaico' };
+const THUMB_FOTO = { 'f:gres':'gres', 'f:pietra':'pietra', 'f:cotto':'cotto', 't:pietra':'blocchi', 't:spacco':'spacco', 't:mattoni':'mattoni', 't:mosaico':'mosaico' };
 function thumb(id){
   const foto = THUMB_FOTO[id] && fotoUrl(THUMB_FOTO[id]);
   if (foto) return foto;
@@ -43,7 +43,7 @@ function thumb(id){
   else if (id.indexOf('t:') === 0) src = texCanvas(id.slice(2));
   else if (id === 'f:parquet') src = cherryBase.image;
   else if (id === 'f:gres') src = gresBase.image;
-  else if (id === 'f:pietra') src = texCanvas('pietra');
+  else if (id === 'f:pietra') src = pietraPav().image;
   else if (id === 'f:marmo') src = texCanvas('marmo');
   else if (id === 'f:parquet2') src = makeMosaicParquet();
   else if (id === 'f:spina') src = makeHerringbone();

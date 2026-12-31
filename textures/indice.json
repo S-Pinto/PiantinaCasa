@@ -1,19 +1,23 @@
 {
+ "blocchi": {
+  "asset": "disegnato in tools/texture.py",
+  "m": 1.5
+ },
  "cemento": {
   "asset": "concrete_floor_01",
   "m": 2.0
  },
  "cotto": {
-  "asset": "terracotta_floor_tiles",
-  "m": 2.08
+  "asset": "disegnato in tools/texture.py",
+  "m": 2.4
  },
  "esterno": {
   "asset": "concrete_tiles",
   "m": 1.85
  },
  "gres": {
-  "asset": "laminate_floor_02",
-  "m": 1.7
+  "asset": "laminate_floor_03",
+  "m": 1.8
  },
  "intonaco": {
   "asset": "white_plaster_02",
@@ -24,12 +28,16 @@
   "m": 2.0
  },
  "mosaico": {
-  "asset": "marble_mosaic_tiles",
-  "m": 2.0
+  "asset": "disegnato in tools/texture.py",
+  "m": 1.8
  },
  "pietra": {
   "asset": "marble_01",
   "m": 1.5
+ },
+ "spacco": {
+  "asset": "disegnato in tools/texture.py",
+  "m": 1.2
  },
  "tessuto": {
   "asset": "rough_linen",
