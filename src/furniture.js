@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { ARREDI_CASA } from './arredi-casa.js';
+import { ARREDI_BASE } from './arredi-base.js';
+import { ARREDI_CASA, cannelli, giro, venato } from './arredi-casa.js';
+import { ARREDI_CUCINA } from './arredi-cucina.js';
+import { ARREDI_NUOVI } from './arredi-nuovi.js';
 import { ARREDI_SERVIZIO } from './arredi-servizio.js';
 import { H, clamp } from './core.js';
-import { MANIGLIE, conFiniture, finAnte, finLavello, finPiano, finRubinetto, finZoccolo, trama } from './cucina.js';
+import { MANIGLIE, SCHIENALI, conFiniture, finAnte, finLavello, finPiano, finRubinetto, finSchienale, finZoccolo, trama } from './cucina.js';
 
 /* ------------------------- Arredi ------------------------- */
 const furnMatCache = {};
@@ -20,9 +23,9 @@ function fbox(g, w, h, d, x, y, z, c, o){
   m.position.set(x, y + h/2, z); if (c.isMaterial) trama(m, o && o.lungo);
   m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
 }
-/* Imbottiti (divani, cuscini, materassi, sedute in tessuto): spigoli arrotondati e tessuto opaco.
+/* Imbottiti (divani, cuscini, materassi, sedute in tessuto): spigoli arrotondati e tessuto opaco. Se è liscio (ceramica, laccato) niente trama.
    La trama del tessuto (foto di lino, pbr.js) la mette prestazioni.js sul materiale unito: userData.pbr. */
-const fabric = (c, o) => { const m = fm(c, o || { roughness:.95 }); m.userData.pbr = { key:'tessuto', o:{ rilievo:.9, ruvido:1 } }; return m; };
+const fabric = (c, o) => { const m = fm(c, o || { roughness:.95 }); if (m.roughness > .7) m.userData.pbr = { key:'tessuto', o:{ rilievo:.9, ruvido:1 } }; return m; };
 function sbox(g, w, h, d, x, y, z, c, o){
   const r = Math.min(.045, Math.min(w, h, d) * .35);
   /* un solo giro di smusso: con le normali morbide sembra già arrotondato, e costa un terzo dei triangoli */
@@ -78,7 +81,7 @@ function furnOptions(f){
   return o;
 }
 /* In locale: x = larghezza, z = profondità; il FRONTE è verso +z (a rotazione 0 guarda a sud). */
-const FURN = {
+const FURN = { ...ARREDI_BASE,
   divano:   { n:'Divano 3 posti', cat:'Divani e sedute', w:2.2, d:.95, h:.85, c:'#3d4147', n1:'tessuto', c2:'#222', n2:'piedini', draw:(g,W,D,H,C,C2) => {
     sbox(g,W,.4,D,0,.08,0,C); sbox(g,W,H-.4,.22,0,.4,-D/2+.11,C);
     sbox(g,.18,.28,D-.1,-W/2+.09,.4,.03,shade(C,.85)); sbox(g,.18,.28,D-.1,W/2-.09,.4,.03,shade(C,.85));
@@ -140,7 +143,7 @@ const FURN = {
     LEGS4.forEach(p => rod(g,.012,[p[0]*r*.5,H-.04,p[1]*r*.5],[p[0]*r*.72,0,p[1]*r*.72],k));
     const ring = new THREE.Mesh(new THREE.TorusGeometry(r*.62,.008,6,24), fm(k)); ring.rotation.x = Math.PI/2; ring.position.y = H*.35; g.add(ring); } },
   cucina:   { n:'Base cucina', cat:'Cucina', hob:true, w:2.8, d:.6, h:.9, c:'#7a6a5d', n1:'ante', c2:'#4b3e35', n2:'piano',
-    opts:{ lav:{ n:'Lavello', v:[['1','Vasca singola'],['2','Doppia vasca'],['g','Vasca e gocciolatoio'],['0','Senza lavello']] }, ord:{ n:'Posto del lavello', v:[['sx','A sinistra'],['dx','A destra']] }, cot:{ n:'Piano cottura', v:[['ind','Induzione'],['gas','Gas'],['0','Senza']] }, fr:{ n:'Frontali', v:[['ante','Ante'],['mix','Ante e cassettoni'],['cass','Tutti cassettoni']] }, nc:{ n:'Cassetti per base', v:[['3','3 cassetti'],['2','2 cassettoni'],['4','4 cassetti']] }, lst:{ n:'Lavastoviglie', v:[['0','No'],['1','Integrata']] }, forno:{ n:'Forno sotto il piano', v:[['0','No'],['1','Sì']] } },
+    opts:{ lav:{ n:'Lavello', v:[['1','Vasca singola'],['2','Doppia vasca'],['g','Vasca e gocciolatoio'],['v','Vasca a vista'],['0','Senza lavello']] }, ord:{ n:'Posto del lavello', v:[['sx','A sinistra'],['dx','A destra']] }, cot:{ n:'Piano cottura', v:[['ind','Induzione'],['gas','Gas'],['0','Senza']] }, fr:{ n:'Frontali', v:[['ante','Ante'],['mix','Ante e cassettoni'],['cass','Tutti cassettoni']] }, nc:{ n:'Cassetti per base', v:[['3','3 cassetti'],['2','2 cassettoni'],['4','4 cassetti']] }, lst:{ n:'Lavastoviglie', v:[['0','No'],['1','Integrata']] }, forno:{ n:'Forno sotto il piano', v:[['0','No'],['1','Sì']] } },
     /* zoccolo, ante o cassettoni, piano in un pezzo con il lavello incassato, piano cottura, lavastoviglie e forno a scelta */
     draw:(g,W,D,H,C,C2,o) => kitchen(g,W,D,H,C,C2,o) },
   pensile:  { n:'Pensili cucina', cat:'Cucina', w:2, d:.35, h:.7, z:1.4, c:'#7a6a5d', n1:'ante',
@@ -169,9 +172,10 @@ const FURN = {
     /* dal lato cucina ante con maniglie; dall'altro il piano sporge per sedersi. Piano cottura e lavello dal lato cucina */
     const a = finAnte(C,o.ma), p = finPiano(C2,o.mp,{ roughness:.35 });
     const zo = finZoccolo(o,a); fbox(g,W-.06,.1,D-.24,0,0,-.08,zo.c,zo.o); fbox(g,W-.04,H-.36,D-.2,0,.1,-.06,a.c,a.o);
-    [-1,1].forEach(s => fbox(g,.02,H-(o.zoc ? .14 : .04),D-.2,s*(W/2-.03),o.zoc ? .1 : 0,-.06,a.c,a.o)); fbox(g,W-.08,H-.14,.02,0,.1,D/2-.17,a.c,a.o);
-    const n = Math.max(1, Math.round(W/.6)), dw = (W-.04)/n;
-    for (let k=0;k<n;k++){ const x = -W/2+.02+(k+.5)*dw; fronte(g,dw-.006,H-.15,dw*.6,x,.1,-D/2+.11,H-.1,a,o,-1); }
+    [-1,1].forEach(s => fbox(g,.02,H-(o.zoc ? .14 : .04),D-.2,s*(W/2-.03),o.zoc ? .1 : 0,-.06,a.c,a.o));
+    const n = Math.max(1, Math.round(W/.6)), dw = (W-.04)/n, rw = (W-.08)/n;
+    if (o.sti) for (let k=0;k<n;k++) anta(g,rw-.004,H-.14,-W/2+.04+(k+.5)*rw,.1,D/2-.17,a,o); else fbox(g,W-.08,H-.14,.02,0,.1,D/2-.17,a.c,a.o);
+    for (let k=0;k<n;k++){ const x = -W/2+.02+(k+.5)*dw; fronte(g,dw-.006,H-.15,dw*.6,x,.1,-D/2+.03,H-.1,a,o,-1); }
     const zc = -D/2 + .32, both = o.cot !== '0' && o.lav !== '0';
     const hobX = o.cappa !== undefined ? clamp(o.cappa, -W/2 + .32, W/2 - .32) : (both ? W/4 : 0), sinkX = both ? (hobX > 0 ? -W/4 : W/4) : 0;
     /* lavello e fuochi girati verso chi sta in cucina (lato -z): li disegno in un gruppo ruotato di 180° */
@@ -183,7 +187,7 @@ const FURN = {
   basecassetti:{ n:'Base a cassettoni', cat:'Cucina', w:.9, d:.6, h:.9, c:'#7a6a5d', n1:'frontali', c2:'#4b3e35', n2:'piano',
     opts:{ nc:{ n:'Cassetti per base', v:[['3','3 cassetti'],['2','2 cassettoni'],['4','4 cassetti']] } }, draw:(g,W,D,H,C,C2,o) => kitchen(g,W,D,H,C,C2,Object.assign({ fr:'cass' }, o)) },
   baselavello:{ n:'Base con lavello', cat:'Cucina', w:1.2, d:.6, h:.9, c:'#7a6a5d', n1:'ante', c2:'#4b3e35', n2:'piano',
-    opts:{ lav:{ n:'Lavello', v:[['2','Doppia vasca'],['1','Vasca singola'],['g','Vasca e gocciolatoio']] }, lst:{ n:'Lavastoviglie', v:[['0','No'],['1','Integrata']] } },
+    opts:{ lav:{ n:'Lavello', v:[['2','Doppia vasca'],['1','Vasca singola'],['g','Vasca e gocciolatoio'],['v','Vasca a vista']] }, lst:{ n:'Lavastoviglie', v:[['0','No'],['1','Integrata']] } },
     draw:(g,W,D,H,C,C2,o) => kitchen(g,W,D,H,C,C2,Object.assign({ fr:'ante' }, o)) },
   basecottura:{ n:'Base con piano cottura', cat:'Cucina', w:.6, d:.6, h:.9, c:'#7a6a5d', n1:'frontali', c2:'#4b3e35', n2:'piano',
     opts:{ cot:{ n:'Piano cottura', v:[['ind','Induzione'],['gas','Gas']] }, forno:{ n:'Forno sotto il piano', v:[['1','Sì'],['0','No, cassettoni']] } },
@@ -192,12 +196,8 @@ const FURN = {
     /* il frigo sta dentro la colonna: si vedono solo due ante (frigo sopra, congelatore sotto) con maniglie verticali */
     const a = finAnte(C,o.ma);
     const zo = finZoccolo(o,a); fbox(g,W-.02,.1,D-.08,0,0,-.04,zo.c,zo.o); fbox(g,W,H-.1,D-.04,0,.1,-.02,a.c.isMaterial ? a.c : shade(a.base,.85));
-    fbox(g,W-.006,.66,.02,0,.1,D/2-.01,a.c,a.o); fbox(g,W-.006,H-.78,.02,0,.766,D/2-.01,a.c,a.o);
-    maniglia(g,.012,.3,.02,W/2-.06,.45,D/2+.01,o); maniglia(g,.012,.4,.02,W/2-.06,.85,D/2+.01,o); } },
-  cappaisola:{ n:'Cappa a isola', cat:'Cucina', w:.9, d:.6, h:.08, z:1.65, c:'#c3c7cb', draw:(g,W,D,H,C) => {
-    fbox(g,W,H,D,0,0,0,C,INOX); fbox(g,W-.1,.003,D-.1,0,-.003,0,'#8a8f94',{ metalness:.5, roughness:.6 });
-    fbox(g,.3,Math.max(.1, ceilH() - 1.65 - H),.25,0,H,0,C,INOX);
-    [-1,1].forEach(s => gbox(g,.06,.003,.06,s*W/4,-.008,0,gm('#fff6e0','#ffe2b0',1.2,true))); } },
+    anta(g,W-.006,.66,0,.1,D/2-.01,a,o); anta(g,W-.006,H-.78,0,.766,D/2-.01,a,o);
+    const mx = o.sti ? .034 : .06; maniglia(g,.012,.3,.02,W/2-mx,.42,D/2+.01,o); maniglia(g,.012,.4,.02,W/2-mx,.85,D/2+.01,o); } },
   lavatrice:{ n:'Lavatrice', cat:'Elettrodomestici', w:.6, d:.6, h:.85, c:'#f0f0f0', draw:(g,W,D,H,C) => {
     laundry(g,W,D,H,C,0,false); } },
   letto2:   { n:'Letto matrimoniale', cat:'Letti', w:1.6, d:2.05, h:.5, c:'#b8452e', n1:'coperta', c2:'#3a2a26', n2:'struttura', draw:(g,W,D,H,C,C2) => {
@@ -301,9 +301,6 @@ const FURN = {
     fbox(g,W-.02,.12,.02,0,1.23,D/2,'#b9bdc1',INOX); fbox(g,W-.12,.015,.02,0,1.2,D/2+.025,'#d0d3d6',INOX);
     fbox(g,W-.04,.6,.012,0,.1,D/2,a.c.isMaterial ? a.c : shade(a.base,1.05),a.o); maniglia(g,.2,.012,.02,0,.66,D/2+.012,o);
     fbox(g,.5,.3,.38,0,H,-.04,'#b9bdc1',INOX); fbox(g,.32,.22,.006,-.05,H+.04,.155,'#121314',{ roughness:.1 }); } },
-  cappa:    { n:'Cappa in acciaio', cat:'Cucina', w:.6, d:.5, h:.12, z:1.6, c:'#c3c7cb', draw:(g,W,D,H,C) => {
-    fbox(g,W,H,D,0,0,0,C,INOX); fbox(g,W*.45,.06,D*.6,0,H,-D*.18,C,INOX);
-    fbox(g,.26,Math.max(.1, ceilH() - 1.6 - H - .06),.24,0,H+.06,-D/2+.13,C,INOX); } },
   sgabellobar:{ n:'Sgabello alto', cat:'Divani e sedute', w:.36, d:.36, h:.68, c:'#a88b6a', n1:'seduta', c2:'#232325', n2:'gambe', draw:(g,W,D,H,C,C2) => {
     sbox(g,W,.04,D,0,H-.04,0,C,{ roughness:.6 }); const k = C2;
     LEGS4.forEach(p => rod(g,.012,[p[0]*(W/2-.05),H-.04,p[1]*(D/2-.05)],[p[0]*(W/2-.02),0,p[1]*(D/2-.02)],k));
@@ -744,17 +741,52 @@ function hob(g, t, x, y, z){
   fbox(g,.3,.001,.03,x,y+.006,z+.225,'#3c3f43');
   gbox(g,.012,.001,.012,x+.12,y+.007,z+.225,gm('#ffd9c4','#ff6a3a',1,false));
 }
-/* maniglia nella finitura scelta (acciaio se non si dice niente); «senza» non la disegna */
-function maniglia(g, w, h, d, x, y, z, o){
+/* maniglia nella finitura scelta (acciaio se non si dice niente); «senza» non la disegna. mf: barra, barra lunga, pomello, conchiglia.
+   z è 1 cm davanti all'anta; verso = da che parte guarda */
+const POMO = [[.0055,0],[.0055,.009],[.013,.013],[.0155,.019],[.012,.025],[.0005,.027]].map(p => new THREE.Vector2(...p));
+function maniglia(g, w, h, d, x, y, z, o, verso = 1){
   const m = MANIGLIE[o.man]; if (o.man === 'no' || m && m.gola) return;
-  fbox(g, w, h, d, x, y, z, m && m.c || '#c9ccd0', m && m.o || INOX);
+  const c = m && m.c || '#c9ccd0', op = m && m.o || INOX;
+  if (o.mf === 'pom' || o.mf === 'con'){
+    const p = o.mf === 'pom', q = new THREE.Mesh(p ? new THREE.LatheGeometry(POMO, 12).rotateX(Math.PI/2) : new THREE.SphereGeometry(1, 12, 5, 0, Math.PI, 0, Math.PI/2).scale(.046,.03,.024), fm(c, p ? op : Object.assign({ side:THREE.DoubleSide }, op)));
+    q.position.set(x, y + h/2 - (p ? 0 : .012), z - verso*.01); if (verso < 0) q.rotation.y = Math.PI; q.castShadow = true; g.add(q); return;
+  }
+  if (o.mf === 'lun'){ if (h > w){ y -= h*.25; h *= 1.5; } else w *= 1.55; }
+  fbox(g, w, h, d, x, y, z, c, op);
+}
+/* un'anta (o il frontale di un cassetto) spessa 2 cm nello stile scelto: liscia, a telaio, bugnata, a doghe, cannettata */
+function anta(g, w, h, x, y, z, a, o, verso = 1){
+  if (!o.sti || w < .15 || h < .08) return fbox(g, w, h, .02, x, y, z, a.c, a.o);
+  const metti = (geo, dy, dz) => { const m = new THREE.Mesh(venato(geo), fm(a.c, a.o)), uv = m.geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + x, uv.getY(i) + y);      /* ogni anta ha la sua venatura */
+    m.position.set(x, y + dy, z + verso*dz); if (verso < 0) m.rotation.y = Math.PI; m.castShadow = m.receiveShadow = true; g.add(m); };
+  if (o.sti === 'can' || o.sti === 'dog'){
+    let P; if (o.sti === 'can') P = cannelli(w, .024, Math.max(3, Math.round(w/.034)), .011, 4);
+    else { const n = Math.max(2, Math.round(w/.09)), q = w/n; P = [[-w/2,-.01],[w/2,-.01]]; for (let k = n; k > 0; k--){ const X = -w/2 + k*q; P.push([X - (k < n ? .003 : 0),.01,1],[X - q + (k > 1 ? .003 : 0),.01,1]); if (k > 1) P.push([X - q,.003,1]); } }
+    metti(giro(P, [[0,0],[0,h]]), 0, o.sti === 'can' ? .002 : 0); return;
+  }
+  /* telaio con il pannello rientrato; bugnata: bordo smussato e il centro in rilievo */
+  const t = Math.min(.062, h*.26, w*.2), bug = o.sti === 'bug', ret = (W, H, Q = THREE.Shape) => { const s = new Q(); s.moveTo(-W/2,-H/2); s.lineTo(W/2,-H/2); s.lineTo(W/2,H/2); s.lineTo(-W/2,H/2); s.closePath(); return s; };
+  const s = /** @type {THREE.Shape} */ (ret(w, h)); s.holes.push(ret(w - 2*t, h - 2*t, THREE.Path));
+  metti(new THREE.ExtrudeGeometry(s, bug ? { depth:.014, bevelEnabled:true, bevelThickness:.006, bevelSize:.007, bevelOffset:-.007, bevelSegments:1 } : { depth:.02, bevelEnabled:false }), h/2, bug ? -.01 : -.01);
+  const e = t - .008; metti(new THREE.BoxGeometry(w - 2*e, h - 2*e, .008), h/2, -.005);
+  if (bug && h - 2*t > .07) metti(new THREE.ExtrudeGeometry(/** @type {THREE.Shape} */ (ret(w - 2*t - .03, h - 2*t - .03)), { depth:.001, bevelEnabled:true, bevelThickness:.007, bevelSize:.018, bevelOffset:-.018, bevelSegments:1 }), h/2, -.002);
+}
+/* la maniglia di un'anta: pomelli e conchiglie vanno in mezzo ai cassetti, e sul lato che si apre delle ante */
+function presa(g, w, h, hw, x, y, z, hy, o, verso){
+  if (o.mf !== 'pom' && o.mf !== 'con') return maniglia(g, hw, .012, .02, x, hy, z + verso*.02, o, verso);
+  if (h < .4) return maniglia(g, hw, .012, .02, x, y + h/2 - .006, z + verso*.02, o, verso);
+  const lato = Math.floor(x/w + 100.25) % 2 ? -1 : 1, su = hy > y + h/2;
+  maniglia(g, hw, .012, .02, x + lato*(w/2 - .032), su ? y + h - .1 : y + .09, z + verso*.02, o.mf === 'con' ? Object.assign({}, o, { mf:'pom' }) : o, verso);
 }
 /* un'anta o un cassetto con la sua maniglia (larga hw, all'altezza hy) o con la gola sopra. a = finAnte, verso = da che parte guarda */
 function fronte(g, w, h, hw, x, y, z, hy, a, o, verso){
   const m = MANIGLIE[o.man], q = m && m.gola ? .03 : 0;
-  fbox(g, w, h - q, .02, x, y, z, a.c, a.o);
-  if (q) fbox(g, w + .005, q, .01, x, y + h - q, z - verso*.008, m.c, m.o); else maniglia(g, hw, .012, .02, x, hy, z + verso*.02, o);
+  anta(g, w, h - q, x, y, z, a, o, verso);
+  if (q) fbox(g, w + .005, q, .01, x, y + h - q, z - verso*.008, m.c, m.o); else presa(g, w, h, hw, x, y, z, hy, o, verso);
 }
+/* striscia LED sotto un pensile, una mensola o un piano: il tono lo dice l'opzione led */
+function ledCucina(g, w, x, y, z, o){ if (o && o.led !== '0') gbox(g, w, .008, .014, x, y, z, gm('#fff0d8','#ffcf8f',1.6,false)); }
 /* pensili: una fila di ante alte, o due file larghe a ribalta; microonde incassato in basso e striscia LED sotto, a scelta */
 function wallCab(g, W, D, H, C, o){
   const a = finAnte(C, o.ma), due = o.file === '2', n = Math.max(1, Math.round(W/(due ? .85 : .5))), dw = W/n, z = D/2 - .01;
@@ -767,9 +799,9 @@ function wallCab(g, W, D, H, C, o){
         const vw = (dw-.006)*.72; fbox(g,vw,h-.07,.004,x-(dw-.006-vw)/2+.02,.035,z+.012,'#07080a',{ roughness:.05 });
         gbox(g,.05,.014,.002,x+dw/2-.07,h-.075,z+.012,gm('#cfe6ff','#7fb8ff',.8,false)); return;
       }
-      fbox(g,dw-.006,h-.006,.02,x,y+.003,z,a.c,a.o); maniglia(g,dw*.5,.012,.018,x,y+.03,z+.02,o);
+      anta(g,dw-.006,h-.006,x,y+.003,z,a,o); presa(g,dw,h,dw*.5,x,y+.003,z,y+.03,o,1);
     }); }
-  if (o.led === '1') gbox(g,W-.06,.008,.014,0,-.01,D/2-.06,gm('#fff0d8','#ffcf8f',1.6,false));
+  ledCucina(g,W-.06,0,-.01,D/2-.06,o);
 }
 /* Basi cucina: zoccolo, fianchi, ante o cassettoni, lavastoviglie e forno integrati, piano con i fori.
    o: lav (1|2|g|0), cot (ind|gas|0), fr (mix|ante|cass), lst (1|0), forno (1|0) */
@@ -797,13 +829,19 @@ function kitchen(g, W, D, H, C, C2, o){
   fbox(g,W-.04,H-.14,.018,0,.1,-D/2+.009,shade(an.base,.7));
   for (let k=0;k<n;k++){ const x = mx(k), fw = dw - .006, fh = H - .15, z = D/2 - .02;
     if (k === oi){
-      fbox(g,fw,.11,.02,x,.1,z,an.c,wood);
+      anta(g,fw,.11,x,.1,z,an,o);
       fbox(g,fw,fh-.12,.02,x,.215,z,'#1a1b1d',{ roughness:.15, metalness:.3 });
       fbox(g,fw-.08,.3,.004,x,.27,z+.011,'#08090a',{ roughness:.05 });
-      maniglia(g,fw-.1,.014,.03,x,fh+.03,z+.025,o);
+      maniglia(g,fw-.1,.014,.03,x,fh+.03,z+.025,{ man:/^gola|^no$/.test(o.man || '') ? '' : o.man });
+      [-1,1].forEach(s => fbox(g,.012,.012,.02,x+s*(fw/2-.08),fh+.031,z+.012,'#1a1b1d',{ roughness:.35 }));      /* gli attacchi della barra */
+      gbox(g,.07,.016,.002,x,fh+.065,z+.011,gm('#ffe9cf','#ffc98a',.9,false)); [-1,1].forEach(s => fdisc(g,.014,.014,x+s*fw*.3,fh+.073,z+.016,'#2b2c2f',{ roughness:.35 }));
       continue;
     }
     if (k === di){ fronte(g,fw,fh,fw*.6,x,.1,z,H-.1,an,o,1); continue; }
+    if (k === si && lav === 'v'){      /* la vasca a vista: sotto resta un'anta più bassa */
+      const l = finLavello(o), sw = Math.min(dw - .004, .62); fronte(g,fw,fh-.2,fw*.6,x,.1,z,H-.3,an,o,1);
+      sbox(g,sw,.245,.075,sx,H-.236,D/2-.006,l.c,l.o); continue;
+    }
     const cass = o.fr === 'cass' || (o.fr === 'mix' && k !== si && (k === hi || x > 0));
     if (cass && k !== si){
       DRAWER_SPLIT[o.nc || '3'].forEach(q => { const h0 = fh*q[0], h1 = fh*q[1];
@@ -816,7 +854,7 @@ function kitchen(g, W, D, H, C, C2, o){
   if (si >= 0) holes = sink(g, lav, sx, y + .04, .02, o);
   counter(g, W + .02, D + .03, .04, 0, y + .04, .005, holes.map(h => [h[0], h[1]-.005, h[2], h[3]]), pi.c, pi.o);
   /* schienale fra il piano e i pensili */
-  if (o.sch && o.sch !== '0'){ const sc = o.sch === 'piano' ? pi : finPiano(C2, o.sch); fbox(g,W,.49,.012,0,H+.002,-D/2+.007,sc.c,sc.o); }
+  if (o.sch && o.sch !== '0'){ const sc = finSchienale(C2, o.sch, pi); fbox(g,W,.49,.012,0,H+.002,-D/2+.007,sc.c,sc.o); }
   if (hi >= 0) hob(g, cot, Math.max(-W/2+.32, Math.min(W/2-.32, o.cappa !== undefined ? o.cappa : mx(hi))), y + .04, .02);
 }
 /* ---- Studio: monitor, portatile, tastiera e mouse ---- */
@@ -1334,14 +1372,15 @@ const FURN2 = {
   ciotole:  { n:'Ciotole', cat:'Animali', w:.35, d:.18, h:.07, c:'#c9ccd0', draw:(g,W,D,H,C) => {
     fbox(g,W,.015,D,0,0,0,'#e86a5a'); [-1,1].forEach(s => { const b = new THREE.Mesh(new THREE.CylinderGeometry(.07,.055,H-.015,18), fm(C,INOX)); b.position.set(s*W/4,(H-.015)/2+.015,0); g.add(b); fcyl(g,.055,.005,s*W/4,H-.02,0,s<0 ? '#7a5638' : '#a8d4e6'); }); } }
 };
-Object.assign(FURN, FURN2, ARREDI_CASA, ARREDI_SERVIZIO);
+Object.assign(FURN, FURN2, ARREDI_CASA, ARREDI_SERVIZIO, ARREDI_CUCINA, ARREDI_NUOVI);
 /* mobili di cucina di cui si scelgono i materiali: le parti, e in che campo sta il colore di ognuna */
-const BASI = { maniglie:true, zoccolo:true }, SCHIENALE = { n:'Schienale', v:[['0','Senza'],['piano','Come il piano'],['rovere','Rovere'],['noce','Noce'],['fume','Rovere fumé'],['marmo','Marmo bianco'],['acc','Acciaio']] };
+const BASI = { maniglie:true, zoccolo:true }, SCHIENALE = { n:'Schienale', v:Object.keys(SCHIENALI).sort((a, b) => (b === '0' ? 1 : 0) - (a === '0' ? 1 : 0)).map(k => [k, SCHIENALI[k]]) };
 ['cucina','basecassetti','baselavello','basecottura'].forEach(k => { FURN[k].opts.sch = SCHIENALE; });
 ['basecassetti','basecottura'].forEach(k => conFiniture(FURN[k], { ante:'col', piano:'col2' }, BASI));
 ['cucina','penisola','baselavello'].forEach(k => conFiniture(FURN[k], { ante:'col', piano:'col2', lav:'col3' }, BASI));
-['frigoincasso','colonnaforni'].forEach(k => { if (FURN[k]) conFiniture(FURN[k], { ante:'col' }, BASI); }); if (FURN.soprafrigo) conFiniture(FURN.soprafrigo, { ante:'col' }); ['pensile','colonnaforno'].forEach(k => conFiniture(FURN[k], { ante:'col' }, { maniglie:true }));
+['frigoincasso','colonnaforni'].forEach(k => { if (FURN[k]) conFiniture(FURN[k], { ante:'col' }, BASI); }); if (FURN.soprafrigo) conFiniture(FURN.soprafrigo, { ante:'col' }, { stile:true }); ['pensile','colonnaforno'].forEach(k => conFiniture(FURN[k], { ante:'col' }, { maniglie:true }));
 conFiniture(FURN.pensilevetro, { ante:'col' }); conFiniture(FURN.pensilegiorno, { str:'col' }, { primo:'noce' }); conFiniture(FURN.penisolamarmo, { piano:'col' });
+['dispensa','baseangolo','isola','mensolacucina','credenza'].forEach(k => { const d = FURN[k]; if (d) conFiniture(d, d.parti, d.con); });
 /* ordine delle categorie nel catalogo (per tipo di arredo, non per stanza) */
 const CATS = ['Divani e sedute','Tavoli e scrivanie','Letti','Armadi e contenitori','TV e multimedia','Cucina','Elettrodomestici','Clima',
   'Illuminazione','Piante','Bagno','Esterno','Decorazioni e tessili','Animali'];
@@ -1364,4 +1403,4 @@ function separateFaces(g){
   return g;
 }
 
-export { CATS, FURN, GLOW, GLS, INOX, LEGS4, blade, bed, ceilH, counter, drawers, fbox, fcyl, fdisc, fm, fronte, fsph, furnOptions, gbox, gm, leaf, maniglia, pot, rod, sbox, separateFaces, shade };
+export { anta, hob, ledCucina, CATS, FURN, GLOW, GLS, INOX, LEGS4, blade, bed, ceilH, counter, drawers, fbox, fcyl, fdisc, fm, fronte, fsph, furnOptions, gbox, gm, leaf, maniglia, pot, rod, sbox, separateFaces, shade, sink };

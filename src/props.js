@@ -5,7 +5,7 @@ import { fotoUrl } from './pbr.js';
 import { TEXDEF, cherryBase, gresBase, makeHerringbone, makeMosaicParquet, makeTerracotta, pietraPav, texCanvas } from './textures.js';
 import { FLOORS, LEGNI, legnoMat } from './materials.js';
 import { CATS, FURN, furnOptions } from './furniture.js';
-import { CON, PARTI, campione, colParte, copiaFinitura, metti } from './cucina.js';
+import { CON, PARTI, STILI_CUCINA, campione, colParte, copiaFinitura, metti, mettiStile, stileDi } from './cucina.js';
 import { STILI, activeVar, isH } from './model.js';
 import { labelWpx, paneCount } from './build.js';
 import { dirPianta, setHint } from './views.js';
@@ -18,7 +18,7 @@ import { buildGroupPanel, comeLaStanza, indietroPareti, nomiLati, trattiCard, wa
 import { spesaSum } from './spesa.js';
 import { eur, nomeArredo } from './elenchi.js';
 import { confrontoCard } from './confronto.js';
-import { figuraGrande, miniTipo } from './miniature.js';
+import { figuraGrande, miniTipo, miniatura } from './miniature.js';
 import { aggiorna, altezza, narrowUI } from './pannello.js';
 
 /* ---------- scheda delle proprietà ---------- */
@@ -378,6 +378,7 @@ function refreshProps(){
     const attorno = spazioAttorno(f);
     if (attorno) add(note('Spazio attorno: ' + attorno.replace(/ {3}/g, ', ') + '.'));
     const d = FURN[f.type];
+    if (d.fin || d.cappa) stiliCucina(add);
     if (d.fin){ const i = propsEl.childElementCount; finitureCucina(f, d, add); if (propsEl.children[i]) propsEl.children[i].id = 'pcolore'; }
     confrontoCard(f, add);
     buyFields(f, add);
@@ -509,6 +510,23 @@ function furnOptFields(f, d, add){
 }
 /* Cucina: materiale e colore di ante, piano e lavello, con maniglie e rubinetto. Il colore c'è solo dove il materiale lo prevede */
 const PENSILI = ['pensile', 'pensilevetro'];
+/* stili pronti: con un tocco tutta la cucina della versione cambia ante, piano, lavello, maniglie, schienale e cappa */
+const provaStile = {};
+function provaDi(k){
+  if (!provaStile[k]){ const f = { type:'cucina', w:1.8, d:.6, h:.9, o:{ fr:'mix', nc:'2' } }; mettiStile(f, FURN.cucina, k); provaStile[k] = f; }
+  return provaStile[k];
+}
+function stiliCucina(add){
+  const lista = st.plan.furniture.filter(o => FURN[o.type].fin || FURN[o.type].cappa), ora = stileDi(lista, FURN), g = el('div', 'griglia');
+  add(titolo('pstile', 'Stile di tutta la cucina'));
+  g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Stile di tutta la cucina');
+  Object.keys(STILI_CUCINA).forEach(k => {
+    const b = el('button', 'cat'); b.type = 'button'; b.dataset.stile = k; b.append(miniatura(provaDi(k)), el('span', null, STILI_CUCINA[k].n)); b.setAttribute('aria-pressed', String(k === ora));
+    b.addEventListener('click', () => { mutate(() => lista.forEach(o => mettiStile(o, FURN[o.type], k))); flash('Stile «' + STILI_CUCINA[k].n + '» su ' + (lista.length === 1 ? 'un mobile' : lista.length + ' mobili') + ' della cucina. Se non ti piace, tocca Annulla.', 4000); });
+    g.append(b);
+  });
+  add(g); add(note('Misure, posti ed elettrodomestici restano come sono. Poi puoi cambiare ogni materiale qui sotto.'));
+}
 function finitureCucina(f, d, add){
   const cur = furnOptions(f);
   Object.keys(d.fin).forEach(p => {

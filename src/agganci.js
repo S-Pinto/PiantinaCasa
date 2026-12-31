@@ -10,7 +10,7 @@ const insieme = (...t) => new Set(t);
 const LETTI = insieme('letto2', 'letto1', 'lettopiazza', 'lettoimb'),
   TAVOLI = insieme('tavolo', 'tavolomarmo', 'tavoloesterno'),
   SCRIVANIE = insieme('scrivania', 'postazionepc'),
-  PENISOLE = insieme('penisola', 'penisolamarmo'),
+  PENISOLE = insieme('penisola', 'penisolamarmo', 'isola'),
   DIVANI = insieme('divano', 'divanoesterno'),
   SEDIE = insieme('sedia', 'sediaimb', 'sediaesterna'),
   SGABELLI = insieme('sgabellobar', 'sgabelloimb', 'sgabello'),
