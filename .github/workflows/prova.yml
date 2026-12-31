@@ -1,13 +1,13 @@
 # Prova automatica: controlla i tipi, fa i test veloci, costruisce il sito e lo apre in un browser senza finestra (computer e telefono),
 # prova viste, pagina Casa, scheda stanza, mappa del sole, misure, modifica e il file HTML scaricabile.
-# Gira su ogni pull request e su main (non per i salvataggi dall'app, che cambiano solo data/plan.json); a mano da Actions › Prova della piantina › Run workflow.
+# Gira su ogni pull request e su main (non per i salvataggi dall'app, che cambiano solo data/modifiche.json e data/plan.json); a mano da Actions › Prova della piantina › Run workflow.
 name: Prova della piantina
 on:
   pull_request:
   push:
     branches: [main]
     # i salvataggi fatti dall'app toccano solo la piantina: non serve rifare la prova ogni volta
-    paths-ignore: ['data/plan.json']
+    paths-ignore: ['data/plan.json', 'data/modifiche.json']
   workflow_dispatch:
 jobs:
   prova:

@@ -1,6 +1,8 @@
 import { $, st } from './core.js';
 import { avviso, chiedi } from './dom.js';
 import { activeVar, conVersione, contenuto, mergePlans, normalize, planToJson, sconosciuto } from './model.js';
+import { TANTE, componi, leggiModifiche, scriviModifiche } from './delta.js';
+import { ricomponi } from './link.js';
 import { storia } from './storia.js';
 import { rebuild } from './build.js';
 import { flash, pushUndo, validateSel } from './editor.js';
@@ -80,10 +82,10 @@ function scheduleSave(){
    da unire, o annullerebbe le modifiche. */
 let pagesJson = null;
 let pubTs = 0;                                           /* quando ho saputo della piantina pubblicata (per le altre schede) */
-function pubblicata(json, sha){ st.publishedJson = json; ghSha = sha || ''; pubTs = Date.now(); }
+function pubblicata(json, dove){ st.publishedJson = json; online = dove || null; pubTs = Date.now(); }
 function saveRecord(ts){
   const prev = pagesJson && pagesJson !== st.publishedJson ? pagesJson : undefined;
-  return { ts:ts, json:JSON.stringify(st.plan), base:st.publishedJson, key:st.planKey, prev:prev, pts:pubTs || undefined, sha:ghSha || undefined };
+  return { ts:ts, json:JSON.stringify(st.plan), base:st.publishedJson, key:st.planKey, prev:prev, pts:pubTs || undefined, onl:online || undefined };
 }
 /* ---------- due schede aperte ----------
    Tutte le schede dello stesso browser usano lo stesso salvataggio. Se nel frattempo ne ha scritto uno un'altra scheda, prima
@@ -104,7 +106,7 @@ function unisciScheda(a){
     storia.arrivo(JSON.stringify(a.base), JSON.stringify(a.loro));
     if (cl !== mie) mostra(mia ? mergePlans(a.base, st.plan, a.loro) : conVersione(a.loro, st.plan.active));
   }
-  if (a.o.base && (a.o.pts || 0) > pubTs){ st.publishedJson = a.o.base; ghSha = a.o.sha || ''; pubTs = a.o.pts; }
+  if (a.o.base && (a.o.pts || 0) > pubTs){ st.publishedJson = a.o.base; online = a.o.onl || null; pubTs = a.o.pts; ghEtag = ''; }
   ultimo = { raw:a.raw, json:a.o.json };
   return mia;
 }
@@ -180,9 +182,10 @@ function applySaved(o){
     if (!mine.walls.length) return false;
     const stessa = json => json === st.publishedJson || contenuto(leggi(json)) === contPub();
     let n = mine, merged = false;
-    if (o.prev && o.base && stessa(o.prev)){
-      /* salvato sul sito, ma il sito mostra ancora la versione di prima: tengo la mia e ricordo da dove viene */
-      st.publishedJson = o.base; ghSha = o.sha || ''; pubTs = o.pts || 0;
+    if (o.base && (st.pubIncerta || o.prev && stessa(o.prev))){
+      /* salvato sul sito, ma il sito mostra ancora la versione di prima (o non sono riuscito a leggere le ultime modifiche):
+         tengo la mia e ricordo da dove viene */
+      st.publishedJson = o.base; online = o.onl || null; pubTs = o.pts || 0;
     } else if (!o.base || !stessa(o.base)){
       n = mergePlans(o.base ? leggi(o.base) : null, mine, leggi(st.publishedJson)); merged = contenuto(n) !== contenuto(mine);
     }
@@ -289,11 +292,12 @@ async function saveToFile(){
 $('saveFile').addEventListener('click', syncButton);
 
 /* ---------- sincronizzazione fra dispositivi (GitHub) ----------
-   Il sito pubblicato su GitHub Pages legge data/plan.json dal progetto su GitHub. Ogni dispositivo:
+   Il sito pubblicato su GitHub Pages legge la casa dal progetto su GitHub: data/plan.json più data/modifiche.json (delta.js).
+   Ogni dispositivo:
    - legge da solo la piantina più recente direttamente da GitHub (all'apertura, quando torni sulla pagina
      e ogni paio di minuti): non serve nessuna chiave, perché il progetto è pubblico;
    - se è collegato con una chiave personale (creata da chi possiede il progetto, solo per questo progetto,
-     permesso Contents: Read and write) scrive lì le modifiche da solo, qualche secondo dopo che hai smesso di
+     permesso Contents: Read and write) scrive da solo in modifiche.json quello che è cambiato, qualche secondo dopo che hai smesso di
      modificare. Se nel frattempo la piantina è cambiata altrove, unisco le due versioni (mergePlans).
    Un dispositivo già collegato collega gli altri con un codice QR che porta la chiave nel link (#collega=…):
    la parte dopo # non arriva a nessun server e la tolgo subito dalla barra degli indirizzi. */
@@ -303,7 +307,7 @@ const GH_REPO = (() => {
   if (/\.github\.io$/.test(h) && seg) return { owner:h.split('.')[0], repo:seg };
   return { owner:'S-Pinto', repo:'PiantinaCasa' };
 })();
-const GH_PATH = 'data/plan.json', GH_BRANCH = 'main';
+const GH_DIR = 'data', PIANO = 'plan.json', MODIFICHE = 'modifiche.json', GH_BRANCH = 'main';
 const PUSH_DELAY = 8000, PULL_EVERY = 120000;
 /* chi guarda non ha una chiave: GitHub gli concede 60 richieste l'ora, da dividere con tutti i telefoni della stessa casa */
 const PULL_OSPITE = 300000;
@@ -344,9 +348,17 @@ function b64decode(b64){
 }
 /* etag: per i controlli periodici GitHub risponde 304 se nulla è cambiato (e non lo conta nei limiti) */
 let ghEtag = '';
-let ghSha = '';                                         /* codice del file su GitHub che corrisponde a st.publishedJson */
-async function ghFetch(method, body, conditional, esco){
-  const url = 'https://api.github.com/repos/' + GH_REPO.owner + '/' + GH_REPO.repo + '/contents/' + GH_PATH + (method === 'GET' ? '?ref=' + GH_BRANCH : '');
+/** i codici git di plan.json (p) e modifiche.json (m, vuoto se non c'è) che insieme danno st.publishedJson
+    @type {{ p:string, m:string } | null} */
+let online = null;
+/* i file già letti, per codice git: il contenuto legato a un codice non cambia mai */
+const testi = new Map();
+function ricordaTesto(sha, testo){ testi.delete(sha); testi.set(sha, testo); if (testi.size > 6) testi.delete(testi.keys().next().value); }
+/** @param {string} dove la parte dell'indirizzo dopo il nome del progetto
+    @param {{ body?:any, conditional?:boolean, esco?:boolean }} [o] */
+async function ghFetch(method, dove, o = {}){
+  const { body, conditional, esco } = o;
+  const url = 'https://api.github.com/repos/' + GH_REPO.owner + '/' + GH_REPO.repo + '/' + dove;
   const headers = { 'Accept':'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28' };
   const tok = ghToken(); if (tok) headers.Authorization = 'Bearer ' + tok;
   if (conditional && ghEtag) headers['If-None-Match'] = ghEtag;
@@ -360,8 +372,33 @@ async function ghFetch(method, body, conditional, esco){
     const reset = Number(r.headers.get('X-RateLimit-Reset')) * 1000 - Date.now(), dopo = Number(r.headers.get('Retry-After')) * 1000;
     throw Object.assign(new Error(data.message || ('HTTP ' + r.status)), { status:r.status, limite, attesa:Math.min(3600000, Math.max(60000, dopo || reset || 0)), tok });
   }
-  if (method === 'GET') ghEtag = r.headers.get('ETag') || '';
+  if (conditional) ghEtag = r.headers.get('ETag') || '';
   return data;
+}
+/* il file che aveva quel codice, anche se nel frattempo è cambiato */
+async function fileCon(sha){
+  if (!testi.has(sha)){
+    const d = await ghFetch('GET', 'git/blobs/' + sha).catch(e => { throw e.status === 404 ? new Error('manca il file ' + sha) : e; });
+    ricordaTesto(sha, b64decode(d.content || ''));
+  }
+  const t = testi.get(sha); ricordaTesto(sha, t);      /* usato adesso: è l'ultimo da dimenticare */
+  return t;
+}
+/* I codici dei due file, con una richiesta sola: poi si scaricano solo quelli cambiati. null: niente di nuovo */
+async function codiciOnline(conditional, ref = GH_BRANCH){
+  const l = await ghFetch('GET', 'contents/' + GH_DIR + '?ref=' + ref, { conditional }); if (!l) return null;
+  const sha = n => { const f = Array.isArray(l) && l.find(f => f.name === n); return f ? f.sha : ''; }, p = sha(PIANO);
+  if (!p) throw new Error('piantina assente su GitHub');
+  return { p, m:sha(MODIFICHE) };
+}
+const casaOnline = async c => componi({ sha:c.p, testo:await fileCon(c.p) }, c.m ? await fileCon(c.m) : '', fileCon);
+async function scriviFile(nome, testo, sha, messaggio, esco){
+  const content = b64encode(testo);
+  const r = await ghFetch('PUT', 'contents/' + GH_DIR + '/' + nome,
+    { body:{ message:'Piantina: ' + messaggio + ' (' + deviceName() + ')', content, sha:sha || undefined, branch:GH_BRANCH }, esco:esco && content.length < 64000 });
+  const nuovo = r && r.content && r.content.sha || '';
+  if (nuovo) ricordaTesto(nuovo, testo);
+  return nuovo;
 }
 /* La piantina su GitHub contiene cose che questa versione dell'app non conosce (un dispositivo rimasto aperto da prima
    di un aggiornamento). Leggerla va bene, riscriverla le cancellerebbe per tutti: da qui non salvo più sul sito finché
@@ -375,23 +412,23 @@ function fermoVecchia(auto){
   avvisato = true; syncErr = MSG_VECCHIA;
   avviso('sync', MSG_VECCHIA, 'Ricarica', () => location.reload());
 }
-function readRemote(cur){
-  const grezza = JSON.parse(b64decode(cur.content || '')), nuovo = sconosciuto(grezza);
-  if (nuovo && !appVecchia) console.warn('La piantina su GitHub è di una versione più nuova dell’app:', nuovo);
-  appVecchia = !!nuovo;
-  let remote = normalize(grezza);
+async function readRemote(c){
+  const casa = await casaOnline(c);
+  if (casa.ignoto && !appVecchia) console.warn('La piantina su GitHub è di una versione più nuova dell’app:', casa.ignoto);
+  appVecchia = !!casa.ignoto;
+  let remote = normalize(casa.pianta);
   if (st.ospite && !st.ospite.prezzi) remote = normalize(senzaPrezzi(remote));
   if (!remote.walls.length) throw new Error('piantina vuota su GitHub');
   return remote;
 }
 /* Porta nella pagina una piantina arrivata da GitHub, unendola alle modifiche fatte qui e non ancora salvate per tutti.
    La versione di arredo che si sta guardando resta quella di questo dispositivo. */
-function adoptRemote(remote, sha){
+function adoptRemote(remote, dove){
   const mine = contenuto(st.plan), loro = contenuto(remote), merged = mine !== contPub() && mine !== loro;
   const n = merged ? mergePlans(leggi(st.publishedJson), st.plan, remote) : conVersione(remote, st.plan.active);
   const remoteJson = JSON.stringify(remote);
   storia.arrivo(st.publishedJson, remoteJson);
-  pubblicata(remoteJson, sha);
+  pubblicata(remoteJson, dove);
   const changed = contenuto(n) !== mine;
   if (changed) mostra(n);
   return { merged, changed };
@@ -410,6 +447,7 @@ function chiavePersa(testo){
 /* cosa dire e quando riprovare dopo un errore di GitHub, uguale per letture e scritture */
 function erroreGh(e, scrivo){
   const s = e && e.status;
+  if (e && e.vecchia){ appVecchia = true; fermoVecchia(true); return; }
   if (s === 401 && e.tok){
     try { if (ghToken() === e.tok) localStorage.removeItem(GH_KEY); } catch(_){}
     chiavePersa('La chiave di GitHub non funziona più (scaduta o eliminata).');
@@ -428,17 +466,32 @@ async function inPari(){
   if (ghToken() && daSalvare() && !appVecchia) await saveToGitHub(true);
   return !syncErr && !appVecchia && !daSalvare();
 }
-/** il file su GitHub com'è adesso, con il suo codice; null se non riesco a leggerlo (il link allora porta tutta la casa) */
+/** la casa su GitHub com'è adesso, come testo, con il codice da cui ritrovarla; null se non riesco a leggerla (il link allora porta tutta la casa) */
 async function fileOnline(){
   if (Date.now() < pausaFino) return null;
-  try { const c = await ghFetch('GET'); return { sha:c.sha, testo:b64decode(c.content || '') }; } catch(e){ return null; }
-  finally { ghEtag = ''; }      /* l'ho letto senza portarlo nella pagina: il prossimo controllo non deve rispondere «già visto» */
+  try {
+    const c = await codiciOnline(), casa = await casaOnline(c);
+    return casa.testo ? { sha:c.m && leggiModifiche(await fileCon(c.m)) ? c.m : c.p, testo:casa.testo } : { sha:c.p, testo:await fileCon(c.p) };
+  } catch(e){ return null; }
 }
-/* il file che aveva quel codice, anche se nel frattempo è cambiato */
+/* il testo legato a un codice; se è un elenco di modifiche, la casa che ne viene fuori */
 async function blobOnline(sha){
-  const r = await fetch('https://api.github.com/repos/' + GH_REPO.owner + '/' + GH_REPO.repo + '/git/blobs/' + sha, { headers:{ 'Accept':'application/vnd.github+json' } });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return b64decode((await r.json()).content || '');
+  const t = await fileCon(sha), o = JSON.parse(t);
+  return o && o.b && Array.isArray(o.r) ? ricomponi(await fileCon(o.b), o.r) : t;
+}
+/* ---------- la storia: ogni salvataggio è un commit ---------- */
+/** @returns {Promise<{ id:string, quando:number, dispositivo:string, app:boolean }[]>} dal più recente, 30 per pagina; app: false se viene dal codice */
+async function elencoSalvataggi(pagina = 1){
+  const l = await ghFetch('GET', 'commits?path=' + GH_DIR + '&sha=' + GH_BRANCH + '&per_page=30&page=' + pagina);
+  return l.map(c => {
+    const m = /^Piantina: .*\((.+)\)$/.exec(c.commit.message.split('\n')[0]);
+    return { id:c.sha, quando:Date.parse(c.commit.committer.date), dispositivo:m ? m[1] : '', app:!!m };
+  });
+}
+/** la casa com'era dopo quel salvataggio */
+async function piantinaDel(id){
+  const p = normalize((await casaOnline(await codiciOnline(false, id))).pianta);
+  return st.ospite && !st.ospite.prezzi ? normalize(senzaPrezzi(p)) : p;
 }
 /* 'novita' se è arrivato qualcosa, 'ok' se era già tutto uguale, '' se non sono riuscito a controllare */
 async function pullRemote(){
@@ -448,20 +501,21 @@ async function pullRemote(){
   pulling = true; lastPull = Date.now();
   let ancora = false;
   try {
-    const cur = await ghFetch('GET', null, true);
+    const cur = await codiciOnline(true);
     tuttoBene();
     if (!cur){ if (appVecchia) fermoVecchia(true); else pushRimaste(); return 'ok'; }      /* 304: niente di nuovo */
-    const remote = readRemote(cur);
+    const remote = await readRemote(cur);
     if (appVecchia) fermoVecchia(true);
-    if (contenuto(remote) === contPub()){ ghSha = cur.sha || ''; pushRimaste(); return 'ok'; }
+    if (contenuto(remote) === contPub()){ online = cur; pushRimaste(); return 'ok'; }
     if (busyEditing()){ ghEtag = ''; setTimeout(pullRemote, 3000); return ''; }
-    const r = adoptRemote(remote, cur.sha);
+    const r = adoptRemote(remote, cur);
     saveLocal(Date.now());
     if (r.changed) flash(st.ospite ? 'La casa è appena stata aggiornata.' : r.merged ? 'Sono arrivate modifiche da un altro dispositivo: le ho unite alle tue.'
                                   : 'Piantina aggiornata con le modifiche fatte su un altro dispositivo.', 4500);
     if (r.merged) schedulePush(1500);
     return r.changed ? 'novita' : 'ok';
   } catch(e){
+    ghEtag = '';      /* l'elenco può essere arrivato e i file no: il prossimo controllo non deve rispondere «già visto» */
     /* senza rete o con troppe richieste riprovo al prossimo giro, senza disturbare */
     erroreGh(e, false);
     ancora = !!(e && e.status === 401 && e.tok);          /* il progetto si legge anche senza chiave: riprovo subito così */
@@ -492,24 +546,29 @@ async function saveToGitHub(auto, esco){
   if (!auto){ b.disabled = true; statusMsg('Salvataggio sul sito…'); }
   try {
     for (let attempt = 0; attempt < 3; attempt++){
-      let sha = ghSha, remote = null;
-      const diretto = esco && !attempt && !!sha && !appVecchia;
+      let dove = online, remote = null;
+      const diretto = esco && !attempt && !!dove && testi.has(dove.p) && !appVecchia;
       if (diretto) remote = leggi(st.publishedJson);
-      else { const cur = await ghFetch('GET'); sha = cur.sha; remote = readRemote(cur); if (appVecchia){ fermoVecchia(auto); return; } }
+      else { dove = await codiciOnline(); remote = await readRemote(dove); if (appVecchia){ fermoVecchia(auto); return; } }
       let mine = st.plan, merged = false;
       const inizio = JSON.stringify(st.plan), arrivata = JSON.stringify(remote), cr = contenuto(remote), cm = contenuto(mine);
       /* qualcuno (un altro dispositivo, o un aggiornamento del sito) ha cambiato la piantina da quando l'hai aperta */
       if (cr !== contPub() && cr !== cm){ mine = mergePlans(leggi(st.publishedJson), mine, remote); merged = true; }
-      if (contenuto(mine) === cr){ await gestoFinito(); finishGh(mine, arrivata, merged, false, auto, inizio, arrivata, sha); return; }
+      if (contenuto(mine) === cr){ await gestoFinito(); finishGh(mine, arrivata, merged, false, auto, inizio, arrivata, dove); return; }
       /* nel file condiviso la versione attiva resta quella che c'era: io posso guardarne un'altra */
-      const scritta = conVersione(normalize(mine), remote.active), content = b64encode(planToJson(scritta));
-      let ris;
+      const scritta = conVersione(normalize(mine), remote.active), testo = planToJson(scritta);
+      let { p, m } = dove, mod = scriviModifiche({ sha:p, testo:testi.get(p) }, testo);
       try {
-        ris = await ghFetch('PUT', { message:'Piantina: modifiche salvate dall’app (' + deviceName() + ')', content, sha, branch:GH_BRANCH }, false, diretto && content.length < 64500);
+        /* le modifiche sono diventate tante: metto quelle già online dentro plan.json, e mando solo le mie (vedi delta.js) */
+        if (mod.length > TANTE && !diretto){
+          const intera = planToJson(remote);
+          if (intera !== testi.get(p)){ p = await scriviFile(PIANO, intera, p, 'casa intera'); mod = scriviModifiche({ sha:p, testo:intera }, testo); }
+        }
+        m = await scriviFile(MODIFICHE, mod, m, 'modifiche salvate dall’app', diretto);
       } catch(e){ if ((e.status === 409 || e.status === 422) && attempt < 2) continue; throw e; }   /* scritta da un altro proprio ora: riprovo */
       ghEtag = '';
       await gestoFinito();
-      finishGh(mine, JSON.stringify(scritta), merged, true, auto, inizio, arrivata, ris && ris.content && ris.content.sha);
+      finishGh(mine, JSON.stringify(scritta), merged, true, auto, inizio, arrivata, { p, m });
       return;
     }
   } catch(e){
@@ -521,14 +580,14 @@ async function saveToGitHub(auto, esco){
     }
   } finally { ghBusy = false; b.disabled = false; updateFileNote(); }
 }
-/* inizio: com'era qui la piantina quando ho cominciato a salvare; arrivata: quella trovata su GitHub; sha: codice di quella che c'è ora */
-function finishGh(plan, newPublished, merged, wrote, auto, inizio, arrivata, sha){
+/* inizio: com'era qui la piantina quando ho cominciato a salvare; arrivata: quella trovata su GitHub; dove: i codici dei file che ci sono ora */
+function finishGh(plan, newPublished, merged, wrote, auto, inizio, arrivata, dove){
   if (merged){
     storia.arrivo(st.publishedJson, arrivata);
     /* se hai modificato ancora mentre salvavo, anche quelle modifiche vanno tenute */
     mostra(JSON.stringify(st.plan) === inizio ? plan : mergePlans(leggi(inizio), st.plan, plan));
   }
-  pubblicata(newPublished, sha);
+  pubblicata(newPublished, dove);
   saveLocal(Date.now()); dirty = false;
   chiaveBuona(); tuttoBene();
   pushWanted = daSalvare();   /* modificata ancora mentre salvavo: salvo di nuovo */
@@ -709,4 +768,4 @@ $('reset').addEventListener('click', async () => {
   statusMsg('Versione del sito ripristinata. Puoi ancora annullare.');
 });
 
-export { blobOnline, fileOnline, flushSave, ghAvailable, inPari, initArtifact, initFileUi, initStorage, scheduleSave, senzaPrezzi };
+export { blobOnline, elencoSalvataggi, fileOnline, flushSave, ghAvailable, inPari, initArtifact, initFileUi, initStorage, piantinaDel, ricordaTesto, scheduleSave, senzaPrezzi };
