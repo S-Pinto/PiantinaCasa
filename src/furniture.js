@@ -661,6 +661,9 @@ function fdisc(g, r, t, x, y, z, c, o){
   m.rotation.x = Math.PI/2; m.position.set(x, y, z); g.add(m); return m;
 }
 /* foglia: un'ellisse schiacciata */
+/* pezzo minuto, ripetuto tante volte: la forma la dà chi chiama, con pochi triangoli */
+function minuto(g, geo, x, y, z, c){ const m = new THREE.Mesh(geo, fm(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; }
+const FOGLIOLINA = new THREE.SphereGeometry(1, 6, 4);
 function leaf(g, x, y, z, sx, sy, sz, rx, ry, c){
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), fm(c, { roughness:.55, side:THREE.DoubleSide }));
   m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); m.castShadow = true; g.add(m); return m;
@@ -1223,13 +1226,13 @@ const FURN2 = {
   ricadente:{ n:'Pianta ricadente (sospesa)', cat:'Piante', w:.4, d:.4, h:.7, z:1.5, c:'#4f8f3d', draw:(g,W,D,H,C) => {
     pot(g,.14,.1,.18,'#f1ece2'); [0,2.1,4.2].forEach(a => rod(g,.003,[Math.cos(a)*.13,.18,Math.sin(a)*.13],[0,Math.max(.4, ceilH()-1.5),0],'#d8c9a8'));
     for (let s=0;s<7;s++){ const a = s*.9; for (let k=0;k<6;k++){ const r = .12+k*.015, y = .16-k*.1;
-      leaf(g,Math.cos(a)*r,y,Math.sin(a)*r,.035,.025,.035,.3,a,k%2 ? C : shade(C,1.2)); } } } },
+      const q = minuto(g,FOGLIOLINA,Math.cos(a)*r,y,Math.sin(a)*r,k%2 ? C : shade(C,1.2)); q.scale.set(.035,.025,.035); q.rotation.set(.3,a,0); } } } },
   fioriera: { n:'Fioriera con lavanda', cat:'Piante', w:1, d:.35, h:.75, c:'#8a6bb8', draw:(g,W,D,H,C) => {
     fbox(g,W,.4,D,0,0,0,'#7c6a58',{ roughness:.95 }); fbox(g,W-.04,.02,D-.04,0,.38,0,'#3e3226');
     const n = Math.round(W*D*120);
     for (let i=0;i<n;i++){ const x = -W/2+.05+((i*.618)%1)*(W-.1), z = -D/2+.05+((i*.382+.13)%1)*(D-.1), h = .18+.14*((i*53)%10)/10, lx = ((i*7)%5-2)*.012;
-      rod(g,.004,[x,.4,z],[x+lx,.4+h,z],'#6c8a5a'); fcyl(g,.014,.08,x+lx,.4+h,z,i%3 ? C : shade(C,1.15)); }
-    for (let i=0;i<Math.round(W*8);i++) fsph(g,.06,-W/2+.08+((i*.618)%1)*(W-.16),.44,-D/2+.08+((i*.41)%1)*(D-.16),'#5f7d4f'); } },
+      minuto(g,new THREE.CylinderGeometry(.004,.004,h,3,1,true),x+lx/2,.4+h/2,z,'#6c8a5a').rotation.z = -Math.atan2(lx,h); minuto(g,new THREE.CylinderGeometry(.008,.014,.08,5,1,true),x+lx,.44+h,z,i%3 ? C : shade(C,1.15)); }
+    for (let i=0;i<Math.round(W*8);i++) minuto(g,new THREE.SphereGeometry(.06,7,5),-W/2+.08+((i*.618)%1)*(W-.16),.44,-D/2+.08+((i*.41)%1)*(D-.16),'#5f7d4f'); } },
   bonsai:   { n:'Piantina da tavolo', cat:'Piante', w:.2, d:.2, h:.3, z:.75, c:'#5e9a4c', draw:(g,W,D,H,C) => {
     pot(g,.07,.055,.1,'#d3c2ad'); for (let i=0;i<7;i++){ const a = i*2.4; leaf(g,Math.cos(a)*.04,.15+.03*(i%3),Math.sin(a)*.04,.03,.07,.012,Math.sin(a)*.5,-a,i%2 ? C : shade(C,1.15)); } } },
   /* luci */

@@ -42,8 +42,10 @@ function punti(k, ...vs){ const n = k.p.length / 3; vs.forEach(v => k.p.push(v.x
 function foglia(k, a, d, u, len, w, cade = 0){
   const D = d.clone().normalize(), S = D.clone().cross(u); if (S.lengthSq() < 1e-6) S.set(1, 0, 0); S.normalize();
   const N = S.clone().cross(D), q = (t, s, n) => a.clone().addScaledVector(D, t*len).addScaledVector(S, s*w/2).addScaledVector(N, n*w).add(V(0, -cade*t*t*len, 0));
-  const n = punti(k, q(.5,0,0), q(0,0,0), q(.28,.86,.16), q(.64,.8,.16), q(1,0,0), q(.64,-.8,.16), q(.28,-.86,.16));
-  for (let j = 1; j < 7; j++) k.i.push(n,n+j,n+j%6+1);
+  /* piccola: basta un rombo piegato, due triangoli; le altre hanno due punti per lato */
+  if (len < .1 || w / len < .15){ const n = punti(k, q(0,0,0), q(.45,.95,.16), q(1,0,0), q(.45,-.95,.16)); k.i.push(n,n+1,n+2, n,n+2,n+3); return; }
+  const n = punti(k, q(0,0,0), q(.28,.86,.16), q(.64,.8,.16), q(1,0,0), q(.64,-.8,.16), q(.28,-.86,.16));
+  k.i.push(n,n+1,n+2, n,n+2,n+3, n,n+3,n+4, n,n+4,n+5);
 }
 /** ago o filo d'erba: un triangolo solo */
 function ago(k, a, d, len, w){
@@ -68,12 +70,12 @@ function posa(g, k, c, dentro, o){
 }
 /** ventaglio di palma: lamine a raggiera attaccate alla base, da a verso d, con la pagina rivolta a u */
 function ventaglio(k, a, d, u, len, r){
-  const D = d.clone().normalize(), S = D.clone().cross(u).normalize(), N = S.clone().cross(D), n = 13, giro = 1.42;
+  const D = d.clone().normalize(), S = D.clone().cross(u).normalize(), N = S.clone().cross(D), n = 9, giro = 1.42;
   for (let j = 0; j < n; j++){
     const f = j / (n - 1) * 2 - 1, an = f * giro + (r() - .5) * .07, L = len * (1 - .2 * f * f) * (.93 + r() * .12);
     const R = D.clone().multiplyScalar(Math.cos(an)).addScaledVector(S, Math.sin(an)), T = N.clone().cross(R);
     const q = (t, s, h) => a.clone().addScaledVector(R, t*L).addScaledVector(T, s).addScaledVector(N, h + .16*t*L).add(V(0, -.24*t*t*t*L, 0));
-    const w = L * .062, o = punti(k, q(.04,-.004,0), q(.04,0,0), q(.04,.004,0), q(.5,-w,w*.5), q(.5,0,0), q(.5,w,w*.5), q(.8,-w*.55,w*.25), q(.8,0,0), q(.8,w*.55,w*.25), q(1,0,0));
+    const w = L * .078, o = punti(k, q(.04,-.004,0), q(.04,0,0), q(.04,.004,0), q(.5,-w,w*.5), q(.5,0,0), q(.5,w,w*.5), q(.8,-w*.55,w*.25), q(.8,0,0), q(.8,w*.55,w*.25), q(1,0,0));
     for (const b of [0, 3]) k.i.push(o+b,o+b+1,o+b+3, o+b+1,o+b+4,o+b+3, o+b+1,o+b+2,o+b+4, o+b+2,o+b+5,o+b+4);
     k.i.push(o+6,o+7,o+9, o+7,o+8,o+9);
   }
@@ -227,8 +229,8 @@ export const ARREDI_SERVIZIO = {
     [[.18,.9,.075],[.3,3.1,.07],[.42,5.1,.05]].forEach(([h, az, d]) => {
       const inc = .2, dir = V(Math.cos(az)*Math.sin(inc),Math.cos(inc),Math.sin(az)*Math.sin(inc)), base = V(Math.cos(az)*d*s,hv-.04,Math.sin(az)*d*s), top = base.clone().addScaledVector(dir,(h+.04)*s);
       /* fusto: più grosso in cima, a scaglie */
-      const L = h*s+.04, n = Math.max(3,Math.round(L/.035)), pr = [[.001,0]]; for (let i = 0; i < n; i++){ const q = i/n*L, f = (.036+.012*i/n)*s; pr.push([f*1.18,q+.004],[f*.92,q+L/n*.95]); } pr.push([.02*s,L+.012],[.001,L+.02]);
-      const geo = new THREE.LatheGeometry(pr.map(q => new THREE.Vector2(q[0],q[1])),12); geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0,1,0),dir)); geo.translate(base.x,base.y,base.z); pezzo(g,geo,'#6b5a48',{ roughness:1 });
+      const L = h*s+.04, n = Math.max(3,Math.round(L/.05)), pr = [[.001,0]]; for (let i = 0; i < n; i++){ const q = i/n*L, f = (.036+.012*i/n)*s; pr.push([f*1.18,q+.004],[f*.92,q+L/n*.95]); } pr.push([.02*s,L+.012],[.001,L+.02]);
+      const geo = new THREE.LatheGeometry(pr.map(q => new THREE.Vector2(q[0],q[1])),8); geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0,1,0),dir)); geo.translate(base.x,base.y,base.z); pezzo(g,geo,'#6b5a48',{ roughness:1 });
       for (let j = 0; j < 10; j++){
         /* fuori quasi coricati, in mezzo dritti */
         const q = j < 5 ? 0 : j < 8 ? 1 : 2, az2 = az + j*2.4 + r()*.3, el = [.5,.95,1.35][q] + (r()-.5)*.22, lg = [.15,.2,.22][q]*s*(.9+r()*.25);
@@ -250,7 +252,7 @@ export const ARREDI_SERVIZIO = {
     for (let i=0;i<n;i++){
       const q = i/n, az = i*2.4 + r()*.4, X = Math.cos(az), Z = Math.sin(az), giu = q < .4, alto = (H - hv)*(giu ? .62 + r()*.14 : .82 + r()*.14), fuori = m*(giu ? .46 : .24 + r()*.16), k = i%2 ? a : b;
       const cur = new THREE.QuadraticBezierCurve3(V(X*.02,hv-.03,Z*.02), V(X*fuori*.22,hv+alto*1.12,Z*fuori*.22), V(X*fuori*.86,hv+alto*(giu ? .6 : .8),Z*fuori*.86));
-      const st = new THREE.TubeGeometry(cur,10,.006,4,false); pezzo(g,st,'#5d7a3a',{ roughness:.7 });
+      const st = new THREE.TubeGeometry(cur,7,.006,3,false); pezzo(g,st,'#5d7a3a',{ roughness:.7 });
       for (let j=0;j<13;j++){ const t = .4 + .6*j/12, p = cur.getPoint(t), d = cur.getTangent(t), lato = V(-Z,0,X), len = m*.27*(1 - .5*Math.abs(t-.62)/.38);
         [-1,1].forEach(s => foglia(k,p,d.clone().multiplyScalar(.75).addScaledVector(lato,s),V(0,1,0),len,.03,.45)); }
     }
@@ -262,7 +264,7 @@ export const ARREDI_SERVIZIO = {
   olivo:    { n:'Ulivo in vaso', cat:'Piante', w:.9, d:.9, h:2, c:'#7f8f62', draw:(g,W,D,H,C) => {
     /* tronco storto che si divide in tre, chioma leggera di foglie strette: il verde sopra, l'argento sotto */
     const m = Math.min(W,D), hv = Math.min(.5,H*.25), r = caso(907), a = chioma(), b = chioma(), co = '#75675a', k0 = V(0,hv-.03,0), k1 = V(m*.07,H*.42,m*.03), rami = []; pot(g,m*.31,m*.24,hv,'#b9a88f');
-    const tubo = (P, r0) => pezzo(g,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P),8,r0,7,false),co,{ roughness:1 });
+    const tubo = (P, r0) => pezzo(g,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P),6,r0,6,false),co,{ roughness:1 });
     tubo([k0,V(-m*.05,(hv+H*.42)/2,-m*.02),k1],m*.05);
     for (let i=0;i<4;i++){ const az = i*1.57 + .5, e = V(Math.cos(az)*m*.24,H*(.66 + .07*(i%2)),Math.sin(az)*m*.24); tubo([k1.clone().add(V(0,-.02,0)),k1.clone().lerp(e,.5).add(V(0,H*.02,0)),e],m*.022); rami.push(e); }
     rami.push(V(m*.03,H*.76,0));

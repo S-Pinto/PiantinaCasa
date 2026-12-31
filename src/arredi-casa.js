@@ -279,18 +279,18 @@ export const ARREDI_CASA = {
 
   disco:{ n:'Disco a soffitto', cat:'Illuminazione', w:.6, d:.6, h:.14, z:2.86, c:'#efe8da', draw:(g,W,D,H,C) => {
     /* il corpo contro il soffitto resta in ombra, sotto il disco di luce */
-    const k = H / .14, a = pezzo(g, giro(ellisse(W * .35, D * .35, 32), [[0,.05*k],[0,H]]), fm(C, { roughness:.9 })), b = pezzo(g, giro(ellisse(W/2, D/2, 48), stondo(0,.055*k,.014,.006,2)), gm(C, '#ffdcaa', .8, true));
+    const k = H / .14, a = pezzo(g, giro(ellisse(W * .35, D * .35, 18), [[0,.05*k],[0,H]]), fm(C, { roughness:.9 })), b = pezzo(g, giro(ellisse(W/2, D/2, 30), stondo(0,.055*k,.014,.006,1)), gm(C, '#ffdcaa', .8, true));
     a.castShadow = b.castShadow = false; } },
 
   conchiglia:{ n:'Applique a conchiglia', cat:'Illuminazione', w:.26, d:.11, h:.16, z:1.7, c:'#efe8da', draw:(g,W,D,H,C) => {
     /* mezza coppa di gesso con le coste appena segnate, aperta in alto */
-    const coppa = (k, y0, m) => { const P = []; for (let i = 0; i <= 8; i++){ const a = i / 8 * Math.PI / 2; P.push(new THREE.Vector2(Math.max(.02, Math.sin(a)), 1 - Math.cos(a))); }
-      const q = new THREE.LatheGeometry(P, 45, -Math.PI/2, Math.PI), p = q.attributes.position;
-      for (let i = 0; i < p.count; i++){ const x = p.getX(i), z = p.getZ(i), f = 1 - .05 * p.getY(i) * (.5 - .5 * Math.cos(Math.atan2(x, z) * 18)); p.setXYZ(i, x * f * W/2 * k, y0 + p.getY(i) * (H - y0), z * f * (D - .006) * k); }
+    const coppa = (k, y0, m, su, giri, onda) => { const P = []; for (let i = 0; i <= su; i++){ const a = i / su * Math.PI / 2; P.push(new THREE.Vector2(Math.max(.02, Math.sin(a)), 1 - Math.cos(a))); }
+      const q = new THREE.LatheGeometry(P, giri, -Math.PI/2, Math.PI), p = q.attributes.position;
+      for (let i = 0; i < p.count; i++){ const x = p.getX(i), z = p.getZ(i), f = 1 - onda * p.getY(i) * (.5 - .5 * Math.cos(Math.atan2(x, z) * 18)); p.setXYZ(i, x * f * W/2 * k, y0 + p.getY(i) * (H - y0), z * f * (D - .006) * k); }
       q.computeVertexNormals(); return pezzo(g, q, m, 0, 0, -D/2 + .004); };
-    coppa(1, 0, fm(C, { roughness:.9, side:THREE.DoubleSide })); coppa(.93, .014, gm(LUCE[0], LUCE[1], 1.4, true)).castShadow = false;
+    coppa(1, 0, fm(C, { roughness:.9, side:THREE.DoubleSide }), 5, 36, .05); coppa(.93, .014, gm(LUCE[0], LUCE[1], 1.4, true), 4, 14, 0).castShadow = false;
     fbox(g, W * .94, .012, .004, 0, H - .014, -D/2 + .002, C);
     /* l'alone è più grande della lampada ma non conta come ingombro: né per il tocco (usa w, d, h) né nella miniatura (la sua scatola la dichiaro piccola) */
     const q = new THREE.PlaneGeometry(.9, 1.3); q.computeBoundingSphere(); q.boundingBox = new THREE.Box3(new THREE.Vector3(-W/2, -.25 - H/2, 0), new THREE.Vector3(W/2, -.25 + H/2, 0));
-    const a = new THREE.Mesh(q, aloneMat()); a.position.set(0, H/2 + .25, -D/2 + .005); a.renderOrder = 2; g.add(a); } }
+    const a = new THREE.Mesh(q, aloneMat()); a.position.set(0, H/2 + .25, -D/2 + .012); a.renderOrder = 2; g.add(a); } }
 };
