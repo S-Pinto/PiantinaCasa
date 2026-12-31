@@ -22,6 +22,7 @@ import { hoverSys, initImpianti, updSysSprites } from './impianti.js';
 import { initPwa } from './pwa.js';
 import { aggiorna, tastiStoria } from './pannello.js';
 import { initAree } from './aree.js';
+import { initRipristina } from './ripristina.js';
 import { postoFrame, tornaDovEri } from './posto.js';
 import { arredaFrame } from './arreda.js';
 import { muriDavanti } from './vista3.js';
@@ -233,6 +234,7 @@ function start(){
   initArtifact();
   if (!st.ospite) initPwa();
   initCondividi();
+  initRipristina();
 }
 async function boot(){
   /* attendo il font per le etichette (con tempo massimo) mentre carico la piantina */

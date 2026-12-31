@@ -5,11 +5,11 @@ Piantina 3D dell’appartamento di Via Verona: vista in prospettiva, pianta dall
 ## Le quattro aree
 
 - **Casa**: si guarda. Vista in 3D, pianta o passeggiata; l'elenco delle stanze, e per ognuna una scheda con gli arredi di ogni versione. Accanto alla vista: **Luce** (ora, stagione, mappa del sole), **Misure**, **Mostra** (nomi, arredi, pareti basse, tetto, quartiere, modellino bianco, impianti, immagine da salvare).
-- **Arreda**: si scelgono e si spostano i mobili, stanza per stanza, con il catalogo a miniature 3D. Scelta una stanza si lavora **in 3D** (o **Dall’alto**): i muri verso chi guarda si abbassano, il mobile nuovo si vede prima di posarlo e si aggancia a quello con cui sta (comodino e letto, sedia e tavolo, tavolino e divano, TV in asse con il divano, lampadario sul tavolo). **Aggancio** o il tasto Alt lo staccano. Nella scheda di un mobile di cucina si scelgono materiale e colore di ante, piano e lavello, con maniglie o gola, zoccolo e rubinetto, e con un tocco si portano su tutti i pensili o su tutta la cucina. La scheda di un arredo dice se ci sta (muri, pilastri, porte da aprire, altri mobili) e quanto spazio resta attorno. **Foglio per il negozio** fa una pagina da stampare con la stanza quotata e le misure degli arredi.
-- **Spesa**: gli arredi da comprare, con il prezzo da scrivere nella riga e il totale di ogni versione.
+- **Arreda**: si scelgono e si spostano i mobili, stanza per stanza, con il catalogo a miniature 3D. Scelta una stanza si lavora **in 3D** (o **Dall’alto**): i muri verso chi guarda si abbassano, il mobile nuovo si vede prima di posarlo e si aggancia a quello con cui sta (comodino e letto, sedia e tavolo, tavolino e divano, TV in asse con il divano, lampadario sul tavolo). **Aggancio** o il tasto Alt lo staccano. Nella scheda di un mobile di cucina si scelgono materiale e colore di ante, piano e lavello, con maniglie o gola, zoccolo e rubinetto, e con un tocco si portano su tutti i pensili o su tutta la cucina. Con **Confronta con un altro** si provano fino a sei mobili nello stesso punto, ognuno con tipo, misure, nome e prezzo suoi, e si passa dall'uno all'altro con un tocco (i pezzi uguali, come sei sedie, cambiano insieme). La scheda di un arredo dice se ci sta (muri, pilastri, porte da aprire, altri mobili) e quanto spazio resta attorno. **Foglio per il negozio** fa una pagina da stampare con la stanza quotata e le misure degli arredi.
+- **Spesa**: gli arredi da comprare, con il prezzo da scrivere nella riga, il totale di ogni versione e un budget per ogni stanza, uguale per tutte le versioni.
 - **Progetta**: muri, porte e finestre, pavimenti, impianti. Un muro che passa da un ambiente all'altro (dal corridoio al balcone) si modifica un tratto alla volta: nella sua scheda, **Tratti del muro**; con **Dividi** lo si taglia dove si vuole. **Colora pareti** (anche da **Pareti** nella scheda di una stanza) cambia insieme tutte le pareti della stanza, in 3D; toccandone una cambia solo quella, e con **Aggiungi o togli pareti** si decide quali ne fanno parte.
 
-In alto: annulla e ripeti, stato del salvataggio, versione di arredo (con il confronto affiancato) e **Impostazioni** (dispositivi collegati, file da inviare, copie, e in *Avanzate* qualità grafica, nord e prova di velocità). Il pannello è uno solo: a destra sul computer, un foglio che si tira su dal basso sul telefono.
+In alto: annulla e ripeti, stato del salvataggio, versione di arredo (con il confronto affiancato) e **Impostazioni** (dispositivi collegati, file da inviare, copie, **Torna a com'era** con i salvataggi precedenti, e in *Avanzate* qualità grafica, nord e prova di velocità). Il pannello è uno solo: a destra sul computer, un foglio che si tira su dal basso sul telefono.
 
 ## Come aprirla
 
@@ -127,6 +127,10 @@ tsconfig.json       controllo dei tipi
 | `casa.js` | elenco delle stanze, scheda di una stanza, bussola |
 | `arreda.js` | arredi della stanza scelta |
 | `vista3.js` | Arreda in 3D: vista della stanza, muri davanti bassi, cosa c’è sotto il puntatore |
+| `alternative.js` | più mobili candidati per lo stesso posto: i dati e lo scambio (geometria e interfaccia no, `test/alternative.test.js`) |
+| `confronto.js` | il confronto nella scheda di un arredo |
+| `posto.js` | riaprendo si torna nell'area e nella stanza dov'eri |
+| `ripristina.js` | «Torna a com'era»: l'elenco dei salvataggi precedenti |
 | `agganci.js` | i posti che un mobile offre a un altro (geometria pura, `test/agganci.test.js`) |
 | `porte.js` | porte, finestre e porte-finestre: telaio, ante, maniglie, vetri, tapparelle e persiane; come si aprono e la figura della scheda |
 | `quote.js` | contorno, distanze e anteprima del mobile su cui si lavora |
