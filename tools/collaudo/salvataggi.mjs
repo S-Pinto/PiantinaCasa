@@ -38,6 +38,8 @@ function githubFinto(testo, mod){
     const blob = q.url().match(/git\/blobs\/(\w+)/);
     if (blob) return vecchi.has(blob[1]) ? dai(200, { content:Buffer.from(vecchi.get(blob[1])).toString('base64') }) : dai(404, { message:'Not Found' });
     if (/\/commits\?/.test(q.url())) return dai(200, ['Piantina: modifiche salvate dall’app (Android)', 'Pavimenti (nuovi)\n\naltro'].map((message, i) => ({ sha:'c' + i, commit:{ message, committer:{ date:'2026-12-30T10:00:00Z' } } })));
+    /* un salvataggio di prima (g.prima, tenuto da parte dalla prova): i file com'erano allora */
+    if (m === 'GET' && g.prima && /[?&]ref=c1\b/.test(q.url())) return dai(200, [['plan.json', g.prima.testo], ['modifiche.json', g.prima.mod]].filter(f => f[1]).map(([name, t]) => ({ name, sha:codice(t) })));
     if (m === 'GET') return q.headers()['if-none-match'] === `"e${g.n}"` ? dai(304)
       : dai(200, [['plan.json', g.testo], ['modifiche.json', g.mod]].filter(f => f[1]).map(([name, t]) => ({ name, sha:codice(t) })), { ETag:`"e${g.n}"` });
     const b = JSON.parse(q.postData()), k = /\/data\/plan\.json$/.test(q.url()) ? 'testo' : 'mod';
@@ -191,6 +193,24 @@ export async function controlloSalvataggi(env, soglie, solo){
     await attendi(1500); g.altrove(p => { p.furniture.find(f => f.id === a).x = 123; });
     const v = await page.evaluate(async id => { const m = await import('./src/storage.js'), l = await m.elencoSalvataggi(), p = await m.piantinaDel(l[0].id); return [l[0].dispositivo, l[0].app, l[1].app, p.furniture.find(f => f.id === id).x].join(); }, a);
     ok(v === 'Android,true,false,123', `la storia non si legge (${v})`);
+  });
+  /* mobili a confronto e budget viaggiano fra le modifiche come il resto; dall'elenco in Impostazioni si torna alla casa di prima, e si annulla */
+  prova('torna a com’era', CHIAVE, async ({ g, page, ok }) => {
+    await modifica(page);
+    const id = await page.evaluate(async () => { const e = await import('./src/editor.js'), a = await import('./src/alternative.js'), p = window.__piantina.plan, f = p.furniture.find(f => f.type === 'divano');
+      e.mutate(() => { f.pr = 900; p.floors[0].bud = 1500; a.componi(f, [...a.alternative(f), { ...a.estrai(f), id:a.nuovoCid(), pr:1450 }], '0'); }); return f.id; });
+    ok(await finche(() => { const f = g.arredo(id); return f && f.alt && f.alt.length && g.piano().floors[0].bud === 1500; }), 'confronto e budget non arrivano online');
+    g.casa(); g.prima = { testo:g.testo, mod:g.mod };
+    const n = await page.evaluate(async () => { const e = await import('./src/editor.js'), p = window.__piantina.plan; e.mutate(() => { p.furniture.splice(0, 5); delete p.floors[0].bud; }); return p.furniture.length; });
+    ok(await finche(() => g.piano().furniture.length === n && !g.piano().floors[0].bud), 'le modifiche dopo non arrivano online');
+    await premi(page, '#btnMenu'); await premi(page, '#ripristina summary');
+    ok(await finche(() => page.evaluate(() => document.querySelectorAll('#riplista .riga').length === 2), 8000), 'l’elenco dei salvataggi non si riempie');
+    await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelectorAll('#riplista .riga')[1]).click());
+    const si = page.locator('#chiediacts button', { hasText:'Torna a com' }); await si.waitFor({ timeout:8000 }); await si.click();
+    const com = () => page.evaluate(id => { const p = window.__piantina.plan, f = p.furniture.find(f => f.id === id); return [p.furniture.length, p.floors[0].bud || 0, f && f.alt ? f.alt.length : 0].join(); }, id);
+    ok(await com() === `${n + 5},1500,1`, `la casa non torna com’era (${await com()})`);
+    ok(await finche(() => g.piano().furniture.length === n + 5 && g.piano().floors[0].bud === 1500), 'il ritorno non arriva online');
+    await premi(page, '#undo'); ok(await finche(() => g.piano().furniture.length === n), 'annullando non si torna alla casa di adesso');
   });
   prova('tante modifiche', CHIAVE, async ({ g, page, ok, ids:[a, b] }) => {
     await attendi(1500); const x0 = await x(page, a);
