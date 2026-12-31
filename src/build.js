@@ -107,7 +107,8 @@ function buildWall(w, eps){
   /* teste: quali estremità disegnare (inizio, fine) e se solo quelle. Le teste nascoste dentro il muro vanno tolte: il loro bordo
      sta esattamente sul filo della parete, e lì spuntava una riga tratteggiata che lampeggiava muovendosi */
   const teste = (mesh, cfg) => { if (!cfg) return; const [i0, i1] = horiz ? [1, 0] : [5, 4];
-    mesh.geometry.groups = mesh.geometry.groups.filter(g => g.materialIndex === i0 ? cfg.a : g.materialIndex === i1 ? cfg.b : !cfg.sole && !(g.materialIndex === 2 && cfg.sopra) && !(g.materialIndex === 3 && cfg.sotto)); };
+    mesh.geometry.groups = mesh.geometry.groups.filter(g => g.materialIndex === i0 ? cfg.a : g.materialIndex === i1 ? cfg.b : !cfg.sole && !(g.materialIndex === 2 && cfg.sopra) && !(g.materialIndex === 3 && cfg.sotto));
+    if (cfg.davanzale) mesh.material = mesh.material.map((m, i) => i === 2 ? parTop : m); };      /* sotto una finestra: davanzale chiaro, non il taglio scuro del muro */
   const part = (lo,hi,h0,h1,th,m,solid,cfg) => {
     const tt = (th === t) ? th + eps : th;
     const emit = (a0,a1,mm,uv,giunta) => teste(horiz
@@ -156,7 +157,7 @@ function buildWall(w, eps){
     const su = sopraAp(o), giu = sottoAp(o), sp = [(o.lo - (i ? iv[i - 1].hi : a)) * S, ((i < iv.length - 1 ? iv[i + 1].lo : b) - o.hi) * S];
     pieno(cur, o.lo, prima, o);
     cur = o.hi; prima = o;
-    if (o.t === 'win'){ const [p,q] = dentro(o.lo, o.hi); solidPiece(p, q, 0, giu, NESSUNA); lintel(o.lo, o.hi, su, H); costruisciPorta(o, horiz, c, t + eps, wallsG, paneCount(o), sp); }
+    if (o.t === 'win'){ const [p,q] = dentro(o.lo, o.hi); solidPiece(p, q, 0, giu, { ...NESSUNA, davanzale:true }); lintel(o.lo, o.hi, su, H); costruisciPorta(o, horiz, c, t + eps, wallsG, paneCount(o), sp); }
     else if (o.t === 'pf'){ lintel(o.lo, o.hi, su, H); costruisciPorta(o, horiz, c, t + eps, wallsG, paneCount(o), sp); }
     else if (o.t === 'door'){ lintel(o.lo, o.hi, su, H); costruisciPorta(o, horiz, c, t + eps, wallsG, 1, sp); }
     else if (o.t === 'lift'){
