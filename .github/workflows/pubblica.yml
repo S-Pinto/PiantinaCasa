@@ -1,5 +1,5 @@
 # Pubblica il sito costruito su GitHub Pages a ogni modifica di main, compresi i salvataggi della piantina
-# fatti dall'app (data/plan.json). Serve una volta sola: Settings › Pages › Source: GitHub Actions.
+# fatti dall'app (data/modifiche.json, ogni tanto data/plan.json). Serve una volta sola: Settings › Pages › Source: GitHub Actions.
 name: Pubblica il sito
 on:
   push:

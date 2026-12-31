@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { $, st } from './core.js';
 import { CMPG, MAING, camera, canvas, cmpVertical, editG, renderer, resize, scene, stage } from './scene.js';
+import { componi } from './delta.js';
 import { conVersione, normalize } from './model.js';
 import { rebuild, rebuildFurn } from './build.js';
 import { controls, initTheme, preset, setMode } from './views.js';
 import { vel, walk, walkPointerDown, walkPointerMove, walkPointerUp } from './walk.js';
 import { buildDock, ditoSposta, editorDown, editorMove, editorUp } from './editor.js';
 import { drawOverlay } from './overlay.js';
-import { blobOnline, initArtifact, initFileUi, initStorage, senzaPrezzi } from './storage.js';
+import { blobOnline, initArtifact, initFileUi, initStorage, ricordaTesto, senzaPrezzi } from './storage.js';
 import { initCondividi } from './condividi.js';
 import { codiceGit, leggiLink, spacchetta } from './link.js';
 import { amb, ambFrame, densita, initAmbiente, preparaIntanto, prewarm, renderView, tempoFotogramma } from './ambiente.js';
@@ -39,19 +40,31 @@ import { velocitaFrame } from './velocita.js';
 /* Punto di ingresso: carica la piantina, collega il puntatore e fa girare il ciclo di render. */
 
 /* ------------------------- Caricamento della piantina -------------------------
-   Nel sito la piantina sta in data/plan.json. Nel file HTML scaricato (tutto in uno)
+   Nel sito la piantina sta in data/plan.json più data/modifiche.json (delta.js). Nel file HTML scaricato (tutto in uno)
    è incorporata in <script id="plan-data">, insieme all’eventuale modalità "solo da guardare". */
 function hashText(s){ let h = 5381; for (let i=0; i<s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+const entro = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('troppo tempo')), ms))]);
 async function loadPlan(){
   let pd = null, key = '', testo = '';
   const embedded = document.getElementById('plan-data');
   try {
     if (embedded) pd = JSON.parse(embedded.textContent);
     else {
+      const modifiche = fetch(new URL('data/modifiche.json', document.baseURI), { cache:'no-cache' }).then(r => {
+        if (r.ok) return r.text();
+        if (r.status === 404) return '';
+        throw new Error('HTTP ' + r.status);
+      });
+      modifiche.catch(() => {});
       const r = await fetch(new URL('data/plan.json', document.baseURI), { cache:'no-cache' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const text = await r.text();
       pd = JSON.parse(text); key = hashText(text); testo = text;
+      try {
+        const sha = await codiceGit(text); ricordaTesto(sha, text);
+        const m = await modifiche;
+        pd = (await componi({ sha, testo:text }, m, sha => entro(blobOnline(sha), 5000))).pianta;
+      } catch(e){ console.warn('Ultime modifiche non lette: le chiedo fra poco a GitHub', e); st.pubIncerta = true; }
     }
   } catch(e){ console.error('Piantina non caricata', e); }
   const ospite = embedded ? null : leggiLink(location.hash);

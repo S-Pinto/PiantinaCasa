@@ -1,6 +1,6 @@
 /* Service worker: rende la piantina un’app installabile che si apre anche senza connessione.
 
-   - File del sito (pagina, stile, moduli, data/plan.json, icone): prima la rete, così ogni
+   - File del sito (pagina, stile, moduli, data/plan.json e modifiche.json, icone): prima la rete, così ogni
      modifica pubblicata arriva subito; se la rete manca o tarda, la copia salvata.
    - three.js da jsDelivr: ha la versione nell’indirizzo e non
      cambia, quindi prima la copia salvata e la rete solo la prima volta.
@@ -8,7 +8,7 @@
      aggiunte di three.js, font) e lo salvo: alla visita successiva funziona tutto offline. */
 
 const CACHE = 'piantina-v1';
-const SHELL = ['./', 'index.html', 'css/style.css', 'data/plan.json', 'manifest.webmanifest',
+const SHELL = ['./', 'index.html', 'css/style.css', 'data/plan.json', 'data/modifiche.json', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png', 'icons/maskable-512.png',
   'icons/apple-touch-icon.png', 'src/main.js'];
 const CDN = ['https://cdn.jsdelivr.net/'];

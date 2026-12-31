@@ -54,7 +54,7 @@ const st = {
   yaw: Math.PI, pitch: 0,
   lowTarget: 1, roomFocus: false, cardOpen: false, showFurn: true, editLow: true, wallFurn: false, furnType: 'divano',
   ospite: /** @type {import('./link.js').Ospite | null} */ (null),   // aperta da un link solo da guardare (link.js); allora viewOnlyFile è true
-  viewOnlyFile: false, publishedTs: 0, publishedJson: '',
+  viewOnlyFile: false, publishedTs: 0, publishedJson: '', pubIncerta: false,
   planKey: '',           // identifica la piantina pubblicata (per i salvataggi locali)
   artifactApi: null,     // null = non ancora noto, false = non disponibile
   rev: 0,                // cresce a ogni ricostruzione della scena
