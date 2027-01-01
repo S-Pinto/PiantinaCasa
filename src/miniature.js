@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FURN, furnOptions, separateFaces } from './furniture.js';
 import { renderer } from './scene.js';
+import { senzaLuci } from './volume.js';
 import { st } from './core.js';
 
 /* Miniature degli arredi: lo stesso modello 3D della casa, disegnato da solo in un quadratino. Le uso nel catalogo,
@@ -29,8 +30,8 @@ function disegna(f){
   if (!f.fai){ d.draw(g, f.w, f.d, f.h, f.col || d.c, f.col2 || d.c2, furnOptions(f)); separateFaces(g); }
   scena.add(g);
   const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
-  /* le cose piatte (tappeti) da più in alto, quelle a parete quasi di fronte */
-  const el = s.y < .12 ? .95 : f.fai ? .1 : s.z < .15 ? .18 : .42, gi = f.fai ? .42 : .55, dir = new THREE.Vector3(Math.sin(gi) * Math.cos(el), Math.sin(el), Math.cos(gi) * Math.cos(el));
+  /* le cose piatte (tappeti) da più in alto, le lampade appese dal basso (si vede dove fanno luce), quelle a parete quasi di fronte */
+  const el = d && d.luce && d.z >= 1.5 ? -.35 : s.y < .12 ? .95 : f.fai ? .1 : s.z < .15 ? .18 : .42, gi = f.fai ? .42 : .55, dir = new THREE.Vector3(Math.sin(gi) * Math.cos(el), Math.sin(el), Math.cos(gi) * Math.cos(el));
   const punti = []; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) punti.push(new THREE.Vector3(x, y, z));
   cam.near = .02; cam.far = 200; cam.updateProjectionMatrix();
   let lo = .1, hi = 50; const v = new THREE.Vector3();
@@ -42,7 +43,7 @@ function disegna(f){
   /* porte e finestre sono spesso bianche: un po' meno luce, se no si perdono pannelli e stecche */
   sole.intensity = f.fai ? 1.9 : 3.1; cielo.intensity = f.fai ? 1.5 : 2.1;
   const vecchio = renderer.getRenderTarget(), alfa = renderer.getClearAlpha();
-  renderer.setRenderTarget(rt); renderer.setClearAlpha(0); renderer.clear(); renderer.render(scena, cam);
+  renderer.setRenderTarget(rt); renderer.setClearAlpha(0); renderer.clear(); senzaLuci(() => renderer.render(scena, cam));
   renderer.readRenderTargetPixels(rt, 0, 0, L, A, dati);
   renderer.setRenderTarget(vecchio); renderer.setClearAlpha(alfa);
   scena.remove(g); g.traverse((/** @type {any} */ o) => { if (o.geometry) o.geometry.dispose(); });

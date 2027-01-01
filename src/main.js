@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { versioneVista } from './volume.js';
 import { $, st } from './core.js';
 import { CMPG, MAING, camera, canvas, cmpVertical, editG, renderer, resize, scene, stage } from './scene.js';
 import { componi } from './delta.js';
@@ -202,12 +203,13 @@ function renderSplit(){
   camera.aspect = hw / Math.max(1, hh); camera.updateProjectionMatrix();
   renderer.setScissorTest(true);
   halves.forEach((o, i) => {
-    const a = i === 0;
+    const a = i === 0; versioneVista(i);
     MAING.f.visible = MAING.w.visible = a; MAING.u.visible = a && st.showFurn;
     CMPG.f.visible = CMPG.w.visible = !a; CMPG.u.visible = !a && st.showFurn;
     renderer.setViewport(o[0], o[1], hw, hh); renderer.setScissor(o[0], o[1], hw, hh);
     renderer.render(scene, camera);
   });
+  versioneVista(0);
   renderer.setScissorTest(false);
   renderer.setViewport(0, 0, w, h);
   MAING.f.visible = MAING.w.visible = true; MAING.u.visible = st.showFurn;

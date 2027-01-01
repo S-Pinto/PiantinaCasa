@@ -4,8 +4,8 @@ Piantina 3D dell’appartamento di Via Verona: vista in prospettiva, pianta dall
 
 ## Le quattro aree
 
-- **Casa**: si guarda. Vista in 3D, pianta o passeggiata; l'elenco delle stanze, e per ognuna una scheda con gli arredi di ogni versione. Accanto alla vista: **Luce** (ora, stagione, mappa del sole), **Misure**, **Mostra** (nomi, arredi, pareti basse, tetto, quartiere, modellino bianco, impianti, immagine da salvare).
-- **Arreda**: si scelgono e si spostano i mobili, stanza per stanza, con il catalogo a miniature 3D. Scelta una stanza si lavora **in 3D** (o **Dall’alto**): i muri verso chi guarda si abbassano, il mobile nuovo si vede prima di posarlo e si aggancia a quello con cui sta (comodino e letto, sedia e tavolo, tavolino e divano, TV in asse con il divano, lampadario sul tavolo). **Aggancio** o il tasto Alt lo staccano. Nella scheda di un mobile di cucina si scelgono materiale e colore di ante, piano e lavello, con maniglie o gola, zoccolo e rubinetto, e con un tocco si portano su tutti i pensili o su tutta la cucina. Con **Confronta con un altro** si provano fino a sei mobili nello stesso punto, ognuno con tipo, misure, nome e prezzo suoi, e si passa dall'uno all'altro con un tocco (i pezzi uguali, come sei sedie, cambiano insieme). La scheda di un arredo dice se ci sta (muri, pilastri, porte da aprire, altri mobili) e quanto spazio resta attorno. **Foglio per il negozio** fa una pagina da stampare con la stanza quotata e le misure degli arredi.
+- **Casa**: si guarda. Vista in 3D, pianta o passeggiata; l'elenco delle stanze, e per ognuna una scheda con gli arredi di ogni versione. Accanto alla vista: **Luce** (ora, stagione, atmosfera della sera, mappa del sole), **Misure**, **Mostra** (nomi, arredi, pareti basse, tetto, quartiere, modellino bianco, impianti, immagine da salvare).
+- **Arreda**: si scelgono e si spostano i mobili, stanza per stanza, con il catalogo a miniature 3D. Scelta una stanza si lavora **in 3D** (o **Dall’alto**): i muri verso chi guarda si abbassano, il mobile nuovo si vede prima di posarlo e si aggancia a quello con cui sta (comodino e letto, sedia e tavolo, tavolino e divano, TV in asse con il divano, lampadario sul tavolo). **Aggancio** o il tasto Alt lo staccano. Nella scheda di un mobile di cucina si scelgono materiale e colore di ante, piano e lavello, il disegno delle ante, maniglie o gola, zoccolo e rubinetto, e con un tocco si portano su tutti i pensili o su tutta la cucina. **Stile di tutta la cucina** la veste intera in uno di nove stili pronti (nordica, inglese, japandi, industriale…). Molti altri arredi hanno forma, finitura in legno e disegno delle ante a scelta. Con **Confronta con un altro** si provano fino a sei mobili nello stesso punto, ognuno con tipo, misure, nome e prezzo suoi, e si passa dall'uno all'altro con un tocco (i pezzi uguali, come sei sedie, cambiano insieme). La scheda di un arredo dice se ci sta (muri, pilastri, porte da aprire, altri mobili) e quanto spazio resta attorno. Nella scheda di una lampada (e dei mobili con i LED) si accende o si spegne la lampada e si scelgono tono e potenza. **Foglio per il negozio** fa una pagina da stampare con la stanza quotata e le misure degli arredi.
 - **Spesa**: gli arredi da comprare, con il prezzo da scrivere nella riga, il totale di ogni versione e un budget per ogni stanza, uguale per tutte le versioni.
 - **Progetta**: muri, porte e finestre, pavimenti, impianti. Un muro che passa da un ambiente all'altro (dal corridoio al balcone) si modifica un tratto alla volta: nella sua scheda, **Tratti del muro**; con **Dividi** lo si taglia dove si vuole. **Colora pareti** (anche da **Pareti** nella scheda di una stanza) cambia insieme tutte le pareti della stanza, in 3D; toccandone una cambia solo quella, e con **Aggiungi o togli pareti** si decide quali ne fanno parte.
 
@@ -110,7 +110,11 @@ tsconfig.json       controllo dei tipi
 | `textures.js` | texture disegnate al volo (parquet, gres, pietra, marmo, mattoni…) |
 | `materials.js` | materiali di muri e pavimenti |
 | `furniture.js` | catalogo degli arredi e loro forma 3D |
-| `cucina.js` | finiture della cucina: materiali di ante, piano, lavello, maniglie, zoccolo e rubinetto |
+| `arredi-base.js` | gli arredi di sempre: divani, sedie, tavoli, letti, contenitori, frigoriferi, bagno, tappeti |
+| `arredi-casa.js` | le forme tonde (contorni, profili, cuscini) e gli arredi della versione «Salvia e ciliegio» |
+| `arredi-cucina.js` | mobili di cucina in più e cappe |
+| `arredi-nuovi.js` | arredi in più: componibili, legno e paglia, cabina armadio, camino, separé, salotto da esterno |
+| `cucina.js` | finiture della cucina: materiali, disegno delle ante, maniglie, zoccolo, rubinetto e stili pronti |
 | `colori.js` | colori pronti e il loro nome |
 | `foglio.js` | foglio per il negozio: una stanza quotata, da stampare |
 | `model.js` | il modello dati: normalizzazione, versioni di arredo, formato di `plan.json` |
@@ -152,6 +156,10 @@ tsconfig.json       controllo dei tipi
 | `stanze.js` | forma delle stanze: lati, dove il muro si interrompe, superfici, nomi (solo conti) |
 | `indietro.js` | tasto Indietro: chiude un livello per volta |
 | `velocita.js` | prova velocità sul dispositivo vero |
+| `luci.js` | che luce fa ogni lampada (toni, potenze, atmosfere, sorgenti di ogni tipo) e le voci Luce, Tono e Potenza nella scheda |
+| `arredi-luci.js` | lampade in più: lineari, faretti, profili e strisce LED, luci da esterno |
+| `volumeluce.js` | conti della griglia di luce: chi vede chi, sfumature, rimbalzo (senza three.js, provati in `test/luci.test.js`) |
+| `volume.js` | la griglia di luce in 3D: texture, shader e ricalcolo a pezzi |
 | `ambiente.js` | ora del giorno (sole, cielo, stelle, luci di casa), qualità grafica, post-produzione |
 | `contesto.js` | il palazzo sotto l’attico, le unità vicine, strade, alberi e palazzine del quartiere |
 | `tetto.js` | il tetto dell’attico (solaio a quadrotti, muretto, vano scala), da mostrare o nascondere |
@@ -176,6 +184,10 @@ Il codice resta JavaScript, ma TypeScript lo controlla (`npm run tipi`, `checkJs
 ### Luce e qualità
 
 Il pulsante **Luce** sceglie giorno, tramonto o notte, oppure un’ora precisa con il cursore, e la stagione. Il sole segue il percorso vero per la latitudine di Brindisi. Il nord è a +32° rispetto all’alto della piantina, misurato su Google Earth (il balcone su Via Mantova guarda a sud-sud-est); si può correggere con **Orientamento del nord**. Di notte si accendono le luci delle stanze e le finestre del quartiere.
+
+Ogni lampada illumina quello che ha intorno: lampadari, applique, lampade da tavolo e da terra, strisce LED nei mobili, luci da esterno. Di ognuna si sceglie se è accesa, il **tono** (bianco da 2200 K a 6500 K, o un colore) e la **potenza**, con i lumen e i watt da cercare in negozio. **Atmosfera** (Tutte, Cena, Relax, Notte) accende solo una parte delle lampade su questo dispositivo, senza cambiare la piantina.
+
+Le lampade non sono luci di three.js, che sul telefono ne regge poche: la loro luce si calcola una volta in una griglia 3D (`volume.js`), a pezzi tra un fotogramma e l'altro, e ogni materiale la legge con due letture qualunque sia il numero delle lampade. I muri la fermano, porte e finestre la fanno passare. Si ricalcola solo quando cambiano lampade, muri o atmosfera. Con la qualità *Alta* i lampadari restano luci vere, con le loro ombre.
 
 Colori e luci sono fisicamente corretti (gestione del colore attiva, tone mapping *Khronos PBR Neutral*, che non altera i colori di pavimenti e finiture). La **qualità grafica** ha tre livelli: *Alta* aggiunge occlusione ambientale (GTAO), bagliore delle luci e ombre delle lampade; *Media* (predefinita sul telefono) tiene le ombre del sole; *Leggera* abbassa la risoluzione. Le ombre si ricalcolano solo quando la scena cambia, quindi da ferma la piantina non consuma batteria per le ombre.
 

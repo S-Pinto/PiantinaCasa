@@ -7,16 +7,16 @@ import { scontri } from './spazio.js';
    Un posto è { x, y, rot, testo, raggio }: raggio dice da quanto lontano il mobile ci scatta. */
 
 const insieme = (...t) => new Set(t);
-const LETTI = insieme('letto2', 'letto1', 'lettopiazza', 'lettoimb'),
-  TAVOLI = insieme('tavolo', 'tavolomarmo', 'tavoloesterno'),
+const LETTI = insieme('letto2', 'letto1', 'lettopiazza', 'lettoimb', 'lettobald'),
+  TAVOLI = insieme('tavolo', 'tavolomarmo', 'tavoloesterno', 'tavolocroce'),
   SCRIVANIE = insieme('scrivania', 'postazionepc'),
-  PENISOLE = insieme('penisola', 'penisolamarmo'),
-  DIVANI = insieme('divano', 'divanoesterno'),
-  SEDIE = insieme('sedia', 'sediaimb', 'sediaesterna'),
+  PENISOLE = insieme('penisola', 'penisolamarmo', 'isola'),
+  DIVANI = insieme('divano', 'divanoesterno', 'divanoletto', 'divanocomp'),
+  SEDIE = insieme('sedia', 'sediaimb', 'sediaesterna', 'sedialegno', 'sediapaglia'),
   SGABELLI = insieme('sgabellobar', 'sgabelloimb', 'sgabello'),
-  TAVOLINI = insieme('tavolino', 'tavolinomarmo', 'pouf'),
+  TAVOLINI = insieme('tavolino', 'tavolinomarmo', 'pouf', 'tavolinidue'),
   TELE = insieme('mobiletv', 'tvparete', 'paretetv', 'tvpiedistallo'),
-  LAMPADARI = insieme('nuvola', 'campana', 'globo', 'lampadageo');
+  LAMPADARI = insieme('nuvola', 'campana', 'globo', 'lampadageo', 'cupola', 'lineare', 'rattan', 'grappolo');
 
 const giro = a => ((a % 360) + 360) % 360;
 /** dal riferimento del mobile o (a = lungo la larghezza, b = verso il fronte, in metri) alla piantina */
@@ -56,7 +56,7 @@ function posti(o, f){
     if (W >= 1.4 && w <= .4) [-1, 1].forEach(s => metti(s * W / 4, 0, 0, 'In coppia ' + sopra, .3));
   }
   else if (t === 'cappaisola' && PENISOLE.has(k)) metti(0, 0, 0, 'Al centro sopra la penisola', .4);
-  else if (t === 'abatjour' && k === 'comodino') metti(0, 0, 0, 'Sul comodino', .35);
+  else if ((t === 'abatjour' || t === 'fungo') && k === 'comodino') metti(0, 0, 0, 'Sul comodino', .35);
   return out;
 }
 

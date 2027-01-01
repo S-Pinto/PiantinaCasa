@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLOW, ceilH, fbox, fcyl, fm, gbox, gm, rod, shade } from './furniture.js';
+import { ora } from './luci.js';
 import { legnoMat } from './materials.js';
 
 /* Arredi disegnati per la versione arredata: zona giorno, notte e lampade.
@@ -79,7 +80,7 @@ function giro(P, prof, o = {}){
 }
 /* venatura: UV in metri faccia per faccia, in verticale sui fianchi; lungo: sul piano corre per la larghezza */
 function venato(geo, lungo){
-  const g = geo.toNonIndexed(), p = g.attributes.position, uv = g.attributes.uv, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); geo.dispose();
+  const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position, uv = g.attributes.uv, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); if (g !== geo) geo.dispose();
   for (let i = 0; i < p.count; i += 3){
     a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1).sub(a); c.fromBufferAttribute(p, i + 2).sub(a); b.cross(c);
     const x = Math.abs(b.x), y = Math.abs(b.y), z = Math.abs(b.z);
@@ -89,8 +90,8 @@ function venato(geo, lungo){
   return g;
 }
 /* cuscino sciolto: gonfio al centro, sottile sul bordo, con le punte un po' in fuori */
-function guanciale(w, h, t){
-  const n = 10, pos = [], idx = [];
+function guanciale(w, h, t, n = 10){
+  const pos = [], idx = [];
   [1, -1].forEach((s, f) => {
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++){ const u = Math.sin((i / n - .5) * Math.PI), v = Math.sin((j / n - .5) * Math.PI);
       pos.push(w / 2 * u * (1 - .07 * (1 - v * v)), h / 2 * v * (1 - .07 * (1 - u * u)), s * t / 2 * Math.pow((1 - u * u) * (1 - v * v), .4)); }
@@ -100,10 +101,10 @@ function guanciale(w, h, t){
   g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); return g;
 }
 /* contorno a cannelli: n mezzi tondi profondi a sul davanti di un pannello w × d (retro piano a -d/2) */
-function cannelli(w, d, n, a){
+function cannelli(w, d, n, a, m = 6){
   const P = [[-w/2,-d/2],[w/2,-d/2]], q = w / n;
-  for (let k = n - 1; k >= 0; k--) for (let i = k === n - 1 ? 0 : 1; i <= 6; i++){ const t = 1 - i / 6 * 2, f = d/2 - a + a * Math.sqrt(1 - t * t * .97);
-    P.push(i === 6 && k > 0 ? [-w/2 + q * k, f, 1] : [-w/2 + q * (k + .5 + t / 2), f]); }
+  for (let k = n - 1; k >= 0; k--) for (let i = k === n - 1 ? 0 : 1; i <= m; i++){ const t = 1 - i / m * 2, f = d/2 - a + a * Math.sqrt(1 - t * t * .97);
+    P.push(i === m && k > 0 ? [-w/2 + q * k, f, 1] : [-w/2 + q * (k + .5 + t / 2), f]); }
   return P;
 }
 /* bordo cannettato lungo un contorno: mezzi tondi larghi circa passo, con la gola viva in mezzo */
@@ -148,9 +149,9 @@ function aloneMat(){
     const q = Math.exp(-(u * u) / (largo * largo) * 1.1) * cade * bordo, k = (j * L + i) * 4; px[k] = px[k+1] = px[k+2] = Math.round(255 * q); px[k+3] = 255;
   }
   const t = new THREE.DataTexture(px, L, A); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
-  aloneM = new THREE.MeshStandardMaterial({ color:'#000000', roughness:1, metalness:1, envMapIntensity:0, emissive:'#ffbd80', emissiveIntensity:.16, alphaMap:t, transparent:true, depthWrite:false,
+  aloneM = new THREE.MeshStandardMaterial({ color:'#000000', roughness:1, metalness:1, envMapIntensity:0, emissive:'#ffbd80', emissiveIntensity:.07, alphaMap:t, transparent:true, depthWrite:false,
     blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneFactor, blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor });
-  aloneM.userData.glow = { base:.16, night:true }; GLOW.push(aloneM); return aloneM;
+  aloneM.userData.glow = { base:.07, night:true, cl:'amb' }; GLOW.push(aloneM); return aloneM;
 }
 
 /* qualche libro e oggetto in un vano largo w e alto h; s decide quale composizione */
@@ -170,6 +171,7 @@ function vano(g, x, y, z, w, h, d, s){
   /* tipo 2: vuoto, per respirare */
 }
 
+export { cannelli, cannette, contorno, ellisse, essenza, ESS, giro, guanciale, pezzo, pillola, stondo, tessuto, vano, venato };
 export const ARREDI_CASA = {
   divanomorbido:{ n:'Divano morbido con chaise', cat:'Divani e sedute', w:2.7, d:1.5, h:.78, c:'#d9cfbf', n1:'tessuto', c2:'#9a9f8b', n2:'cuscini', draw:(g,W,D,H,C,C2) => {
     /* chaise a sinistra. Schienale in un pezzo solo che gira l'angolo, bracciolo basso a destra, base arretrata */
@@ -291,6 +293,7 @@ export const ARREDI_CASA = {
     coppa(1, 0, fm(C, { roughness:.9, side:THREE.DoubleSide }), 5, 36, .05); coppa(.93, .014, gm(LUCE[0], LUCE[1], 1.4, true), 4, 14, 0).castShadow = false;
     fbox(g, W * .94, .012, .004, 0, H - .014, -D/2 + .002, C);
     /* l'alone è più grande della lampada ma non conta come ingombro: né per il tocco (usa w, d, h) né nella miniatura (la sua scatola la dichiaro piccola) */
+    if (ora.tono || !ora.forza) return;
     const q = new THREE.PlaneGeometry(.9, 1.3); q.computeBoundingSphere(); q.boundingBox = new THREE.Box3(new THREE.Vector3(-W/2, -.25 - H/2, 0), new THREE.Vector3(W/2, -.25 + H/2, 0));
     const a = new THREE.Mesh(q, aloneMat()); a.position.set(0, H/2 + .25, -D/2 + .012); a.renderOrder = 2; g.add(a); } }
 };
