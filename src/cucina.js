@@ -4,15 +4,15 @@ import { baseTex, normalFromCanvas, texCanvas, toTex } from './textures.js';
 import { nomeColore } from './colori.js';
 
 /* Finiture della cucina: di che cosa sono fatti ante, piano e lavello, e il colore di maniglie e rubinetto.
-   Si salvano fra le opzioni del modello (f.o: ma, mp, ml, man, zoc, rub; sti = disegno delle ante, mf = forma delle maniglie), il colore in col, col2 e col3. La prima voce di ogni
+   Si salvano fra le opzioni del modello (f.o: ma, mp, ml, man, zoc, rub, mon; sti = disegno delle ante, mf = forma delle maniglie), il colore in col, col2 e col3. La prima voce di ogni
    elenco è quella di sempre e non si scrive. t: il materiale si sceglie anche di colore. */
 
 const INOX = { metalness:.6, roughness:.32 };
 const legni = ks => Object.fromEntries(ks.map(k => [k, { n:LEGNI[k].n }]));
 const ANTE = { '':{ n:'Opaco', t:1 }, luc:{ n:'Lucido', t:1 }, ges:{ n:'Gessato', t:1 }, ...legni(['rovere', 'frassino', 'ciliegio', 'noce', 'wenge', 'fume']), cem:{ n:'Cemento' }, acc:{ n:'Acciaio' } };
-const PIANI = { '':{ n:'Tinta unita', t:1 }, gra:{ n:'Granito', t:1 }, ges:{ n:'Gessato', t:1 }, marmo:{ n:'Marmo bianco' }, nero:{ n:'Marmo nero' }, cem:{ n:'Cemento' }, trav:{ n:'Travertino' }, terz:{ n:'Terrazzo' }, acc:{ n:'Acciaio' }, ...legni(['rovere', 'noce', 'wenge', 'fume']) };
+const PIANI = { '':{ n:'Tinta unita', t:1 }, gres:{ n:'Gres', t:1 }, gra:{ n:'Granito', t:1 }, ges:{ n:'Gessato', t:1 }, marmo:{ n:'Marmo bianco' }, nero:{ n:'Marmo nero' }, cem:{ n:'Cemento' }, trav:{ n:'Travertino' }, terz:{ n:'Terrazzo' }, acc:{ n:'Acciaio' }, ...legni(['rovere', 'noce', 'wenge', 'fume']) };
 /* c: colore del bordo (e quello di partenza, dove si sceglie) */
-const LAVELLI = { '':{ n:'Acciaio', c:'#c9ccd0' }, fuc:{ n:'Acciaio scuro', c:'#5a5d62' }, ram:{ n:'Rame', c:'#c07a52' }, gra:{ n:'Granito', t:1, c:'#2e3033' }, cer:{ n:'Ceramica', t:1, c:'#f6f5f1' } };
+const LAVELLI = { '':{ n:'Acciaio', c:'#c9ccd0' }, fuc:{ n:'Acciaio scuro', c:'#5a5d62' }, ram:{ n:'Rame', c:'#c07a52' }, gra:{ n:'Fragranite', t:1, c:'#2e3033' }, cer:{ n:'Ceramica', t:1, c:'#f6f5f1' } };
 const MANIGLIE = { '':{ n:'Acciaio' }, nera:{ n:'Nera', c:'#1b1c1e', o:{ roughness:.45 } }, ottone:{ n:'Ottone', c:'#b8935a', o:INOX }, bianca:{ n:'Bianca', c:'#f4f4f2', o:{ roughness:.4 } },
   /* la gola: una scanalatura sopra ogni anta e ogni cassetto, al posto delle maniglie */
   gola:{ n:'Gola nera', c:'#17181a', o:{ roughness:.45 }, gola:1 }, golac:{ n:'Gola acciaio', c:'#c3c7cb', o:INOX, gola:1 }, no:{ n:'Senza' } };
@@ -22,10 +22,13 @@ const STILI_ANTA = { '':{ n:'Liscia' }, tel:{ n:'A telaio' }, bug:{ n:'Classica 
 const FORME = { '':{ n:'Barra' }, lun:{ n:'Barra lunga' }, pom:{ n:'Pomello' }, con:{ n:'A conchiglia' } };
 const RUBINETTI = { '':{ n:'Acciaio', c:'#c9ccd0', o:INOX }, nero:{ n:'Nero', c:'#1b1c1e', o:{ roughness:.45 } }, ottone:{ n:'Ottone', c:'#b8935a', o:INOX }, rame:{ n:'Rame', c:'#c07a52', o:INOX } };
 
+/* come si monta il lavello: appoggiato sul piano, o incassato a filo */
+const MONTAGGI = { '':{ n:'Con il bordo' }, filo:{ n:'A filo del piano' } };
+
 /* le parti di un mobile: opzione del materiale, elenco, nome */
 const PARTI = { ante:{ k:'ma', voci:ANTE, n:'Ante' }, piano:{ k:'mp', voci:PIANI, n:'Piano' }, lav:{ k:'ml', voci:LAVELLI, n:'Lavello' }, str:{ k:'ma', voci:ANTE, n:'Struttura' } };
 /* scelte che vanno con una parte, e si copiano con lei */
-const CON = { ante:['sti', 'man', 'mf', 'zoc'], lav:['rub'] };
+const CON = { ante:['sti', 'man', 'mf', 'zoc'], lav:['mon', 'rub'] };
 const voci = (n, e, primo = '') => ({ n, fin:1, v:Object.keys(e).sort((a, b) => (b === primo ? 1 : 0) - (a === primo ? 1 : 0)).map(k => [k, e[k].n]) });
 /** aggiunge le finiture a un arredo del catalogo. fin: quali parti ha e in che campo sta il colore di ognuna;
     primo: il materiale di partenza, se non è quello in tinta unita */
@@ -35,7 +38,7 @@ function conFiniture(d, fin, { maniglie = false, zoccolo = false, stile = manigl
   if (stile) d.opts.sti = voci('Disegno delle ante', STILI_ANTA);
   if (maniglie){ d.opts.man = voci('Maniglie', MANIGLIE); d.opts.mf = voci('Forma delle maniglie', FORME); }
   if (zoccolo) d.opts.zoc = voci('Zoccolo', ZOCCOLI);
-  if (fin.lav) d.opts.rub = voci('Rubinetto', RUBINETTI);
+  if (fin.lav){ d.opts.mon = voci('Montaggio del lavello', MONTAGGI); d.opts.rub = voci('Rubinetto', RUBINETTI); }
 }
 
 /* ---- materiali ---- */
@@ -71,6 +74,16 @@ function gessato(){
     giro(x, y, l, (X, Y) => { g.beginPath(); g.moveTo(X, Y); g.quadraticCurveTo(X + k * l * .3, Y + l * .5, X + k * l, Y + l); g.stroke(); });
   }
   for (let i = 0; i < 26000; i++){ g.fillStyle = r() < .5 ? 'rgba(255,255,255,.16)' : 'rgba(80,80,80,.07)'; g.fillRect(r() * L, r() * L, 1.2, 1.2 + r() * 1.6); }
+  return cv;
+}
+/* gres in lastra: quasi unito, con nuvole larghe e qualche vena sottile appena più scura. Chiaro: il colore lo dà la tinta */
+function gres(){
+  const L = 512, cv = document.createElement('canvas'), r = caso(3571); cv.width = cv.height = L; const g = cv.getContext('2d');
+  g.fillStyle = '#fafafa'; g.fillRect(0, 0, L, L);
+  for (let i = 0; i < 44; i++){ const x = r() * L, y = r() * L, q = 50 + r() * 110, c = r() < .5 ? '255,255,255' : '150,148,144', a = (.03 + r() * .05).toFixed(3);
+    intorno(L, x, y, q, (X, Y) => { const l = g.createRadialGradient(X, Y, 0, X, Y, q); l.addColorStop(0, `rgba(${c},${a})`); l.addColorStop(1, `rgba(${c},0)`); g.fillStyle = l; g.fillRect(X - q, Y - q, q * 2, q * 2); }); }
+  for (let i = 0; i < 9; i++){ let x = r() * L, y = r() * L, a = -.5 + r() * .5; const P = [[0, 0]]; for (let k = 0, u = 0, v = 0; k < 9; k++){ a += (r() - .5) * .7; u += Math.cos(a) * 24; v += Math.sin(a) * 24; P.push([u, v]); }
+    g.strokeStyle = `rgba(140,136,130,${(.1 + r() * .13).toFixed(2)})`; g.lineWidth = .8 + r() * 1.6; intorno(L, x, y, 230, (X, Y) => { g.beginPath(); P.forEach(p => g.lineTo(X + p[0], Y + p[1])); g.stroke(); }); }
   return cv;
 }
 /* marmo nero con le vene chiare: il marmo bianco in negativo, scurito */
@@ -119,6 +132,7 @@ const cemento = () => gessatoMat('#a3a5a6');
 const marmo = () => uno('marmo', () => mat('#ffffff', { map:tiled(baseTex('marmo'), 1.6, 1.6), roughness:.18 }));
 const nero = () => uno('nero', () => mat('#ffffff', { map:tiled(toTex(marmoNero()), 1.6, 1.6), roughness:.16 }));
 const granitoMat = c => uno('gra' + c, () => mat('#ffffff', { map:tiled(toTex(granito(c)), .4, .4), roughness:.28 }));
+const gresMat = c => uno('gres' + c, () => mat(c, { map:uno('gresmap', () => tiled(toTex(gres()), 1.3, 1.3)), roughness:.35 }));
 const pietra = (k, fai, q, rug) => uno(k, () => mat('#ffffff', { map:tiled(toTex(fai()), q, q), roughness:rug }));
 const piastrella = c => uno('pia' + c, () => mat(c, { map:uno('piamap', () => tiled(toTex(piastrelle()), .6, .6)), roughness:.2 }));
 const ACCIAIO = '#c3c7cb';
@@ -139,6 +153,7 @@ function finPiano(C, k, solito){
   if (k === 'cem') return { c:cemento() };
   if (k === 'trav') return { c:pietra('trav', travertino, .9, .5) };
   if (k === 'terz') return { c:pietra('terz', terrazzo, .6, .3) };
+  if (k === 'gres') return { c:gresMat(C) };
   if (k === 'gra') return { c:granitoMat(C) };
   if (k === 'ges') return { c:gessatoMat(C) };
   if (k === 'acc') return { c:ACCIAIO, o:INOX };
@@ -180,6 +195,7 @@ function campione(k, c){
   if (LEGNI[k]){ g.drawImage(/** @type {any} */ (legnoMat(k).map.image), 0, 0, 512, 512, 0, 0, 72, 72); g.globalCompositeOperation = 'multiply'; g.fillStyle = LEGNI[k].c; g.fillRect(0, 0, 72, 72); return cv; }
   if (k === 'marmo' || k === 'nero'){ g.drawImage(k === 'nero' ? marmoNero() : texCanvas('marmo'), 0, 0, 300, 300, 0, 0, 72, 72); return cv; }
   if (k === 'ges' || k === 'cem'){ g.drawImage(gesso(), 0, 0, 300, 300, 0, 0, 72, 72); g.globalCompositeOperation = 'multiply'; g.fillStyle = k === 'cem' ? '#a3a5a6' : c; g.fillRect(0, 0, 72, 72); return cv; }
+  if (k === 'gres'){ g.drawImage(gres(), 0, 0, 300, 300, 0, 0, 72, 72); g.globalCompositeOperation = 'multiply'; g.fillStyle = c; g.fillRect(0, 0, 72, 72); return cv; }
   if (k === 'trav' || k === 'terz'){ g.drawImage(k === 'trav' ? travertino() : terrazzo(), 0, 0, 260, 260, 0, 0, 72, 72); return cv; }
   if (k === 'gra'){ g.drawImage(granito(c), 0, 0, 90, 90, 0, 0, 72, 72); return cv; }
   g.fillStyle = k === 'acc' ? ACCIAIO : c; g.fillRect(0, 0, 72, 72);
@@ -209,7 +225,7 @@ function descriviFiniture(f, d){
   return Object.keys(d.fin).filter(p => p !== 'lav' || val(f, d, 'lav') !== '0').map(p => {
     const k = val(f, d, PARTI[p].k), v = PARTI[p].voci[k] || PARTI[p].voci[''], piatto = !k && p !== 'lav';
     const sti = p === 'ante' && d.opts.sti && val(f, d, 'sti');
-    return PARTI[p].n.toLowerCase() + ' ' + (sti ? STILI_ANTA[sti].n.toLowerCase().replace('classica bugnata', 'bugnate').replace('cannettata', 'cannettate') + ' ' : '') + (piatto ? '' : v.n.toLowerCase() + (v.t ? ' ' : '')) + (v.t ? nomeColore(colParte(f, d, p)) : '');
+    return PARTI[p].n.toLowerCase() + ' ' + (sti ? STILI_ANTA[sti].n.toLowerCase().replace('classica bugnata', 'bugnate').replace('cannettata', 'cannettate') + ' ' : '') + (piatto ? '' : v.n.toLowerCase() + (v.t ? ' ' : '')) + (v.t ? nomeColore(colParte(f, d, p)) : '') + (p === 'lav' && d.opts.mon && val(f, d, 'mon') === 'filo' ? ' a filo del piano' : '');
   }).join(', ');
 }
 

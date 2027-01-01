@@ -389,22 +389,22 @@ function floorElev(px, py){
   return t === null ? .06 : t;
 }
 /* Cappa sopra una base cucina o una penisola: la sua posizione lungo il mobile (metri, nel verso del mobile),
-   così il piano cottura si mette sotto la cappa e il lavello dall'altra parte */
+   così il piano cottura si mette sotto la cappa e il lavello dall'altra parte; e quanto è larga */
 function hoodOver(f){
   const a = -f.rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
   let best;
   st.plan.furniture.forEach(h => {
     if (h.type !== 'cappa' && h.type !== 'cappaisola') return;
     const dx = X(h.x) - X(f.x), dz = Z(h.y) - Z(f.y), lx = dx * c - dz * s, lz = dx * s + dz * c;
-    if (Math.abs(lx) < f.w / 2 && Math.abs(lz) < f.d / 2 + .5 && (best === undefined || Math.abs(lz) < best.z)) best = { x:lx, z:Math.abs(lz) };
+    if (Math.abs(lx) < f.w / 2 && Math.abs(lz) < f.d / 2 + .5 && (best === undefined || Math.abs(lz) < best.z)) best = { x:lx, z:Math.abs(lz), w:h.w };
   });
-  return best ? best.x : undefined;
+  return best ? { cappa:best.x, cappaw:best.w } : {};
 }
 function buildFurn(f, noCollide){
   const d = FURN[f.type]; if (!d) return;
   if (!st.nascosti || !st.nascosti.has(f.id)){
     const g = new THREE.Group();
-    d.draw(g, f.w, f.d, f.h, f.col || d.c, f.col2 || d.c2, Object.assign(furnOptions(f), d.hob ? { cappa:hoodOver(f) } : {}));
+    d.draw(g, f.w, f.d, f.h, f.col || d.c, f.col2 || d.c2, Object.assign(furnOptions(f), d.hob ? hoodOver(f) : {}));
     separateFaces(g);
     g.position.set(X(f.x), floorElev(f.x, f.y) + (d.z || 0), Z(f.y));
     g.rotation.y = -f.rot * Math.PI / 180;

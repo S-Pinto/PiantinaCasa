@@ -1,7 +1,7 @@
 // Finiture della cucina: materiale e colore di ante, piano e lavello.
 import * as THREE from 'three';
 import { describe, test, expect } from 'vitest';
-import { FURN, furnOptions, separateFaces } from '../src/furniture.js';
+import { FURN, furnOptions, moduliDiSerie, separateFaces } from '../src/furniture.js';
 import { copiaFinitura, descriviFiniture, metti } from '../src/cucina.js';
 import { mergePlans, normalize, sconosciuto } from '../src/model.js';
 
@@ -63,5 +63,19 @@ describe('finiture della cucina', () => {
     expect(descriviFiniture(base({ o:{ ma:'noce', mp:'marmo', lav:'0' } }), FURN.cucina)).toBe('ante noce, piano marmo bianco');
     expect(descriviFiniture(base({ col:'#ffffff', o:{ ma:'luc', ml:'cer', mp:'nero' } }), FURN.cucina)).toMatch(/^ante lucido bianco, piano marmo nero, lavello ceramica /);
     expect(descriviFiniture({ type:'divano' }, FURN.divano)).toBe('');
+  });
+  test('con i moduli di serie lavello, lavastoviglie e fuochi non si accavallano, e i fuochi stanno sotto la cappa', () => {
+    const o = { lav:'2', lst:'2', cot:'ind' };
+    for (const [W, cappa] of [[3.4, -.9], [3.4, .9], [3, -.9], [4.2, undefined], [2.4, undefined]]){
+      const M = moduliDiSerie(W, { ...o, cappa }), d = t => M.find(m => m.t === t);
+      expect(M.reduce((s, m) => s + m.w, 0)).toBeCloseTo(W); expect([d('lst').w, d('lav').w, d('cot').w]).toEqual([.6, .9, .6]); if (cappa) expect(d('cot').x).toBeCloseTo(cappa);
+      M.slice(1).forEach((m, i) => expect(m.x - m.w/2).toBeCloseTo(M[i].x + M[i].w/2)); expect(M[0].x - M[0].w/2).toBeCloseTo(-W/2);
+    }
+    expect(moduliDiSerie(1.8, o)).toBeNull();      /* non ci stanno: moduli uguali */
+  });
+  test('il lavello a filo non sporge dal piano', () => {
+    const alto = mon => { let y = 0; disegna({ type:'baselavello', col2:'#ffffff', o:{ man:'no', mon, ml:'gra' }, col3:'#f6f5f1' }).traverse(m => { if (m.isMesh && m.material.color.getHexString() === 'f6f5f1') y = Math.max(y, new THREE.Box3().setFromObject(m).max.y); }); return y; };
+    expect(alto('filo')).toBeLessThanOrEqual(.9); expect(alto('')).toBeGreaterThan(.9);
+    expect(descriviFiniture(base({ o:{ lav:'2', ml:'gra', mon:'filo' }, col3:'#ffffff' }), FURN.cucina)).toMatch(/lavello fragranite bianco a filo del piano$/);
   });
 });

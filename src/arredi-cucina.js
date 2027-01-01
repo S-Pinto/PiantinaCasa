@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { INOX, LEGS4, anta, ceilH, counter, fbox, fcyl, fdisc, fm, fronte, gbox, gm, hob, ledCucina, maniglia, rod, sbox, shade, sink } from './furniture.js';
 import { contorno, giro, pezzo } from './arredi-casa.js';
 import { finAnte, finPiano, finZoccolo } from './cucina.js';
+import { solido, tazza, tornito, vano } from './arredi-servizio.js';
 import { clamp } from './core.js';
 import { legnoMat } from './materials.js';
 
@@ -122,6 +123,76 @@ export const ARREDI_CUCINA = {
     const y = .55-.01, nc = Math.max(1,Math.floor((W-.2)/.42)); for (let i=0;i<nc;i++){ const x = -W/2+.27+i*.42; pezzo(g,giro(contorno([[-.17,-D*.3,.04],[.17,-D*.3,.04],[.17,D*.3,.04],[-.17,D*.3,.04]],3),[[.02,0],[0,.19],[.012,.19],[.03,.02]]),fm('#c2a67e'),x,y,0); }
     stoviglie(g,0,.24,0,W-.2,.26,0); rod(g,.008,[-W/2+.08,H-.1,D/2+.03],[W/2-.08,H-.1,D/2+.03],C,fe); [-1,1].forEach(s => rod(g,.006,[s*(W/2-.1),H-.1,D/2-.03],[s*(W/2-.1),H-.1,D/2+.03],C,fe));
     sbox(g,.2,.26,.012,W*.2,H-.36,D/2+.035,'#d9cdb8');
+  } },
+
+  colonnapiccoli:{ n:'Colonna per i piccoli elettrodomestici', cat:'Cucina', w:.9, d:.6, h:2.4, c:'#7a6a5d', n1:'ante', parti:{ ante:'col' }, con:{ maniglie:true, zoccolo:true },
+    /* il vano è alto da 92 a 148 cm: ci stanno gli elettrodomestici da appoggio, che nel catalogo nascono a 92 cm da terra */
+    vano:(H) => [.9 * H/2.4, 1.5 * H/2.4],
+    opts:{ an:{ n:'Vano', v:[['','Aperto'],['ch','Chiuso dalle ante']] }, led:{ n:'Luce dentro', v:[['1','Striscia LED'],['0','No']] } },
+    luci:(W,D,H,o) => o.led === '1' && o.an !== 'ch' ? [{ x:0, y:1.44*H/2.4, z:D/2-.1, len:W-.1, asse:'x', dir:[0,-1,0], lm:260 * W }] : [], draw:(g,W,D,H,C,C2,o) => {
+    /* sotto cassettoni, in mezzo il vano con la presa e la luce, sopra due ante */
+    const a = finAnte(C,o.ma), zo = finZoccolo(o,a), k = H/2.4, z = D/2-.01, fi = a.c.isMaterial ? a.c : shade(a.base,.85), oc = a.c.isMaterial ? undefined : a.o, y0 = .9*k, y1 = 1.5*k, n = Math.max(1,Math.round(W/.5)), dw = W/n;
+    fbox(g,W-.02,.11,D-.08,0,0,-.04,zo.c,zo.o);
+    [-1,1].forEach(s => fbox(g,.022,H-.1,D-.022,s*(W/2-.011),.1,-.011,fi,oc));
+    fbox(g,W-.02,y0-.1,D-.034,0,.1,-.017,fi,oc); fbox(g,W-.02,H-y1,D-.034,0,y1,-.017,fi,oc);
+    [0,.5].forEach(q => { const h = y0-.1; fronte(g,W-.006,h/2-.006,W*.5,0,.103+q*h,z,.1+(q+.5)*h-.04,a,o,1); });
+    for (let i=0;i<n;i++) fronte(g,dw-.006,H-y1-.006,dw*.5,-W/2+(i+.5)*dw,y1+.003,z,y1+.04,a,{ ...o, man:/^gola/.test(o.man) ? 'no' : o.man },1);
+    if (o.an === 'ch'){ fbox(g,W-.03,y1-y0,D-.036,0,y0,-.018,fi,oc); for (let i=0;i<n;i++) fronte(g,dw-.006,y1-y0-.006,dw*.5,-W/2+(i+.5)*dw,y0+.003,z,y0+.04,a,o,1); return; }
+    vano(g,0,W-.036,y0,y1+.004,D/2-.004,-D/2+.06);
+    if (o.led === '1') ledCucina(g,W-.12,0,y1-.03,D/2-.1,o);
+    fbox(g,.16,.08,.008,0,y0+.3*k,-D/2+.085,NERO,OPACO); [-1,1].forEach(s => fdisc(g,.021,.004,s*.04,y0+.34*k,-D/2+.091,'#2b2c2f',OPACO));
+  } },
+
+  /* ---- da appoggio, sul piano o nella colonna ---- */
+  depuratore:{ n:'Depuratore d’acqua', cat:'Elettrodomestici', w:.1, d:.22, h:.3, z:.92, c:'#1b1c1e', opts:{ mod:{ n:'Modello', v:[['','Sotto il lavello, con rubinetto'],['ban','Da appoggio']] } }, draw:(g,W,D,H,C,C2,o) => {
+    if (o.mod === 'ban'){      /* torre con il serbatoio trasparente dietro, il bicchiere sotto l'erogatore */
+      const c = C === '#1b1c1e' ? '#efede8' : C, w = Math.max(W,.16), d = Math.max(D,.3); fbox(g,w,H,d*.45,0,0,-d*.05,c,{ roughness:.35 }); fbox(g,w-.01,H*.86,d*.26,0,.01,-d*.38,'#cfdbe0',{ transparent:true, opacity:.25, roughness:.05, depthWrite:false });
+      fbox(g,w,.03,d*.36,0,0,d*.32,c,{ roughness:.35 }); fbox(g,w,H*.24,d*.3,0,H*.76,d*.3,c,{ roughness:.35 }); fcyl(g,.012,.02,0,H*.76-.02,d*.34,NERO,OPACO); fcyl(g,.03,.1,0,.03,d*.34,'#dfe6e4',{ roughness:.15 });
+      gbox(g,.04,.012,.003,0,H*.88,d*.45+.001,gm('#cfe6ff','#7fb8ff',.8,false)); return;
+    }
+    /* colonnina con il collo a cigno e l'anello che dice se il filtro è buono; il depuratore sta nella base */
+    const m = C === '#1b1c1e' ? OPACO : INOX, z = -D/2+.03, r = Math.min(.06,D*.28), y = H-r-.008, P = []; fcyl(g,.022,.012,0,0,z,C,m); fcyl(g,.014,.07,0,.012,z,C,m);
+    const led = new THREE.CylinderGeometry(.0148,.0148,.006,18); led.translate(0,.066,z); const l = new THREE.Mesh(led,gm('#cfe6ff','#7fb8ff',.8,false)); g.add(l);
+    P.push(new THREE.Vector3(0,.08,z),new THREE.Vector3(0,y*.75,z)); for (let i=0;i<=8;i++){ const t = Math.PI - i/8*Math.PI; P.push(new THREE.Vector3(0,y+Math.sin(t)*r,z+r+Math.cos(t)*r)); } P.push(new THREE.Vector3(0,y-.045,z+2*r));
+    pezzo(g,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P,false,'centripetal'),28,.0075,8),fm(C,m)); fcyl(g,.0105,.02,0,y-.06,z+2*r,C,m); rod(g,.005,[.012,.045,z],[.045,.055,z],C,m);
+  } },
+
+  robotcucina:{ n:'Robot da cucina', cat:'Elettrodomestici', w:.34, d:.34, h:.36, z:.92, c:'#f4f3f0', draw:(g,W,D,H,C) => {
+    /* base bassa con lo schermo davanti, boccale d'acciaio con il manico, coperchio e misurino */
+    const k = Math.min(W,D)/.34, v = H/.36, hb = .1*v, lu = { roughness:.35 }, zb = -.035*k;
+    pezzo(g,giro(contorno([[-W/2,-D/2,.05*k],[W/2,-D/2,.05*k],[W/2,D/2-.02*k,.05*k],[-W/2,D/2-.02*k,.05*k]],5),[[.004,0],[0,.008],[0,hb-.012],[.012,hb]]),fm(C,lu));
+    fbox(g,.2*k,hb*.8,.006,0,hb*.1,D/2-.02*k+.001,'#0c0d0f',{ roughness:.12 }); gbox(g,.17*k,hb*.6,.002,0,hb*.2,D/2-.02*k+.007,gm('#cfe6ff','#7fb8ff',.8,false));
+    tornito(g,[[.001,0],[.062*k,0],[.07*k,.012],[.088*k,.16*v],[.091*k,.165*v],[.001,.165*v]],26,0,hb-.002,zb,'#c9ccd0',INOX);
+    tornito(g,[[.001,0],[.093*k,0],[.093*k,.02*v],[.07*k,.034*v],[.034*k,.036*v],[.001,.036*v]],26,0,hb+.162*v,zb,NERO,OPACO); fcyl(g,.03*k,.045*v,0,hb+.196*v,zb,'#dfe6e4',{ roughness:.15 });
+    const m = new THREE.TorusGeometry(.055*v,.011*k,8,14,Math.PI); m.rotateZ(-Math.PI/2); solido(g,m.translate(.08*k,hb+.095*v,zb),NERO,OPACO);
+  } },
+
+  frullatore:{ n:'Frullatore', cat:'Elettrodomestici', w:.2, d:.2, h:.42, z:.92, c:'#1b1c1e', draw:(g,W,D,H,C) => {
+    /* base con la manopola, bicchiere graduato e coperchio */
+    const k = Math.min(W,D)/.2, hb = H*.33, r = .072*k, hv = H*.56; tornito(g,[[.001,0],[.092*k,0],[.095*k,.01],[.07*k,hb],[.001,hb]],24,0,0,0,C,{ roughness:.35 });
+    fdisc(g,.022*k,.02,0,hb*.45,.088*k,'#c9ccd0',INOX); fcyl(g,.05*k,.02,0,hb,0,'#c9ccd0',INOX);
+    const V = new THREE.Mesh(new THREE.LatheGeometry([[.05*k,0],[.058*k,.01],[r,hv]].map(p => new THREE.Vector2(p[0],p[1])),24),fm('#cfdbe0',{ transparent:true, opacity:.25, roughness:.05, depthWrite:false, side:THREE.DoubleSide })); V.position.y = hb+.018; g.add(V);
+    fcyl(g,r+.003,.022,0,hb+.016+hv,0,NERO,OPACO); fcyl(g,.026*k,Math.max(.01,H-hb-hv-.038),0,hb+.036+hv,0,NERO,OPACO);
+    const m = new THREE.TorusGeometry(hv*.3,.009*k,8,12,Math.PI); m.rotateZ(-Math.PI/2); solido(g,m.translate(r*.9,hb+.02+hv*.55,0),NERO,OPACO);
+  } },
+
+  friggitrice:{ n:'Friggitrice ad aria', cat:'Elettrodomestici', w:.28, d:.32, h:.32, z:.92, c:'#1d1d1f', draw:(g,W,D,H,C) => {
+    /* corpo tondo, cestello estraibile con la finestra e la maniglia, comandi a sfioramento in alto */
+    const r = Math.min(W,D)*.24, d = D-.045, z = -.022, P = contorno([[-W/2,-d/2,r],[W/2,-d/2,r],[W/2,d/2,r],[-W/2,d/2,r]],6), q = Math.min(.035,H*.11), zf = d/2+z, lu = { roughness:.35 }, hc = H*.56;
+    pezzo(g,giro(P,[[.006,0],[0,.008],[0,H-q],[q*.3,H-q*.3],[q,H]]),fm(C,lu),0,0,z);
+    fbox(g,W-2*r+.02,hc,.008,0,H*.06,zf-.001,shade(C,C === '#1d1d1f' ? 1.06 : .9),lu); fbox(g,(W-2*r)*.86,hc*.42,.003,0,H*.06+hc*.5,zf+.004,'#0b0c0d',{ roughness:.08, metalness:.2 });
+    [-1,1].forEach(s => fbox(g,.014,.018,.03,s*.045,H*.06+hc*.22,zf+.015,'#8f9499',INOX)); fbox(g,.13,.024,.016,0,H*.06+hc*.22-.003,zf+.034,'#8f9499',INOX);
+    fbox(g,W-2*r,H*.16,.004,0,H*.69,zf+.001,'#0c0d0f',{ roughness:.12 }); gbox(g,.05,.018,.002,0,H*.745,zf+.004,gm('#ffe9cf','#ffc98a',.9,false)); [-1,1].forEach(s => fdisc(g,.007,.002,s*.045,H*.77,zf+.004,'#8f9499',INOX));
+  } },
+
+  caffe:{ n:'Macchina del caffè', cat:'Elettrodomestici', w:.22, d:.35, h:.33, z:.92, c:'#1d1d1f', draw:(g,W,D,H,C) => {
+    /* automatica: corpo, testa che sporge con l'erogatore, griglia con la tazzina, chicchi in alto */
+    const lu = { roughness:.35 }, zd = D/2, ha = H*.36, f = D*.36;
+    fbox(g,W,H-.012,D-f,0,0,-f/2,C,lu); fbox(g,W,ha,f+.004,0,H-.012-ha,zd-f/2-.002,C,lu); fbox(g,W,.035,f+.004,0,0,zd-f/2-.002,C,lu);
+    fbox(g,W-.03,.005,f-.02,0,.034,zd-f/2,'#8f9499',INOX); fbox(g,W-.02,ha*.62,.004,0,H-.012-ha*.82,zd+.001,'#0c0d0f',{ roughness:.12 });
+    gbox(g,W*.34,ha*.28,.002,0,H-.012-ha*.64,zd+.004,gm('#ffe9cf','#ffc98a',.9,false)); [-1,1].forEach(s => fdisc(g,.008,.004,s*W*.34,H-.012-ha*.5,zd+.004,'#8f9499',INOX));
+    fbox(g,.055,.045,.05,0,H-.05-ha,zd-f*.45,'#8f9499',INOX); [-1,1].forEach(s => fcyl(g,.005,.018,s*.013,H-.066-ha,zd-f*.45,'#8f9499',INOX));
+    fbox(g,W-.05,.012,(D-f)*.7,0,H-.012,-f/2,'#26272a',{ roughness:.35 }); tazza(g,0,.039,zd-f*.45,'#efe8dc');
   } },
 
   cappa:{ n:'Cappa a parete', cat:'Cucina', cappa:true, w:.6, d:.5, h:.12, z:1.6, c:'#c3c7cb', opts:{ tipo:CAPPE }, draw:(g,W,D,H,C,C2,o) => {

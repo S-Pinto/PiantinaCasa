@@ -67,7 +67,7 @@ const NEI_MOBILI = {
   paretetv:(W,D,H) => [-1, 1].flatMap(s => [0, 1, 2].map(k => ({ x:s * (W/2 - .275), y:.84 + (k + 1) * (H - .9) / 3 - .05, z:D/2, len:.5, asse:'x', lm:80 }))),
   specchio:(W,D,H,o) => o.luce === '1' ? [{ x:0, y:H/2, z:.02, len:H * .7, asse:'y', lm:500 }] : [],
   libreriapro:(W,D,H) => [{ x:0, y:H - .5, z:D/2, len:W, asse:'x', lm:110 * W }, { x:0, y:H - 1.2, z:D/2, len:W, asse:'x', lm:110 * W }],
-  colonnaforni:(W,D,H) => [{ x:0, y:H * .73, z:D/2, len:W - .1, asse:'x', lm:90 }],
+  colonnaforni:(W,D,H,o) => o.va === 'mic' ? [] : [{ x:0, y:H * .73, z:D/2, len:W - .1, asse:'x', lm:90 }],
   cappaisola:W => [-1, 1].map(s => ({ x:s * W/4, y:-.02, z:0, lm:200, dir:GIU, n:2 })),
   pergola:(W,D,H) => [...cornice(W, D, H - .25, .15, 80, GIU), { x:0, y:H - .45, z:0, len:W * .7, asse:'x', lm:700 }],
   tavoloesterno:(W,D,H) => punto(H + .12, 25),

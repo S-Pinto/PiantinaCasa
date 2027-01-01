@@ -117,6 +117,7 @@ function vano(g, x, w, y0, y1, zf, zb, base = true){
 }
 const LED = () => gm('#fff0d8','#ffcf8f',1.6,false);
 
+export { barattolo, pezzo as solido, tazza, tornito, vano };
 export const ARREDI_SERVIZIO = {
   lavanderia:{ n:'Armadio lavanderia', cat:'Elettrodomestici', w:1.8, d:.65, h:2.4, c:'#97a088', n1:'ante', draw:(g,W,D,H,C) => {
     /* tre moduli: colonna bucato (lavatrice e asciugatrice dietro l'anta), vano con il lavatoio, scope e detersivi */
@@ -148,7 +149,8 @@ export const ARREDI_SERVIZIO = {
     const ta = Math.min(.17,w*.24); sbox(g,ta,.034,.2,x1+.03+ta/2,yp,.17,'#e9e1d2'); sbox(g,ta-.008,.032,.19,x1+.03+ta/2,yp+.032,.17,'#858770');
   } },
 
-  colonnaforni:{ n:'Colonna forno con vano caffè', cat:'Cucina', w:.6, d:.6, h:2.4, c:'#d8d2c6', n1:'ante', draw:(g,W,D,H,C,C2,o) => {
+  colonnaforni:{ n:'Colonna forno', cat:'Cucina', w:.6, d:.6, h:2.4, c:'#d8d2c6', n1:'ante',
+    opts:{ va:{ n:'Sopra il forno', v:[['','Macchina del caffè'],['mic','Microonde da incasso']] } }, draw:(g,W,D,H,C,C2,o) => {
     const a = finAnte(C,o.ma), zo = finZoccolo(o,a), k = H/2.4, Y = v => v*k, z = D/2-.01, fianco = a.c.isMaterial ? a.c : shade(a.base,.85), oc = a.c.isMaterial ? undefined : a.o;
     fbox(g,W-.02,Y(.1)+.01,D-.08,0,0,-.04,zo.c,zo.o);
     /* due fianchi interi, sotto e sopra il vano due casse chiuse */
@@ -165,6 +167,19 @@ export const ARREDI_SERVIZIO = {
     fbox(g,W*.68,(fh-hc)*.56,.003,0,fy+(fh-hc)*.16,z+.0195,'#1a1614',{ roughness:.05, metalness:.2 });
     const by = fy+fh-hc-.05; [-1,1].forEach(s => fbox(g,.012,.012,.03,s*(W/2-.075),by,z+.028,NERO,OPACO));
     const br = new THREE.CylinderGeometry(.008,.008,W-.1,12); br.rotateZ(Math.PI/2); br.translate(0,by+.006,z+.044); pezzo(g,br,NERO,OPACO);
+    const alto = y => {      /* anta in alto: con la gola si apre dal bordo sotto */
+      const go = o.man === 'gola' || o.man === 'golac'; if (go) fbox(g,W-.004,.03,.012,0,y,z-.006,o.man === 'gola' ? '#17181a' : '#c3c7cb',o.man === 'golac' ? INOX : OPACO);
+      anta(g,W-.006,H-y-.004-(go ? .022 : 0),0,y+(go ? .022 : 0),z,a,o); maniglia(g,W*.5,.012,.02,0,y+.04,z+.02,o); };
+    if (o.va === 'mic'){
+      /* microonde da incasso, della stessa serie del forno: porta di vetro, maniglia in alto, comandi a destra */
+      const y0 = Y(1.304), h = Y(.39), pw = (W-.03)*.74, px = -(W-.03)/2+pw/2;
+      fbox(g,W-.02,Y(1.8)-y0,D-.034,0,y0,-.017,fianco,oc); fbox(g,W-.008,h,.022,0,y0,z,'#1d1d1f',{ roughness:.35, metalness:.3 });
+      fbox(g,pw,h-.03,.01,px,y0+.015,z+.013,'#0b0c0d',{ roughness:.08, metalness:.2 }); fbox(g,pw*.78,h*.52,.003,px,y0+h*.2,z+.0195,'#1a1614',{ roughness:.05, metalness:.2 });
+      fbox(g,W-.03-pw-.008,h-.03,.006,(W-.03)/2-(W-.03-pw-.008)/2,y0+.015,z+.012,'#0c0d0f',{ roughness:.12 });
+      const cx = (W-.03)/2-(W-.03-pw)/2; gbox(g,.07,.02,.003,cx,y0+h-.075,z+.0165,gm('#ffe9cf','#ffc98a',.9,false)); fdisc(g,.021,.022,cx,y0+h*.42,z+.022,'#2b2c2f',{ metalness:.5, roughness:.35 });
+      const my = y0+h-.055; [-1,1].forEach(s => fbox(g,.012,.012,.03,px+s*(pw/2-.05),my,z+.028,NERO,OPACO)); const b = new THREE.CylinderGeometry(.008,.008,pw-.05,12); b.rotateZ(Math.PI/2); b.translate(px,my+.006,z+.044); pezzo(g,b,NERO,OPACO);
+      alto(y0+h+.004); return;
+    }
     /* vano caffè */
     const v0 = Y(1.305), v1 = Y(1.795), zb = -D/2+.1, wi = W-.036; vano(g,0,wi,v0,v1,D/2-.004,zb);
     gbox(g,W-.12,.008,.014,0,v1-.03,D/2-.06,LED());
@@ -177,9 +192,7 @@ export const ARREDI_SERVIZIO = {
     fcyl(g,.03*s,.03*s,mx,yb+.165*s,zm+.09*s,'#9da2a7',INOX); [-1,1].forEach(q => fcyl(g,.005*s,.024*s,mx+q*.012*s,yb+.146*s,zm+.09*s,'#9da2a7',INOX));
     cor(.2,.006,.17,0,.308,-.06,'#8f9499',INOX);
     tazza(g,mx,yb+.041*s,zm+.09*s,'#efe8dc'); tazza(g,W*.22,yb,D/2-.17,'#efe8dc'); barattolo(g,W*.27,yb,D/2-.3,.045,.17*s,'#858770');
-    /* anta in alto: con la gola si apre dal bordo sotto */
-    const go = o.man === 'gola' || o.man === 'golac', yy = Y(1.8); if (go) fbox(g,W-.004,.03,.012,0,yy,z-.006,o.man === 'gola' ? '#17181a' : '#c3c7cb',go && o.man === 'golac' ? INOX : OPACO);
-    anta(g,W-.006,H-yy-.004-(go ? .022 : 0),0,yy+(go ? .022 : 0),z,a,o); maniglia(g,W*.5,.012,.02,0,yy+.04,z+.02,o);
+    alto(Y(1.8));
   } },
 
   soprafrigo:{ n:'Pensile sopra il frigo', cat:'Cucina', w:.8, d:.6, h:.56, z:1.84, c:'#d8d2c6', n1:'ante', draw:(g,W,D,H,C,C2,o) => {

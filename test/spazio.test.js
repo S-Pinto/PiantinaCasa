@@ -92,3 +92,9 @@ describe('come si apre una porta', () => {
     const p = casa({ m:'scorr' }), w = p.walls[0]; expect(rientro(w, w.ops[0])).toBe(89); w.x1 = 80; expect(urtiPorta(p, w, w.ops[0])).toEqual(['la fine del muro']); w.ops[0].c = -1; expect(urtiPorta(p, w, w.ops[0])).toEqual([]);
   });
 });
+
+describe('elettrodomestici nel vano di una colonna', () => {
+  const casa = h => normalize({ walls:[], floors:[{ id:'f', name:'Cucina', pts:[[0, 0], [200, 0], [200, 200], [0, 200]] }], furniture:[{ id:'k', type:'colonnapiccoli', x:100, y:100, rot:0, w:.9, d:.6, h:2.4 }, { id:'c', type:'caffe', x:100, y:100, rot:0, w:.26, d:.38, h }] });
+  const urti = h => { const p = casa(h); return [scontri(p, p.furniture[0]), scontri(p, p.furniture[1])].map(l => l.length); };
+  test('se ci stanno non danno fastidio alla colonna, se sono troppo alti sì', () => { expect(urti(.36)).toEqual([0, 0]); expect(urti(.8)).toEqual([1, 1]); });
+});
