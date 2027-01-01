@@ -7,6 +7,8 @@ import { alternative, cidDi, componi, conAlternativa, famiglia } from '../src/al
 
 const copia = o => JSON.parse(JSON.stringify(o));
 const vera = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '..', 'data', 'plan.json'), 'utf8'));
+/* la casa vera può avere già le sue alternative: qui si parte da una che non ne ha */
+[vera, ...vera.variants].forEach(v => (v.furniture || []).forEach(f => { delete f.alt; delete f.cid; }));
 const p0 = normalize(vera), id = p0.furniture.find(f => f.type === 'divano').id;
 const arr = p => p.furniture.find(f => f.id === id), una = (p, c) => alternative(arr(p)).find(a => a.id === c);
 Object.assign(arr(p0), { pr:900, alt:[{ id:'m1', type:'divanoang', w:2.6, d:1.6, h:.85, pr:1500, nome:'Kivik' }, { id:'m2', type:'divano', w:2.1, d:.95, h:.8 }] });

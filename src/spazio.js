@@ -65,6 +65,8 @@ function sovrapposti(A, B){
 /* sedie, piante e lampade da terra stanno anche sotto un tavolo o a ridosso di un mobile */
 const morbido = t => LEGGERI.has(t) || t === 'piantana' || !!FURN[t] && FURN[t].cat === 'Piante';
 const quota = f => { const z = (FURN[f.type] && FURN[f.type].z) || 0; return [z, z + f.h]; };
+/* il piccolo elettrodomestico appoggiato nel vano di una colonna */
+const dentro = (a, b) => { const v = FURN[b.type] && FURN[b.type].vano; if (!v) return false; const [y0, y1] = v(b.h), [z0, z1] = quota(a); return z0 >= y0 - .005 && z1 <= y1 + .005; };
 /** le parti piene di un muro, senza porte e varchi */
 function pieni(w){
   const h = isH(w), c = h ? w.y1 : w.x1, t = wallT(w)/2, out = [];
@@ -77,7 +79,7 @@ function pieni(w){
 /** gli arredi che occupano spazio alla stessa altezza di f (non tappeti, sedie, piante) */
 function ingombranti(plan, f){
   const [z0, z1] = quota(f);
-  return plan.furniture.filter(o => { if (o.id === f.id || morbido(o.type) || o.h <= PIATTO || !FURN[o.type]) return false; const [a, b] = quota(o); return Math.min(z1, b) - Math.max(z0, a) >= .04; });
+  return plan.furniture.filter(o => { if (o.id === f.id || dentro(o, f) || dentro(f, o) || morbido(o.type) || o.h <= PIATTO || !FURN[o.type]) return false; const [a, b] = quota(o); return Math.min(z1, b) - Math.max(z0, a) >= .04; });
 }
 /* ---------- lo spazio che serve a una porta ---------- */
 const PASSO = .5 / S, STIPITE = .04 / S;
